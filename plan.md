@@ -670,3 +670,21 @@ Zachowano numery wybranych punktów.
 
 - [ ] Umożliwić zapis kilku zestawów drzewka umiejętności i przełączanie ich w lobby lub jako obserwator.
 - [ ] Przyznawać jeden darmowy reset drzewka w sezonie. Kolejne resety płatne.
+
+## Dodatki z piątej listy propozycji
+
+### 3. zArtifacts — unikatowe artefakty serwerowe
+
+- [ ] Ograniczyć łączną liczbę egzemplarzy każdego artefaktu na całym serwerze. Uwzględniać przedmioty graczy offline i przedmioty w schowkach.
+- [ ] Każdemu egzemplarzowi przypisać unikalny numer seryjny, datę pierwszego odkrycia, historię właścicieli, listę rozegranych rund i certyfikat autentyczności.
+- [ ] Przygotować dla każdego rodzaju artefaktu model 3D, dedykowaną animację prezentacji i opis fabularny.
+- [ ] Sprawdzić zachowanie limitów przy jednoczesnym odbiorze ostatniego egzemplarza, przeniesieniu między graczami i restarcie serwera.
+
+| Artefakt | Limit egzemplarzy na serwer |
+| --- | ---: |
+| Korona Administratora Placówki | 1 |
+| Zegarek Pierwszego Dyrektora | 3 |
+| Kryształ Rzeczywistości | 5 |
+| Księga Zapomnianych | 10 |
+| Złota Moneta Fundacji | 25 |
+| Fragment Pustki | 50 |
