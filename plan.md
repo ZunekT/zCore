@@ -323,3 +323,87 @@ Wybrane moduły zachowują numery z listy. Oba mają być częścią `zCore.dll`
 | Kolekcjoner wspomnień | Odczytuje historię wybranych przedmiotów. |
 
 - [ ] Sprawdzić, czy zmiana roli, wyjście z instancji, rozłączenie i zakończenie rundy usuwają aktywne efekty, obiekty oraz interfejs poprzedniej roli.
+
+## Mapa 3D i dron zwiadowczy
+
+Moduł ma być częścią `zCore.dll`, z ustawieniami w `systems/drone.yml`. Termin wydania pozostaje otwarty. Odległości, rozmiary i limity są punktem wyjścia do testów.
+
+- [ ] Dodać do tabletu aplikację **Mapa** z płaską makietą okolicy z brył. Pokoje przedstawić paskami według kształtu (skrzyżowanie, rozwidlenie, zakręt, prosty korytarz, ślepy koniec), a graczy, przedmioty i drzwi kolorowymi znacznikami. Model pokoi liczyć raz na starcie rundy. Przeliczanie pokoi i obiektów na pozycje w makiecie wydzielić do logiki testowanej w `tests/`.
+- [ ] Zasady widoczności: sojusznicy z tej samej frakcji zawsze, wrogowie tylko w tym samym pomieszczeniu lub w linii wzroku, przedmioty w obecnym i sąsiednich pokojach. Ukryć mapę w wymiarze kieszonkowym, u obserwatorów i dla graczy niewidzialnych przez SCP-268.
+- [ ] Opcją „Wypuść drona” zamknąć tablet i przenieść pomniejszoną mapę łukiem w lewy górny róg ekranu w około 0,5 s, tym samym mechanizmem animacji co wysuwanie tabletu. „Przywołaj drona” odwraca animację. Zawartość drona obraca się zgodnie z kierunkiem patrzenia gracza, a sam dron pozostaje w rogu.
+- [ ] Wyznaczyć stały offset drona w układzie kamery z pionowego FOV, proporcji 16:9, odległości od kamery, rozmiaru w pikselach i marginesu. Dodać ramkę diagnostyczną dla administratora i skalibrować wartości na zrzucie ekranu 1920×1080. Odległość ustawić bliżej niż ściany, ale dalej niż płaszczyzna przycinania kamery.
+- [ ] Na dwóch klientach z pingiem powyżej 50 ms sprawdzić opóźnienie drona przy szybkim obrocie kamery. Ustalić, czy bryły da się podpiąć pod gracza lub pod jedną bryłę-rodzica po stronie klienta. Jeżeli nie, przygaszać drona przy szybkim obrocie i dostroić wygładzanie ruchu.
+- [ ] Chować drona podczas celowania przez lunetę i przy innych zmianach FOV. Ograniczyć drona do około 40 brył i pokazywać ruch sieciowy w panelu Admin. Usuwać drona przy przywołaniu, śmierci, zmianie roli, wyjściu i końcu rundy.
+- [ ] Po wypuszczeniu drona odtwarzać przez SpeakerToy zapętlony dźwięk bzyczenia z punktu nad głową gracza. Użyć dźwięku przestrzennego z pełną głośnością do 1–2 m i zanikiem do 20 m. Sprawdzić krzywą zaniku na 5, 10, 15 i 20 m.
+- [ ] Przygotować własną lub udostępnioną na licencji CC0 pętlę 1–3 s (mono, 48 kHz) bez trzasku na styku. Dekodować ją raz przy starcie pluginu. Zdecydować między własnym odtwarzaczem Opus a biblioteką audio, którą wykorzysta też lektor samouczka.
+- [ ] Wszystkim głośnikom dronów nadać to samo ID kontrolera, aby serwer kodował jeden strumień. Zatrzymywać strumień, gdy żaden dron nie jest aktywny. Wysyłać dźwięk tylko graczom w promieniu około 25 m. Domyślnie nie wysyłać go właścicielowi i dodać w ustawieniach gracza opcjonalny cichy sygnał.
+- [ ] Dźwięk ma zdradzać pozycję gracza w zamian za podgląd mapy. Dodać w `drone.yml` czas odnowienia ponownego wypuszczenia i opcjonalne wyciszenie drona podczas kucania, przy którym mapa również gaśnie.
+- [ ] Przed wdrożeniem potwierdzić w EXILED 9.15.3 i LabAPI 1.1.7 właściwości SpeakerToy, wysyłkę audio do wybranych graczy, domyślne FOV i płaszczyznę przycinania kamery.
+
+## Dodatki z szóstej listy propozycji
+
+Wybrane punkty dotyczą zwykłej rozgrywki non-RP i zachowują numery z listy. Nie dają bonusów do statystyk. Progi czasowe są punktem wyjścia do testów. Zmiany zasad rundy sprawdzić na dwóch klientach przed włączeniem na głównym serwerze.
+
+### 1. Zastępstwo za AFK i rozłączenia
+
+- [ ] Wykrywać AFK po braku ruchu i obrotu kamery przez około 60 s. Najpierw ostrzec gracza hintem, a dopiero potem przekazać jego postać.
+- [ ] Po rozłączeniu lub AFK przekazać rolę, HP, ekwipunek i pozycję losowemu obserwatorowi. Dotyczy przede wszystkim SCP i ról, które decydują o balansie drużyn.
+- [ ] Nie przekazywać postaci w ostatnich sekundach rundy ani gdy brak obserwatorów. Zapisać zastępstwo w audycie.
+
+### 2. Dołączanie w trakcie rundy
+
+- [ ] Graczom dołączającym w pierwszych około 90 s rundy przydzielać rolę klasy D lub naukowca zamiast obserwatora.
+- [ ] Sprawdzać przed przydziałem, czy nowa postać nie zaburzy balansu drużyn. Czas i dostępne role ustawić w YAML.
+
+### 3. Wykrywanie przeciągania rundy
+
+- [ ] Gdy przez około 3 minuty nikt nie zada obrażeń przeciwnikowi, a pozostało niewielu graczy, pokazać SCP strefę z ostatnimi ocalałymi.
+- [ ] Jeżeli w kolejnych minutach nikt nie zginie, uruchomić głowicę lub kolejno zamykać strefy. Progi i reakcję ustawić w YAML.
+
+### 4. Zamiana SCP i ochotnicy
+
+- [ ] W lobby i w pierwszych 20 s rundy umożliwić zamianę roli SCP przez `.scpswap [numer]` z potwierdzeniem drugiej strony.
+- [ ] Gdy gracz zrezygnuje z roli SCP, zaproponować ją ochotnikom spośród ludzi. Każdą zamianę rozliczyć tylko raz.
+
+### 7. Podsumowanie śmierci
+
+- [ ] Po śmierci pokazać hint z nickiem i rolą zabójcy, użytą bronią lub zdolnością, pozostałym HP zabójcy oraz obrażeniami zadanymi przez gracza w tym życiu i ich odbiorcami.
+- [ ] Nie ujawniać danych, których ofiara nie mogła poznać, np. pozycji niewidzialnego zabójcy.
+
+### 9. Panel dla SCP
+
+- [ ] Pokazywać graczom SCP w hincie rolę, HP i pomieszczenie pozostałych SCP, np. „SCP-096 · 1200 HP · Zbrojownia HCZ”.
+- [ ] Przypisać każdemu typowi pomieszczenia czytelną polską nazwę i dopiero ją wyświetlać. Słownik nazw zapisać w YAML z domyślnymi wartościami. Brak wpisu zastąpić nazwą strefy, nigdy surowym identyfikatorem. Test ma sprawdzać, że każdy typ pomieszczenia z gry ma nazwę.
+- [ ] Udostępnić te same nazwy pomieszczeń podsumowaniu śmierci, mapie 3D z dronem i innym modułom.
+
+### 10. Kolejka i podgląd fali dla obserwatorów
+
+- [ ] Pokazywać obserwatorom czas do następnej fali, liczbę czekających i własne miejsce w kolejce.
+- [ ] Opcjonalnie dawać pierwszeństwo graczom, którzy najdłużej nie grali.
+
+### 13. Arena dla obserwatorów
+
+- [ ] Umożliwić martwym graczom czekającym na falę dołączenie komendą do pojedynków 1v1 lub 2v2 na arenie poza mapą, zbudowanej z prymitywów ProjectMER. Arenę oprzeć na zInstances lub przygotować jako jedną stałą arenę.
+- [ ] Używać stałych zestawów broni. Wyniki nie wpływają na rundę, portfel ani rankingi.
+- [ ] Przy fali odrodzenia przenieść uczestnika z powrotem do kolejki i usunąć jego ekwipunek z areny. Obsłużyć rozłączenie i koniec rundy w trakcie pojedynku.
+
+### 14. Rozgrzewka w lobby
+
+- [ ] Przed startem rundy umieszczać graczy na małej arenie z bronią i walką bez konsekwencji dla profilu.
+- [ ] Przy starcie rundy usunąć arenę, ekwipunek i efekty, a następnie przydzielić role normalnie. Rozgrzewkę połączyć z własnym lobby 3D z punktu 16, jeżeli będzie gotowe.
+
+## Dodatki z siódmej listy propozycji
+
+Zachowano numery wybranych punktów. Oba dotyczą zwykłej rozgrywki non-RP i nie zmieniają statystyk postaci.
+
+### 9. Statystyki broni
+
+- [ ] Zbierać dla każdej broni i roli celność, procent trafień w głowę, eliminacje, śmierci, K/D i zadane obrażenia.
+- [ ] Pokazywać statystyki w profilu i w tablecie, z podziałem na broń i rolę. Wykorzystać istniejącą historię rund.
+- [ ] Sprawdzić, czy zdarzenia EXILED rozróżniają trafienie w głowę. Jeżeli nie, pominąć tę statystykę zamiast ją szacować.
+
+### 11. Sprzątanie ciał i przedmiotów
+
+- [ ] Usuwać ciała i przedmioty leżące na ziemi dłużej niż ustawiony czas. Pomijać obiekty w pobliżu żywych graczy.
+- [ ] Wprowadzić limit liczby leżących obiektów na strefę. Po jego przekroczeniu usuwać najstarsze.
+- [ ] Czas, promień ochrony, limity i wyjątki, np. karty dostępu i przedmioty SCP, ustawić w YAML. Liczbę usuniętych obiektów pokazywać w pomiarach wydajności panelu Admin.
