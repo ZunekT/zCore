@@ -1,4 +1,4 @@
-# Plan rozwoju zCore 2.1–3.0
+# Plan rozwoju zCore 2.1–3.5
 
 Punktem wyjścia jest [zCore 2.0.0](README.md) i [lokalne API w zCore.dll](docs/API.md). Poniższe zadania są propozycjami do realizacji. Podane wartości bonusów i nagród są punktem wyjścia do testów balansu.
 
@@ -140,4 +140,47 @@ Punktem wyjścia jest [zCore 2.0.0](README.md) i [lokalne API w zCore.dll](docs/
 - [ ] Zintegrować wszystkie systemy z tabletem, profilem gracza i lokalnym API.
 - [ ] Dodać obsługę sieci serwerów.
 
-Wstępny szacunek wielkości projektu po realizacji całego planu wynosi 30–45 tys. linii C#. Rzeczywista liczba zależy od przyjętej implementacji.
+Wstępny szacunek wielkości projektu po realizacji planu do wersji 3.0 wynosi 30–45 tys. linii C#. Rzeczywista liczba zależy od przyjętej implementacji.
+
+## Wybrane dodatki po wersji 3.0
+
+Numery poniżej odpowiadają drugiej liście propozycji. Wersje oznaczają proponowaną kolejność realizacji.
+
+### 2. Talenty rundowe (3.1)
+
+- [ ] Przyznawać tymczasowe poziomy doświadczenia w trakcie rundy. Przy każdym awansie dać graczowi 15 sekund na wybór jednego z trzech wylosowanych talentów.
+- [ ] Przygotować ponad 100 talentów, pięć poziomów rzadkości i osobne pule dla ludzi oraz SCP.
+- [ ] Dodać synergie między talentami. Przykładowy wybór to Wytrzymałość (+5 HP), Szczęściarz (+3% szans) lub Adrenalina (+4% prędkości ruchu).
+- [ ] Po zakończeniu rundy usunąć tymczasowe poziomy i efekty talentów.
+
+### 8. Drużyny Party (3.2)
+
+- [ ] Umożliwić zapraszanie przez tablet do drużyn liczących maksymalnie pięć osób, niezależnie od członkostwa w gildii.
+- [ ] Dodać prywatny czat, oznaczanie gotowości i automatyczny powrót do drużyny po ponownym połączeniu.
+- [ ] Wyświetlać stan członków drużyny tylko sojusznikom z tej samej frakcji.
+- [ ] Wprowadzić wspólne zadania, statystyki drużyny i historię rozegranych rund.
+
+### 10. Znajomi i społeczność (3.2)
+
+- [ ] Dodać zaproszenia do znajomych, listę znajomych i oznaczanie ulubionych graczy.
+- [ ] Pokazywać status dostępności gracza (online, offline lub zajęty).
+- [ ] Umożliwić prywatne wiadomości, wysyłanie prezentów i blokowanie graczy.
+- [ ] Zapisywać historię wspólnych rund, poziomy przyjaźni i rocznice znajomości.
+
+### 13. Osiągnięcia globalne (3.5)
+
+- [ ] Tworzyć wieloetapowe cele dla całego serwera. Pokazywać wspólny postęp, pozostały czas i nagrody.
+- [ ] Dodać ranking uczestników według wkładu, głosowanie nad nagrodą i archiwum wydarzeń społecznościowych.
+- [ ] Przygotować przykładowe wydarzenie „Projekt Odrodzenie”. Społeczność ma ukończyć 10 000 kontraktów przed upływem terminu. Proponowane nagrody obejmują limitowany motyw tabletu, odznakę uczestnika i weekend z premią 25% XP.
+
+### 14. Ascencja po maksymalnym prestiżu (3.5)
+
+- [ ] Po osiągnięciu maksymalnego prestiżu odblokować 50 poziomów ascencji.
+- [ ] Przygotować osobne oznaczenia poziomów, animowane symbole prestiżu, ekskluzywne kosmetyki i gablotkę.
+- [ ] Wprowadzić specjalne wyzwania, walutę prestiżową i ranking najbardziej doświadczonych graczy.
+
+### 15. Powtórki statystyczne (3.5)
+
+- [ ] Po zakończeniu rundy udostępnić w tablecie oś czasu z najważniejszymi momentami, takimi jak przydział specjalizacji, ukończenie kontraktu, zdobycie osiągnięcia i ucieczka.
+- [ ] Pokazać wykres zdobywanego XP, historię zmian salda oraz statystyki współpracy.
+- [ ] Porównać wynik z poprzednimi rundami i przyznać ocenę od D do S+.
