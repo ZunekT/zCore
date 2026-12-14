@@ -407,3 +407,74 @@ Zachowano numery wybranych punktów. Oba dotyczą zwykłej rozgrywki non-RP i ni
 - [ ] Usuwać ciała i przedmioty leżące na ziemi dłużej niż ustawiony czas. Pomijać obiekty w pobliżu żywych graczy.
 - [ ] Wprowadzić limit liczby leżących obiektów na strefę. Po jego przekroczeniu usuwać najstarsze.
 - [ ] Czas, promień ochrony, limity i wyjątki, np. karty dostępu i przedmioty SCP, ustawić w YAML. Liczbę usuniętych obiektów pokazywać w pomiarach wydajności panelu Admin.
+
+## Dodatki z ósmej listy propozycji
+
+Zachowano numery wybranych punktów. Progi, czasy i wagi są punktem wyjścia do testów.
+
+### 5. Rotacja zestawów startowych
+
+- [ ] Ochronie oraz falom MTF i Chaosu losować jeden z kilku równoważnych zestawów broni i dodatków zdefiniowanych w YAML.
+- [ ] Przed włączeniem sprawdzić na dwóch klientach, że żaden zestaw nie daje wyraźnie większej siły. Zestawy mają mieć tę samą łączną wartość.
+
+### 6. Sprawiedliwy przydział SCP
+
+- [ ] Najpierw sprawdzić, jak gra losuje SCP i czy już coś równoważy. Dopiero potem dodawać własną logikę, aby jej nie dublować.
+- [ ] Zwiększać szansę na SCP z liczbą rund bez tej roli i obniżać ją po grze SCP. Krzywa i limity w YAML.
+
+### 7. Rekordy serwera
+
+- [ ] Prowadzić tablicę rekordów wszech czasów: najszybsza ucieczka, najwięcej eliminacji w rundzie, najdłuższe przetrwanie jako SCP.
+- [ ] Ogłaszać pobicie rekordu na serwerze. Dane brać z historii rund i statystyk broni z punktu 9 (siódma lista).
+
+### 11. Monitor wydajności z alertami
+
+- [ ] Gdy liczba ticków serwera (TPS) spadnie poniżej progu, pokazać hint administratorom online i zapisać wpis z modułem zużywającym najwięcej czasu.
+- [ ] Rozbudować istniejące pomiary pętli UI i mapy. Próg i czas reakcji w YAML.
+
+### 12. Automatyczny restart w pustym okresie
+
+- [ ] Po zakończeniu rundy, gdy serwer działa dłużej niż ustawiony czas i graczy jest mniej niż ustawiony próg, zaplanować restart.
+- [ ] Przed restartem zapisać dane i ostrzec ostatnich graczy. Restart nie może zgubić zapisu profili ani `pending.yml`.
+
+## Dodatek z dziesiątej listy propozycji
+
+Zachowano numer wybranego punktu.
+
+### 6. Graffiti w edytorze
+
+- [ ] Rysunki graczy zapisywane w pliku i wczytywane w każdej rundzie, malowane przedmiotem Paint Gun w trybie edycji, z limitami i moderacją.
+
+## Dodatek z jedenastej listy propozycji
+
+Zachowano numer wybranego punktu.
+
+### 5. Tryb turniejowy
+
+- [ ] Administrator uruchamia drabinkę 1v1 albo drużynową z wynikami, rundami, przerwami i widokiem dla widzów.
+- [ ] Zasady rozgrywki takie jak na zwykłym serwerze, ale bez wpływu na profile, portfele i rankingi.
+
+## Dodatek z dwudziestej pierwszej listy propozycji
+
+Zachowano numery wybranych punktów. Punkt 3 zmieniono na wersję codzienną dla gildii.
+
+### 3. Kody rozrzucone po mapie (codziennie, dla gildii)
+
+- [ ] Każdego dnia losować nowy zestaw fragmentów kodu w placówce. Składają się one w hasło do sejfu gildii, a nie całego serwera.
+- [ ] Nagroda z sejfu trafia do członków gildii, którzy złożyli kod w danym dniu, z limitem na gildię i na osobę.
+- [ ] Zestaw zmienia się o północy czasu serwera, a stare fragmenty znikają.
+
+### 10. Tygodniowy rywal serwera
+
+- [ ] Tablica pokazuje lidera wyzwań tygodnia i graczy najbliżej jego wyniku.
+- [ ] Wynik zapisuje się po zakończeniu rundy. Tytuł tygodnia przyznawany po poniedziałkowym resecie.
+
+## Dodatek z dwudziestej drugiej listy propozycji
+
+Zachowano numer wybranego punktu.
+
+### 5. Sezon frakcji
+
+- [ ] Przez cały sezon zbierać punkty frakcji dla ludzi i SCP za wygrane rundy, ucieczki, eliminacje i ukończone kontrakty.
+- [ ] Co tydzień strona z większą liczbą punktów dostaje drobną przewagę w jednej strefie, np. dodatkową kartę w szafce. Przewaga nie zmienia statystyk postaci i mieści się w limitach `balance.yml`.
+- [ ] Na koniec sezonu wszyscy członkowie zwycięskiej frakcji dostają tytuł sezonowy. Stan sezonu pokazywać w tablecie i w lobby.
