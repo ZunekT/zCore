@@ -1,0 +1,589 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Exiled.API.Enums;
+using Exiled.API.Extensions;
+using Exiled.API.Features;
+using Exiled.Events.EventArgs.Player;
+using Exiled.Events.EventArgs.Scp914;
+using Exiled.Events.EventArgs.Server;
+using MEC;
+using PlayerRoles;
+using zCore.Data;
+using zCore.Features;
+using zCore.Features.Coin;
+using zCore.Features.Hacking;
+using PlayerEvents = Exiled.Events.Handlers.Player;
+using Scp914Events = Exiled.Events.Handlers.Scp914;
+using ServerEvents = Exiled.Events.Handlers.Server;
+using LabPlayers = LabApi.Events.Handlers.PlayerEvents;
+using Scp079Events = Exiled.Events.Handlers.Scp079;
+using Exiled.Events.EventArgs.Scp079;
+
+namespace zCore
+{
+    public class EventHandlers
+    {
+        private const int TickSeconds = 2;
+
+        private readonly Plugin plugin;
+        private CoroutineHandle tickCoroutine;
+        private CoroutineHandle worldCoroutine;
+
+        // Ile razy w tej rundzie gracz dostał XP za hakowanie.
+        private readonly Dictionary<string, int> rewardedHacks = new Dictionary<string, int>();
+
+        public EventHandlers(Plugin plugin)
+        {
+            this.plugin = plugin;
+        }
+
+        public void Register()
+        {
+            PlayerEvents.Verified += OnVerified;
+            PlayerEvents.Left += OnLeft;
+            PlayerEvents.Spawned += OnSpawned;
+            PlayerEvents.Died += OnDied;
+            PlayerEvents.Escaping += plugin.Support.Escaping;
+            PlayerEvents.InteractingElevator += OnElevator;
+            PlayerEvents.TriggeringTesla += OnTesla;
+            Scp079Events.InteractingTesla += OnScpTesla;
+            PlayerEvents.ThrowingRequest += plugin.Hacking.Mines.OnThrow;
+            LabPlayers.InteractedToy += plugin.Hacking.Mines.OnInteract;
+            PlayerEvents.Escaped += OnEscaped;
+            PlayerEvents.FlippingCoin += OnFlippingCoin;
+            PlayerEvents.InteractingDoor += OnInteractingDoor;
+            PlayerEvents.ActivatingWarheadPanel += OnActivatingWarheadPanel;
+            PlayerEvents.ChangedItem += OnChangedItem;
+            PlayerEvents.Hurting += OnHurting;
+            PlayerEvents.Hurt += OnHurt;
+            PlayerEvents.Healing += OnHealing;
+            PlayerEvents.UsedItem += OnUsedItem;
+            PlayerEvents.Dying += OnDying;
+            Scp914Events.UpgradingInventoryItem += OnUpgradingInventoryItem;
+            Scp914Events.UpgradingPickup += OnUpgradingPickup;
+            ServerEvents.WaitingForPlayers += OnWaitingForPlayers;
+            ServerEvents.RoundStarted += OnRoundStarted;
+            ServerEvents.RoundEnded += OnRoundEnded;
+            ServerEvents.RestartingRound += OnRestartingRound;
+            plugin.Hacking.Hacked += OnHacked;
+            plugin.Coins.Flipped += OnCoinFlipped;
+
+            StartTicking();
+        }
+
+        public void Unregister()
+        {
+            PlayerEvents.Verified -= OnVerified;
+            PlayerEvents.Left -= OnLeft;
+            PlayerEvents.Spawned -= OnSpawned;
+            PlayerEvents.Died -= OnDied;
+            PlayerEvents.Escaping -= plugin.Support.Escaping;
+            PlayerEvents.InteractingElevator -= OnElevator;
+            PlayerEvents.TriggeringTesla -= OnTesla;
+            Scp079Events.InteractingTesla -= OnScpTesla;
+            PlayerEvents.ThrowingRequest -= plugin.Hacking.Mines.OnThrow;
+            LabPlayers.InteractedToy -= plugin.Hacking.Mines.OnInteract;
+            PlayerEvents.Escaped -= OnEscaped;
+            PlayerEvents.FlippingCoin -= OnFlippingCoin;
+            PlayerEvents.InteractingDoor -= OnInteractingDoor;
+            PlayerEvents.ActivatingWarheadPanel -= OnActivatingWarheadPanel;
+            PlayerEvents.ChangedItem -= OnChangedItem;
+            PlayerEvents.Hurting -= OnHurting;
+            PlayerEvents.Hurt -= OnHurt;
+            PlayerEvents.Healing -= OnHealing;
+            PlayerEvents.UsedItem -= OnUsedItem;
+            PlayerEvents.Dying -= OnDying;
+            Scp914Events.UpgradingInventoryItem -= OnUpgradingInventoryItem;
+            Scp914Events.UpgradingPickup -= OnUpgradingPickup;
+            ServerEvents.WaitingForPlayers -= OnWaitingForPlayers;
+            ServerEvents.RoundStarted -= OnRoundStarted;
+            ServerEvents.RoundEnded -= OnRoundEnded;
+            ServerEvents.RestartingRound -= OnRestartingRound;
+            plugin.Hacking.Hacked -= OnHacked;
+            plugin.Coins.Flipped -= OnCoinFlipped;
+
+            Timing.KillCoroutines(tickCoroutine);
+            Timing.KillCoroutines(worldCoroutine);
+        }
+
+        private static bool IsRoundInProgress => Round.IsStarted && !Round.IsEnded;
+
+        private void OnVerified(VerifiedEventArgs ev)
+        {
+            Player player = ev.Player;
+            PlayerProfile profile = plugin.Profiles.Get(player);
+
+            if (profile == null)
+                return;
+
+            Ui.Print(player, $"Witaj, <b>{Ui.Safe(player.Nickname)}</b>! Listę komend pokazuje {Ui.Highlight(".zcore")}");
+
+            if (player.DoNotTrack)
+                Ui.Print(player, Ui.Bad("Masz włączone Do Not Track, więc Twój LVL i zCoiny nie będą zapisywane po wyjściu z serwera."));
+
+            if (plugin.XpEvent.IsActive)
+                Ui.Print(player, Ui.Good($"Trwa event: {plugin.XpEvent.Description}"));
+
+            if (plugin.Daily.CanClaim(profile, DateTime.Now))
+                Ui.Notify(player, Hints.Green, "NAGRODA DZIENNA", "Odbierz ją w konsoli: .daily");
+
+            if (plugin.Missions.GetToday(profile, DateTime.Now).Any(m => !m.Value.IsDone))
+                Ui.Print(player, $"Masz misje dzienne do zrobienia: {Ui.Highlight(".misje")}");
+
+            // Skasowane są tylko umiejętności spoza obecnego drzewka, a ich punkty wracają.
+            if (plugin.Skills.RemoveUnknown(profile))
+                Ui.Notify(player, Hints.Purple, "NOWE DRZEWKO", $"Punkty wróciły ({plugin.Skills.GetFree(profile)}). Wydaj je: .umiejetnosci");
+
+            // Po obniżeniu wymagań w configu zebrane XP może wystarczać na wyższy LVL.
+            if (profile.Xp >= plugin.Levels.GetRequiredXp(profile.Level) && !plugin.Levels.IsMaxLevel(profile))
+            {
+                plugin.Levels.ApplyXp(profile, 0);
+                plugin.Profiles.Save(profile);
+                Ui.Notify(player, Hints.Gold, "AWANS", $"Nowe wymagania XP. Masz teraz {profile.Level} LVL");
+            }
+
+            foreach (string notice in profile.Notices)
+                Ui.Notify(player, Hints.Gold, "GDY CIĘ NIE BYŁO", notice);
+
+            if (profile.Notices.Count > 0)
+            {
+                profile.Notices.Clear();
+                plugin.Profiles.Save(profile);
+            }
+
+            plugin.Achievements.Check(player);
+
+            // Ranga z konfiguracji serwera jest nadawana chwilę po wejściu, a prestiż nie może jej zastąpić.
+            Timing.CallDelayed(2f, () =>
+            {
+                if (Plugin.Instance == plugin && player.IsConnected)
+                    plugin.Levels.UpdateBadge(player);
+            });
+        }
+
+        private void OnLeft(LeftEventArgs ev)
+        {
+            plugin.Support.Forget(ev.Player);
+            plugin.Hacking.Mines.Forget(ev.Player);
+            plugin.Hacking.ForgetDoors(ev.Player?.UserId);
+            plugin.Streaks.End(ev.Player?.UserId);
+            plugin.Hud.Forget(ev.Player);
+            plugin.Profiles.Unload(ev.Player?.UserId);
+        }
+
+        private void OnSpawned(SpawnedEventArgs ev)
+        {
+            Player player = ev.Player;
+            if (player.IsAlive) plugin.Support.ForgetLife(player);
+            plugin.Hacking.Mines.Hide(player);
+
+            if (plugin.Profiles.Get(player) == null)
+                return;
+
+            plugin.Coins.Actions.RestoreSize(player);
+
+            if (!player.IsAlive)
+                return;
+
+            RoleTypeId role = player.Role.Type;
+
+            // Bez ucieczki i zmiany roli przez admina, żeby nie dało się mnożyć przedmiotów.
+            bool isNewLife = ev.Reason == SpawnReason.RoundStart || ev.Reason == SpawnReason.LateJoin
+                || ev.Reason == SpawnReason.Respawn || ev.Reason == SpawnReason.RespawnMiniwave;
+
+            // Gra ustawia HP i ekwipunek roli dopiero po tym evencie.
+            Timing.CallDelayed(0.5f, () =>
+            {
+                if (Plugin.Instance != plugin || !player.IsConnected || player.Role.Type != role)
+                    return;
+
+                plugin.Upgrades.Apply(player);
+                plugin.Speed.Apply(player);
+
+                if (!isNewLife)
+                    return;
+
+                plugin.Upgrades.GiveStartItems(player);
+                plugin.Effects.GiveStartItems(player);
+
+                if (plugin.RoundEvents.Current == RoundEventType.CoinForAll && player.IsHuman && !player.IsInventoryFull)
+                    player.AddItem(ItemType.Coin);
+            });
+        }
+
+        private void OnFlippingCoin(FlippingCoinEventArgs ev)
+        {
+            if (ev.IsAllowed)
+                plugin.Coins.OnFlip(ev.Player, ev.Item);
+        }
+
+        private void OnElevator(InteractingElevatorEventArgs ev)
+        {
+            if (ev.IsAllowed && plugin.Hacking.OnElevator(ev.Player, ev.Lift))
+                ev.IsAllowed = false;
+        }
+
+        private void OnTesla(TriggeringTeslaEventArgs ev)
+        {
+            if (plugin.Hacking.IsDisabled(ev.Tesla))
+                ev.IsAllowed = false;
+        }
+
+        private void OnScpTesla(InteractingTeslaEventArgs ev)
+        {
+            if (plugin.Hacking.IsDisabled(ev.Tesla))
+                ev.IsAllowed = false;
+        }
+
+        private void OnInteractingDoor(InteractingDoorEventArgs ev)
+        {
+            if (!ev.CanInteract)
+                return;
+
+            HackResult result = plugin.Hacking.OnDoor(ev.Player, ev.Door);
+
+            // CanInteract = false pomija interakcję po cichu, bez dźwięku odmowy.
+            if (result == HackResult.Block)
+                ev.CanInteract = false;
+            else if (result == HackResult.Allow)
+                ev.IsAllowed = true;
+        }
+
+        private void OnActivatingWarheadPanel(ActivatingWarheadPanelEventArgs ev)
+        {
+            if (plugin.Hacking.OnWarheadPanel(ev.Player) == HackResult.Block)
+                ev.IsAllowed = false;
+        }
+
+        private void OnChangedItem(ChangedItemEventArgs ev)
+        {
+            plugin.Hacking.OnItemChanged(ev.Player, ev.Item);
+            plugin.Hacking.Mines.OnItemChanged(ev.Player, ev.Item);
+            plugin.Coins.OnItemChanged(ev.Player, ev.Item);
+        }
+
+        private void OnUpgradingInventoryItem(UpgradingInventoryItemEventArgs ev)
+        {
+            if (!ev.IsAllowed || ev.Item == null || !plugin.Coins.OnUpgrade(ev.Item.Type, ev.KnobSetting))
+                return;
+
+            // Moneta zostaje ta sama, bo po numerze seryjnym plugin poznaje, że daje efekty.
+            ev.IsAllowed = false;
+
+            if (plugin.Coins.Charge(ev.Item.Serial))
+                Hints.Toast(ev.Player, Hints.Gold, "MONETA ULEPSZONA", "Teraz rzut daje losowy efekt");
+        }
+
+        private void OnUpgradingPickup(UpgradingPickupEventArgs ev)
+        {
+            if (!ev.IsAllowed || ev.Pickup == null || !plugin.Coins.OnUpgrade(ev.Pickup.Type, ev.KnobSetting))
+                return;
+
+            // Zablokowane ulepszanie nie przenosi przedmiotu do wyjścia, więc robi to plugin.
+            ev.IsAllowed = false;
+            plugin.Coins.Charge(ev.Pickup.Serial);
+            ev.Pickup.Position = ev.OutputPosition;
+        }
+
+        private void OnHurting(HurtingEventArgs ev) => plugin.Effects.OnHurting(ev);
+
+        private void OnHurt(HurtEventArgs ev)
+        {
+            plugin.Support.Hurt(ev);
+            plugin.Effects.OnHurt(ev.Player);
+        }
+
+        private void OnHealing(HealingEventArgs ev) => plugin.Effects.OnHealing(ev);
+
+        private void OnUsedItem(UsedItemEventArgs ev) => plugin.Effects.OnItemUsed(ev.Player, ev.Item?.Type ?? ItemType.None);
+
+        private void OnDying(DyingEventArgs ev)
+        {
+            if (ev.IsAllowed && plugin.Ultimates.TrySurvive(ev.Player, ev.DamageHandler?.Type ?? DamageType.Unknown))
+                ev.IsAllowed = false;
+        }
+
+        private void OnHacked(Player player)
+        {
+            PlayerProfile profile = plugin.Profiles.Get(player);
+
+            if (profile == null || !IsRoundInProgress)
+                return;
+
+            profile.Hacks++;
+            profile.IsDirty = true;
+
+            int rewarded = rewardedHacks.TryGetValue(profile.UserId, out int count) ? count : 0;
+
+            if (rewarded < plugin.Config.XpHackLimit)
+            {
+                rewardedHacks[profile.UserId] = rewarded + 1;
+                plugin.Levels.GiveXp(player, plugin.Config.XpPerHack + plugin.Skills.GetBonus(profile, SkillEffect.HackXp), "hakowanie");
+            }
+
+            plugin.Missions.Add(player, MissionStat.Hacks);
+            plugin.Achievements.Check(player);
+        }
+
+        private void OnCoinFlipped(Player player, CoinEffect effect)
+        {
+            PlayerProfile profile = plugin.Profiles.Get(player);
+
+            if (profile == null)
+                return;
+
+            profile.CoinFlips++;
+            profile.MythicCoins += effect.Rarity == CoinRarity.Mythic ? 1 : 0;
+            profile.IsDirty = true;
+
+            plugin.Missions.Add(player, MissionStat.CoinFlips);
+            plugin.Achievements.Check(player);
+        }
+
+        private void OnDied(DiedEventArgs ev)
+        {
+            plugin.Support.Died(ev);
+            plugin.Hacking.Mines.Hide(ev.Player);
+            plugin.Hacking.ForgetDoors(ev.Player?.UserId);
+            plugin.Ultimates.ForgetLife(ev.Player?.UserId);
+            plugin.Effects.ForgetLife(ev.Player?.UserId);
+            int victimStreak = plugin.Streaks.End(ev.Player?.UserId);
+
+            if (!IsRoundInProgress)
+                return;
+
+            PlayerProfile victim = plugin.Profiles.Get(ev.Player);
+
+            if (victim != null)
+            {
+                victim.Deaths++;
+                victim.IsDirty = true;
+                plugin.Achievements.Check(ev.Player);
+            }
+
+            // Bez nagrody za samobójstwo i zabicie sojusznika.
+            if (ev.Attacker == null || ev.Attacker == ev.Player || ev.Attacker.Role.Side == ev.TargetOldRole.GetSide())
+                return;
+
+            PlayerProfile killer = plugin.Profiles.Get(ev.Attacker);
+
+            if (killer == null)
+                return;
+
+            bool isScp = RoleExtensions.GetTeam(ev.TargetOldRole) == Team.SCPs && ev.TargetOldRole != RoleTypeId.Scp0492;
+
+            killer.Kills++;
+            killer.IsDirty = true;
+
+            if (isScp)
+            {
+                killer.ScpKills++;
+                plugin.Levels.GiveXp(ev.Attacker, plugin.Config.XpPerScpKill, "zabicie SCP");
+            }
+            else
+            {
+                plugin.Levels.GiveXp(ev.Attacker, plugin.Config.XpPerKill, "zabójstwo");
+            }
+
+            plugin.Streaks.OnKill(ev.Attacker, killer, ev.Player, victimStreak);
+            plugin.Missions.Add(ev.Attacker, MissionStat.Kills);
+
+            if (isScp)
+                plugin.Missions.Add(ev.Attacker, MissionStat.ScpKills);
+
+            plugin.Effects.OnKill(ev.Attacker, ev.Player);
+            plugin.Ultimates.OnKill(ev.Attacker, killer);
+            plugin.Achievements.Check(ev.Attacker);
+        }
+
+        private void OnEscaped(EscapedEventArgs ev)
+        {
+            plugin.Support.Escaped(ev);
+            PlayerProfile profile = plugin.Profiles.Get(ev.Player);
+
+            if (profile == null)
+                return;
+
+            profile.Escapes++;
+            profile.IsDirty = true;
+            plugin.Levels.GiveXp(ev.Player, plugin.Skills.AddPercent(profile, SkillEffect.EscapeXp, plugin.Config.XpPerEscape), "ucieczka");
+            plugin.Missions.Add(ev.Player, MissionStat.Escapes);
+            plugin.Achievements.Check(ev.Player);
+        }
+
+        private void OnRoundStarted() => plugin.RoundEvents.OnRoundStarted();
+
+        private void OnRoundEnded(RoundEndedEventArgs ev)
+        {
+            ResetWorld();
+            foreach (Player player in Player.List.Where(p => plugin.Activity.HasPlayed(p.UserId)).ToList())
+            {
+                PlayerProfile profile = plugin.Profiles.Get(player);
+
+                if (profile == null)
+                    continue;
+
+                profile.RoundsPlayed++;
+                profile.IsDirty = true;
+                plugin.Achievements.Check(player);
+            }
+
+            if (ev.LeadingTeam != LeadingTeam.Draw)
+            {
+                foreach (Player player in Player.List.Where(p => p.IsAlive && p.LeadingTeam == ev.LeadingTeam).ToList())
+                {
+                    PlayerProfile profile = plugin.Profiles.Get(player);
+
+                    if (profile == null)
+                        continue;
+
+                    profile.Wins++;
+                    profile.IsDirty = true;
+                    plugin.Levels.GiveXp(player, plugin.Skills.AddPercent(profile, SkillEffect.WinXp, plugin.Config.XpPerWin), "wygrana runda");
+                    plugin.Missions.Add(player, MissionStat.Wins);
+                    plugin.Achievements.Check(player);
+                }
+            }
+
+            plugin.Lottery.OnRoundEnded();
+            plugin.Profiles.SaveAll();
+
+            if (plugin.Config.ShowTopOnRoundEnd)
+                AnnounceTop();
+        }
+
+        private void AnnounceTop()
+        {
+            List<string> top = plugin.Profiles.GetRanking(RankingType.Level)
+                .Take(3)
+                .Select((entry, i) => $"{i + 1}. {Ui.Safe(entry.Nickname)} ({entry.Level} LVL{(entry.Prestige > 0 ? $", P{entry.Prestige}" : string.Empty)})")
+                .ToList();
+
+            if (top.Count > 0)
+                Map.Broadcast(10, $"<size=30><color=#ffd700><b>Top graczy</b></color>\n{string.Join("   ", top)}</size>");
+        }
+
+        private void ResetWorld()
+        {
+            plugin.Hacking.ResetRound();
+            plugin.Support.ResetRound();
+        }
+
+        private void OnRestartingRound()
+        {
+            ResetWorld();
+            plugin.Profiles.SaveAll();
+        }
+
+        private void OnWaitingForPlayers()
+        {
+            plugin.Profiles.UnloadAll();
+            plugin.Seasons.CheckEnd();
+            rewardedHacks.Clear();
+            plugin.Shop.ResetRound();
+            plugin.Crates.ResetRound();
+            plugin.Speed.ResetRound();
+            plugin.Effects.ResetRound();
+            plugin.Ultimates.ResetRound();
+            plugin.Activity.ResetRound();
+            plugin.Coins.ResetRound();
+            ResetWorld();
+            plugin.Streaks.ResetRound();
+            plugin.RoundEvents.ResetRound();
+            plugin.Hud.ResetRound();
+            Hints.ResetRound();
+            StartTicking();
+        }
+
+        private void StartTicking()
+        {
+            Timing.KillCoroutines(tickCoroutine);
+            Timing.KillCoroutines(worldCoroutine);
+            tickCoroutine = Timing.RunCoroutine(Tick());
+            worldCoroutine = Timing.RunCoroutine(WorldTick());
+        }
+
+        private IEnumerator<float> WorldTick()
+        {
+            double nextWarning = 0;
+            while (true)
+            {
+                yield return Timing.WaitForSeconds(0.06f);
+                if (!IsRoundInProgress) continue;
+                try
+                {
+                    double now = Mirror.NetworkTime.time;
+                    plugin.Hacking.UpdateFacility(now);
+                    plugin.Hacking.Mines.Tick(now);
+                }
+                catch (Exception e)
+                {
+                    if (Mirror.NetworkTime.time >= nextWarning)
+                    {
+                        nextWarning = Mirror.NetworkTime.time + 10;
+                        Log.Error($"Błąd obsługi obiektów rundy: {e}");
+                    }
+                }
+            }
+        }
+
+        private IEnumerator<float> Tick()
+        {
+            int seconds = 0;
+
+            while (true)
+            {
+                yield return Timing.WaitForSeconds(TickSeconds);
+
+                try
+                {
+                    if (plugin.XpEvent.CheckExpired())
+                        Map.Broadcast(8, "<color=#ffd700><b>Event XP dobiegł końca!</b></color>");
+
+                    plugin.Hud.Update();
+
+                    if (!IsRoundInProgress)
+                        continue;
+
+                    plugin.Effects.Tick();
+
+                    foreach (Player player in Player.List.ToList())
+                    {
+                        plugin.Speed.Apply(player);
+
+                        if (plugin.Activity.Update(player, TickSeconds))
+                            GiveMinuteReward(player);
+                    }
+
+                    seconds += TickSeconds;
+
+                    if (seconds < 60)
+                        continue;
+
+                    seconds = 0;
+                    plugin.Profiles.SaveAll();
+                }
+                catch (Exception e)
+                {
+                    Log.Error($"Błąd w pętli zCore: {e}");
+                }
+            }
+        }
+
+        /// <summary>Nagroda za minutę aktywnej gry.</summary>
+        private void GiveMinuteReward(Player player)
+        {
+            PlayerProfile profile = plugin.Profiles.Get(player);
+
+            if (profile == null)
+                return;
+
+            profile.PlayMinutes++;
+            profile.IsDirty = true;
+            plugin.Levels.GiveXp(player, plugin.Config.XpPerMinute, "czas gry");
+            plugin.Missions.Add(player, MissionStat.PlayMinutes);
+            plugin.Achievements.Check(player);
+        }
+    }
+}

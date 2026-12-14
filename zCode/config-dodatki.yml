@@ -1,0 +1,143 @@
+# Nowe pozycje do wklejenia w swoim configu zCore. Ten plik nie jest wczytywany przez serwer.
+# Od wersji 1.8 pozycje mina i haker są uzupełniane automatycznie, jeśli include_hacking_products jest włączone.
+# Poniższe wpisy pozwalają ustawić własne ceny i limity w sekcji products. Nie powtarzaj istniejących id.
+
+- id: 'moneta'
+  name: 'Monetka (wrzuć do SCP-914 na Fine, a da losowe efekty)'
+  price: 10
+  price_increase: 0
+  type: Item
+  audience: Human
+  item: Coin
+  effect: None
+  amount: 0
+  duration: 0
+  limit: 2
+  required_level: 0
+  available_after: 0
+- id: 'mina'
+  name: 'Mina z hologramem'
+  price: 30
+  type: Mine
+  audience: Human
+  limit: 2
+  required_level: 10
+  available_after: 180
+- id: 'haker'
+  name: 'Urządzenie hakerskie (1 użycie)'
+  price: 25
+  price_increase: 0
+  type: HackingDevice
+  audience: Human
+  item: None
+  effect: None
+  amount: 0
+  duration: 0
+  limit: 1
+  required_level: 5
+  available_after: 120
+- id: 'scp_leczenie'
+  name: 'Leczenie 250 HP'
+  price: 20
+  price_increase: 0
+  type: Heal
+  audience: Scp
+  item: None
+  effect: None
+  amount: 250
+  duration: 0
+  limit: 2
+  required_level: 0
+  available_after: 0
+- id: 'scp_tarcza'
+  name: 'Odnowienie 200 tarczy Hume'
+  price: 20
+  price_increase: 0
+  type: HumeShield
+  audience: Scp
+  item: None
+  effect: None
+  amount: 200
+  duration: 0
+  limit: 2
+  required_level: 0
+  available_after: 0
+- id: 'scp_szybkosc'
+  name: '+5% szybkości do końca rundy'
+  price: 25
+  price_increase: 0
+  type: RoundSpeed
+  audience: Scp
+  item: None
+  effect: None
+  amount: 5
+  duration: 0
+  limit: 1
+  required_level: 0
+  available_after: 0
+- id: 'hp_perm'
+  name: '+5 HP'
+  price: 50
+  price_increase: 50
+  type: PermanentHealth
+  audience: Human
+  item: None
+  effect: None
+  amount: 5
+  duration: 0
+  limit: 4
+  required_level: 0
+  available_after: 0
+- id: 'stamina_perm'
+  name: 'Stamina zużywa się o 10% wolniej'
+  price: 50
+  price_increase: 50
+  type: PermanentStamina
+  audience: Human
+  item: None
+  effect: None
+  amount: 10
+  duration: 0
+  limit: 3
+  required_level: 0
+  available_after: 0
+- id: 'pole_perm'
+  name: 'Zielone pole przy hakowaniu większe o 1'
+  price: 100
+  price_increase: 100
+  type: PermanentHackZone
+  audience: Human
+  item: None
+  effect: None
+  amount: 1
+  duration: 0
+  limit: 2
+  required_level: 0
+  available_after: 0
+- id: 'start_latarka'
+  name: 'Latarka przy każdym spawnie'
+  price: 40
+  price_increase: 0
+  type: StartItem
+  audience: Human
+  item: Flashlight
+  effect: None
+  amount: 0
+  duration: 0
+  limit: 1
+  required_level: 0
+  available_after: 0
+- id: 'start_apteczka'
+  name: 'Apteczka przy każdym spawnie'
+  price: 200
+  price_increase: 0
+  type: StartItem
+  audience: Human
+  item: Medkit
+  effect: None
+  amount: 0
+  duration: 0
+  limit: 1
+  required_level: 15
+  available_after: 0
+

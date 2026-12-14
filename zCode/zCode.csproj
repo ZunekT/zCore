@@ -1,0 +1,174 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="4.0" DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+    <Import Project="$(MSBuildExtensionsPath)\$(MSBuildToolsVersion)\Microsoft.Common.props"
+            Condition="Exists('$(MSBuildExtensionsPath)\$(MSBuildToolsVersion)\Microsoft.Common.props')"/>
+    <PropertyGroup>
+        <Configuration Condition=" '$(Configuration)' == '' ">Debug</Configuration>
+        <Platform Condition=" '$(Platform)' == '' ">AnyCPU</Platform>
+        <ProjectGuid>{CD908BE3-A3F4-45AB-AFA6-526D99BCCFC8}</ProjectGuid>
+        <OutputType>Library</OutputType>
+        <AppDesignerFolder>Properties</AppDesignerFolder>
+        <RootNamespace>zCore</RootNamespace>
+        <AssemblyName>zCore</AssemblyName>
+        <TargetFrameworkVersion>v4.8</TargetFrameworkVersion>
+        <!-- RueI ma właściwości "init", a te można ustawić dopiero od C# 9. -->
+        <LangVersion>9.0</LangVersion>
+        <FileAlignment>512</FileAlignment>
+    </PropertyGroup>
+    <!-- Ścieżki do bibliotek serwera i EXILED. Można je nadpisać zmiennymi środowiskowymi o tych samych nazwach. -->
+    <PropertyGroup>
+        <SL_MANAGED Condition=" '$(SL_MANAGED)' == '' ">$(MSBuildProgramFiles32)\Steam\steamapps\common\SCP Secret Laboratory Dedicated Server\SCPSL_Data\Managed</SL_MANAGED>
+        <EXILED_PLUGINS Condition=" '$(EXILED_PLUGINS)' == '' ">$(APPDATA)\EXILED\Plugins</EXILED_PLUGINS>
+        <LABAPI_DEPENDENCIES Condition=" '$(LABAPI_DEPENDENCIES)' == '' ">$(APPDATA)\SCP Secret Laboratory\LabAPI\dependencies\global</LABAPI_DEPENDENCIES>
+    </PropertyGroup>
+    <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Debug|AnyCPU' ">
+        <PlatformTarget>x64</PlatformTarget>
+        <DebugSymbols>true</DebugSymbols>
+        <DebugType>full</DebugType>
+        <Optimize>false</Optimize>
+        <OutputPath>bin\Debug\</OutputPath>
+        <DefineConstants>DEBUG;TRACE</DefineConstants>
+        <ErrorReport>prompt</ErrorReport>
+        <WarningLevel>4</WarningLevel>
+    </PropertyGroup>
+    <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Release|AnyCPU' ">
+        <PlatformTarget>x64</PlatformTarget>
+        <DebugType>pdbonly</DebugType>
+        <Optimize>true</Optimize>
+        <OutputPath>bin\Release\</OutputPath>
+        <DefineConstants>TRACE</DefineConstants>
+        <ErrorReport>prompt</ErrorReport>
+        <WarningLevel>4</WarningLevel>
+    </PropertyGroup>
+    <ItemGroup>
+        <Reference Include="System"/>
+        <Reference Include="System.Core"/>
+        <Reference Include="Assembly-CSharp">
+            <HintPath>$(SL_MANAGED)\Assembly-CSharp.dll</HintPath>
+            <Private>False</Private>
+        </Reference>
+        <Reference Include="Assembly-CSharp-firstpass">
+            <HintPath>$(SL_MANAGED)\Assembly-CSharp-firstpass.dll</HintPath>
+            <Private>False</Private>
+        </Reference>
+        <Reference Include="CommandSystem.Core">
+            <HintPath>$(SL_MANAGED)\CommandSystem.Core.dll</HintPath>
+            <Private>False</Private>
+        </Reference>
+        <Reference Include="LabApi">
+            <HintPath>$(SL_MANAGED)\LabApi.dll</HintPath>
+            <Private>False</Private>
+        </Reference>
+        <Reference Include="Mirror">
+            <HintPath>$(SL_MANAGED)\Mirror.dll</HintPath>
+            <Private>False</Private>
+        </Reference>
+        <Reference Include="netstandard">
+            <HintPath>$(SL_MANAGED)\netstandard.dll</HintPath>
+            <Private>False</Private>
+        </Reference>
+        <Reference Include="Pooling">
+            <HintPath>$(SL_MANAGED)\Pooling.dll</HintPath>
+            <Private>False</Private>
+        </Reference>
+        <Reference Include="RueI">
+            <HintPath>lib\RueI.dll</HintPath>
+            <Private>False</Private>
+        </Reference>
+        <Reference Include="UnityEngine.CoreModule">
+            <HintPath>$(SL_MANAGED)\UnityEngine.CoreModule.dll</HintPath>
+            <Private>False</Private>
+        </Reference>
+        <Reference Include="UnityEngine.PhysicsModule">
+            <HintPath>$(SL_MANAGED)\UnityEngine.PhysicsModule.dll</HintPath>
+            <Private>False</Private>
+        </Reference>
+        <Reference Include="YamlDotNet">
+            <HintPath>$(SL_MANAGED)\YamlDotNet.dll</HintPath>
+            <Private>False</Private>
+        </Reference>
+        <Reference Include="Exiled.API">
+            <HintPath>$(LABAPI_DEPENDENCIES)\Exiled.API.dll</HintPath>
+            <Private>False</Private>
+        </Reference>
+        <Reference Include="Exiled.Events">
+            <HintPath>$(EXILED_PLUGINS)\Exiled.Events.dll</HintPath>
+            <Private>False</Private>
+        </Reference>
+        <Reference Include="Exiled.Permissions">
+            <HintPath>$(EXILED_PLUGINS)\Exiled.Permissions.dll</HintPath>
+            <Private>False</Private>
+        </Reference>
+    </ItemGroup>
+    <ItemGroup>
+        <Compile Include="Banner.cs"/>
+        <Compile Include="Commands\AchievementsCommand.cs"/>
+        <Compile Include="Commands\AdminCommand.cs"/>
+        <Compile Include="Commands\BuyCommand.cs"/>
+        <Compile Include="Commands\CoinCommand.cs"/>
+        <Compile Include="Commands\CommandHelper.cs"/>
+        <Compile Include="Commands\CrateCommand.cs"/>
+        <Compile Include="Commands\DailyCommand.cs"/>
+        <Compile Include="Commands\HelpCommand.cs"/>
+        <Compile Include="Commands\HistoryCommand.cs"/>
+        <Compile Include="Commands\LotteryCommand.cs"/>
+        <Compile Include="Commands\MissionsCommand.cs"/>
+        <Compile Include="Commands\PassCommand.cs"/>
+        <Compile Include="Commands\PlayerCommand.cs"/>
+        <Compile Include="Commands\PrestigeCommand.cs"/>
+        <Compile Include="Commands\ProfileCommand.cs"/>
+        <Compile Include="Commands\ShopCommand.cs"/>
+        <Compile Include="Commands\SkillsCommand.cs"/>
+        <Compile Include="Commands\TopCommand.cs"/>
+        <Compile Include="Commands\TransferCommand.cs"/>
+        <Compile Include="Commands\UltimateCommand.cs"/>
+        <Compile Include="Config.cs"/>
+        <Compile Include="Data\PlayerProfile.cs"/>
+        <Compile Include="Data\ProfileStore.cs"/>
+        <Compile Include="Data\RankingEntry.cs"/>
+        <Compile Include="EventHandlers.cs"/>
+        <Compile Include="Features\AchievementCatalog.cs"/>
+        <Compile Include="Features\AchievementTracker.cs"/>
+        <Compile Include="Features\Activity.cs"/>
+        <Compile Include="Features\BattlePass.cs"/>
+        <Compile Include="Features\Coin\CoinActions.cs"/>
+        <Compile Include="Features\Coin\CoinCatalog.cs"/>
+        <Compile Include="Features\Coin\CoinEffect.cs"/>
+        <Compile Include="Features\Coin\CoinFlips.cs"/>
+        <Compile Include="Features\Crates.cs"/>
+        <Compile Include="Features\DailyReward.cs"/>
+        <Compile Include="Features\Hacking\HackGame.cs"/>
+        <Compile Include="Features\Hacking\HackRules.cs"/>
+        <Compile Include="Features\Hacking\HackScreen.cs"/>
+        <Compile Include="Features\Hacking\HackSystem.cs"/>
+        <Compile Include="Features\Hacking\FacilityHacks.cs"/>
+        <Compile Include="Features\Hacking\MineSystem.cs"/>
+        <Compile Include="Features\SupportRewards.cs"/>
+        <Compile Include="Commands\HackCommand.cs"/>
+        <Compile Include="Features\Hud.cs"/>
+        <Compile Include="Features\KillStreaks.cs"/>
+        <Compile Include="Features\LevelSystem.cs"/>
+        <Compile Include="Features\Lottery.cs"/>
+        <Compile Include="Features\Missions.cs"/>
+        <Compile Include="Features\PermanentUpgrades.cs"/>
+        <Compile Include="Features\RoundEvents.cs"/>
+        <Compile Include="Features\Seasons.cs"/>
+        <Compile Include="Features\Shop.cs"/>
+        <Compile Include="Features\ShopProduct.cs"/>
+        <Compile Include="Features\SkillCatalog.cs"/>
+        <Compile Include="Features\SkillEffects.cs"/>
+        <Compile Include="Features\SkillTree.cs"/>
+        <Compile Include="Features\SpeedBoost.cs"/>
+        <Compile Include="Features\Transfers.cs"/>
+        <Compile Include="Features\Ultimates.cs"/>
+        <Compile Include="Features\Wallet.cs"/>
+        <Compile Include="Features\XpEvent.cs"/>
+        <Compile Include="HintContent.cs"/>
+        <Compile Include="Hints.cs"/>
+        <Compile Include="PlayerSettings.cs"/>
+        <Compile Include="Plugin.cs"/>
+        <Compile Include="Properties\AssemblyInfo.cs"/>
+        <Compile Include="Ui.cs"/>
+    </ItemGroup>
+    <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets"/>
+</Project>
