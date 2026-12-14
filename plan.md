@@ -292,3 +292,34 @@ Zachowano numery wybranych punktów. Zakres obejmuje sześć dodatków bez przyp
 - [ ] Pozwolić osobom zajmującym eksponowane miejsca edytować własny hologram. Udostępnić wybór roli z listy, kolor poświaty i animację unoszenia, podgląd, zapis oraz przywrócenie ustawień domyślnych.
 - [ ] Sprawdzać uprawnienie do konkretnego miejsca przy zapisie i po każdej zmianie rankingu. Preferencje przypisać do osoby, aby nowy lider nie dziedziczył wyglądu poprzednika. Edycja hologramu nie zmienia roli w grze.
 - [ ] Na dwóch klientach sprawdzić, czy wersja gry obsługuje ukrycie Lobby Screen i półprzezroczystość Dummy bez modyfikacji klienta. Zweryfikować dźwięk SpeakerToy, widok po późnym dołączeniu i usuwanie brył, Dummy, tekstów oraz źródeł audio przy starcie rundy.
+
+## Dodatki z czwartej listy propozycji
+
+Wybrane moduły zachowują numery z listy. Oba mają być częścią `zCore.dll`, z osobnymi ustawieniami. Termin wydania pozostaje otwarty.
+
+### 2. zInstances — prywatne instancje
+
+- [ ] Tworzyć na żądanie osobne przestrzenie dla określonych graczy poza główną mapą placówki, wykorzystując schematy ProjectMER.
+- [ ] Obsłużyć prywatne pokoje graczy, siedziby gildii, sale treningowe i tutorialowe, scenariusze fabularne, escape roomy oraz prywatne minigry.
+- [ ] Dla każdej instancji ustalać limit uczestników, czas działania, zasady rozgrywki i punkt powrotu. Utrzymywać osobny stan postępu, zestaw obiektów, oświetlenie i źródła dźwięku.
+- [ ] Po wyjściu ostatniego uczestnika, upływie czasu lub zakończeniu rundy usunąć utworzone obiekty, zatrzymać audio i zwolnić zasoby. Obsłużyć rozłączenie i bezpieczny powrót pozostałych uczestników.
+- [ ] Sprawdzić na dwóch równoległych kopiach tego samego schematu, czy działania, dźwięki i postępy jednej grupy nie wpływają na drugą. Zamknięcie jednej instancji ma pozostawić drugą aktywną.
+
+### 17. zCustomRoles — autorskie role
+
+- [ ] Umożliwić definiowanie samodzielnych ról z własną logiką, umiejętnościami, interfejsem, animacjami, efektami audio i warunkami zwycięstwa.
+- [ ] Dla każdej roli udostępnić konfigurację YAML. Określić warunki przydziału i rozstrzygania wyniku w zwykłej rundzie lub w instancji.
+- [ ] Przygotować osiem proponowanych ról.
+
+| Rola | Główna zdolność |
+| --- | --- |
+| Chronolog | Wraca do swojej wcześniejszej pozycji. |
+| Iluzjonista | Tworzy iluzoryczne kopie własnej postaci. |
+| Podróżnik | Uzyskuje dostęp do wymiarów kieszonkowych. |
+| Kurator | Odszukuje anomalne artefakty. |
+| Obserwator | Zdobywa informacje o wydarzeniach w placówce. |
+| Architekt | Tworzy tymczasowe platformy i przejścia. |
+| Echo | Pozostawia hologramy odtwarzające jego ruchy. |
+| Kolekcjoner wspomnień | Odczytuje historię wybranych przedmiotów. |
+
+- [ ] Sprawdzić, czy zmiana roli, wyjście z instancji, rozłączenie i zakończenie rundy usuwają aktywne efekty, obiekty oraz interfejs poprzedniej roli.
