@@ -631,8 +631,9 @@ Cała obsługa tabletu ma być możliwa w grze: klikanie przycisków, przełącz
 
 - [ ] Po otwarciu zakotwiczyć tablet w świecie przed graczem, na wysokości oczu. Panel nie obraca się razem z kamerą, więc gracz wskazuje elementy celownikiem jak na prawdziwym ekranie.
 - [ ] Gdy gracz odejdzie dalej niż około 1,5 m lub odwróci się o więcej niż około 100°, płynnie przenieść panel z powrotem przed niego. Jeżeli przed graczem stoi ściana, ustawić panel bliżej albo zamknąć go z komunikatem.
-- [ ] Każdy przycisk, pole i wiersz tabeli ma niewidzialny obiekt interakcji (InvisibleInteractableToy) o rozmiarze elementu, ustawiony tuż przed panelem. Kliknięcie to zwykła interakcja klawiszem E, a przytrzymanie może oznaczać inną akcję, np. szybkie zwiększanie wartości.
-- [ ] Obiekty interakcji tworzyć tylko dla bieżącej strony i pokazywać tylko właścicielowi, tak jak obecne części tabletu. W zdarzeniu interakcji sprawdzać, czy klika właściciel.
+- [ ] Klikać klawiszem z ustawień serwera (SSS), np. „Tablet: kliknij”, który gracz przypisuje w menu ustawień. Po naciśnięciu serwer liczy promień z kamery do płaszczyzny panelu i uruchamia element pod kursorem. Puszczenie klawisza też jest przesyłane, więc przytrzymanie może oznaczać inną akcję, np. szybkie zwiększanie wartości.
+- [ ] Opisywać każdą stronę jako listę prostokątów elementów w układzie panelu. Wyszukiwanie elementu pod kursorem wydzielić do logiki testowanej w `tests/`. Przyciski nie potrzebują osobnych obiektów w świecie.
+- [ ] Przyjmować kliknięcia tylko od właściciela otwartego tabletu i tylko wtedy, gdy kursor trafia w panel. Ograniczyć częstotliwość kliknięć, aby przytrzymanie nie zalewało serwera.
 - [ ] Co tick liczyć promień z kamery właściciela do płaszczyzny panelu i podświetlać wskazywany element zmianą koloru tła. W miejscu trafienia pokazywać mały kursor.
 - [ ] Odtwarzać krótki dźwięk kliknięcia przez SpeakerToy tylko dla właściciela, z wyłączeniem w ustawieniach gracza.
 
@@ -653,8 +654,8 @@ Cała obsługa tabletu ma być możliwa w grze: klikanie przycisków, przełącz
 
 - [ ] Przenieść na klikalny interfejs wszystkie aplikacje: sklep (z koszykiem i wyszukiwarką), rozwój, kontrakty, osiągnięcia, styl i aplikację „Wygląd”, statystyki, gildię, honor, ustawienia, Battle Pass oraz zakładkę Admin.
 - [ ] W zakładce Admin umożliwić w grze edycję sald i XP, tworzenie kodów, uruchamianie incydentów i wydarzeń oraz zmianę wybranych wartości konfiguracji w tabelach. Zmiany zapisywać w audycie, a trwałe ustawienia w YAML.
-- [ ] Ograniczyć liczbę brył i obiektów interakcji na stronę. Zmierzyć ruch sieciowy i TPS przy kilku otwartych tabletach.
-- [ ] Sprawdzić w LabAPI 1.1.7 dostępność obiektów interakcji (InvisibleInteractableToy) i pól tekstowych SSS. Przetestować na dwóch klientach zasięg klawisza E, trafianie w małe przyciski, prywatność panelu przy dołączeniu drugiej osoby oraz zamykanie przy zmianie roli i śmierci.
+- [ ] Ograniczyć liczbę brył na stronę. Zmierzyć ruch sieciowy i TPS przy kilku otwartych tabletach.
+- [ ] Sprawdzić w EXILED 9.15.3 i LabAPI 1.1.7, czy klawisz SSS przesyła naciśnięcie i puszczenie oraz czy pola tekstowe SSS są dostępne. Przetestować na dwóch klientach opóźnienie kliknięcia, trafianie w małe przyciski, prywatność panelu przy dołączeniu drugiej osoby oraz zamykanie przy zmianie roli i śmierci.
 
 ## Dodatki z trzydziestej pierwszej listy propozycji
 
