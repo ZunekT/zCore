@@ -36,6 +36,7 @@ namespace zCore.Features
         private readonly HackSystem hacking;
         private readonly Dictionary<string, DateTime> readyAt = new();
 
+        public Func<bool> TimeShift { get; set; } = () => false;
         public int Remaining(string id) => readyAt.TryGetValue(id, out var time)
             ? (int)Math.Max(0, Math.Ceiling((time - DateTime.UtcNow).TotalSeconds)) : 0;
 
@@ -154,7 +155,7 @@ namespace zCore.Features
                 return false;
 
             if (config.ActiveUltimateCooldown > 0 && branch != SkillBranch.Economy)
-                readyAt[profile.UserId] = DateTime.UtcNow.AddSeconds(config.ActiveUltimateCooldown);
+                readyAt[profile.UserId] = DateTime.UtcNow.AddSeconds(config.ActiveUltimateCooldown * (TimeShift() ? .5 : 1));
             else
                 used.Add(profile.UserId);
             profile.UltimatesUsed++;

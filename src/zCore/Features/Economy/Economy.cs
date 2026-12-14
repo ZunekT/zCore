@@ -39,6 +39,10 @@ namespace zCore.Features
                 throw new InvalidDataException("Sprawdź codes.yml przed uruchomieniem zCore.");
         }
 
+        internal IEnumerable<(string Name, string Remaining, string Description)> List() =>
+            codes.Select(x => (x.Key, $"{x.Value.Used.Count}/{x.Value.Limit}",
+                $"{x.Value.Reward} zCoin • do {new DateTime(x.Value.ExpiresUtc):yyyy-MM-dd HH:mm} UTC"));
+
         public bool Manage(string[] args, out string response)
         {
             response = "zcore kod dodaj [nazwa] [zCoin] [limit] [dni] | lista | usun [nazwa]";

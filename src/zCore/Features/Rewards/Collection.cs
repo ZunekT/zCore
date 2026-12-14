@@ -47,7 +47,7 @@ namespace zCore.Features
         };
     }
 
-    public enum StyleSlot { Tytul, Odznaka, Kolor }
+    public enum StyleSlot { Tytul, Odznaka, Kolor, Tablet, Hud, Animacja, Ramka }
 
     public sealed class Cosmetic
     {
@@ -59,8 +59,18 @@ namespace zCore.Features
         public int Prestige { get; set; }
         public string Secret { get; set; }
 
+        public bool Guild { get; set; }
+        public string Specialty { get; set; }
+        public string Rarity { get; set; } = "Zwykła";
+        public int MasteryLevel { get; set; }
+        public int Honor { get; set; }
+        public int Variant { get; set; }
+        public int SeasonCycle { get; set; }
+        public bool Rotating { get; set; }
+
         public bool Owned(PlayerProfile p) => (Secret == null || p.Secrets.Contains(Secret)) &&
-            p.Prestige >= Prestige && (Price == 0 || p.Collection.Contains(Id));
+            p.Prestige >= Prestige && p.Career.Reputation >= Honor &&
+            (!Guild || p.Career.Shared.Contains(Id)) && ((Price == 0 && MasteryLevel == 0) || p.Collection.Contains(Id));
         public static List<Cosmetic> Defaults() => new()
         {
             new() { Id="noc", Name="Nocna zmiana", Price=45 },
@@ -92,7 +102,8 @@ namespace zCore.Features
             var title = Get(p.TitleId, StyleSlot.Tytul);
             string label = $"{Get(p.BadgeId, StyleSlot.Odznaka)?.Name} {Ui.Safe(p.Nickname)}".Trim();
             if (title != null) label += "  •  " + title.Name;
-            return Ui.Color(label, Get(p.ColorId, StyleSlot.Kolor)?.Color ?? "#ECF3FF");
+            if (!string.IsNullOrEmpty(p.Career.GuildTag)) label = $"[{Ui.Safe(p.Career.GuildTag)}] " + label;
+            return Ui.Color(Wardrobe.Frame(c, p, label), Get(p.ColorId, StyleSlot.Kolor)?.Color ?? "#ECF3FF");
         }
     }
 }

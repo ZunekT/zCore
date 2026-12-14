@@ -24,6 +24,9 @@ namespace zCore.Commands
             {
                 Ui.Title("PROFIL"),
                 Ui.Row("Nick", $"<b>{Cosmetic.Signature(config, profile)}</b> {Ui.Muted($"(ID {player.Id})")}"),
+                Ui.Row("Honor", profile.Career.Reputation.ToString()),
+                Ui.Row("Gildia", plugin.Guilds.Of(profile)?.Label ?? "Brak • .gildia"),
+                Ui.Row("Kontrakty", profile.Career.Contracts.ToString()),
                 Ui.Row("Specjalizacja", config.Specializations.Find(s => s.Id == profile.Specialization)?.Name ?? "Brak  •  .spec"),
                 Ui.Row("Bonus powrotu", profile.ReturnRounds > 0 ? $"×2 XP • rundy: {profile.ReturnRounds}" : "—"),
                 Ui.Row("zCoiny", $"<b>{Ui.Coins(profile.Coins)}</b>"),

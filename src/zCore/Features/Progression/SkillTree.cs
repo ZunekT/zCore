@@ -103,7 +103,7 @@ namespace zCore.Features
         {
             if (profile == null) return 0;
             var spec = profile.Specialization == null ? null : config.Specializations.Find(s => s.Id == profile.Specialization);
-            int bonus = spec?.Effect == effect ? spec.Amount : 0;
+            int bonus = Mastery.Bonus(config, profile, spec, effect);
             if (profile.Skills.Count == 0 || config.SkillPointInterval <= 0) return bonus;
 
             foreach (Skill skill in config.SkillTree)

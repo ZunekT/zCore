@@ -20,6 +20,22 @@ namespace zCore
         [Description("Czy komendy w konsoli gracza mają być kolorowe.")]
         public bool ConsoleColors { get; set; } = true;
 
+        public bool IncidentsEnabled { get; set; } = true;
+        public int IncidentDelay { get; set; } = 120;
+        public int IncidentInterval { get; set; } = 300;
+        public Dictionary<Incident, Scenario> Incidents { get; set; } = Scenario.Defaults();
+
+        public int ApiRewardCap { get; set; } = 100;
+        public int GuildPrice { get; set; } = 150;
+        public int GuildSize { get; set; } = 20;
+        public int GuildCombatCap { get; set; } = 3;
+        public int GuildWeeklyGoal { get; set; } = 15;
+        public int MasteryPerLevel { get; set; } = 40;
+        public int ContractReward { get; set; } = 3;
+        public int ContractXp { get; set; } = 40;
+        public int HonorCooldownHours { get; set; } = 72;
+        public int MarketDiscount { get; set; } = 20;
+
         public int CheckpointCap { get; set; } = 35;
         public int GameplayXpPercent { get; set; } = 75;
         public int RewardPercent { get; set; } = 50;

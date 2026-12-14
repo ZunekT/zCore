@@ -1,28 +1,36 @@
-# zCore 1.9.0
+# zCore 2.0.0
 
 Plugin do SCP: Secret Laboratory. Kompilacja Release dla .NET Framework 4.8, EXILED 9.15.3, LabAPI 1.1.7 i RueI 3.1.2. Testy automatyczne obejmują logikę poza grą. Przed włączeniem na głównym serwerze sprawdź wygląd i sterowanie z dwoma klientami.
+
+[API dla autorów pluginów](docs/API.md) jest częścią `zCore.dll`. Kod pluginu znajdziesz w `src/zCore`. Folder `Api` zawiera interfejs rozszerzeń, `Commands` komendy, `Configuration` ustawienia, `Data` zapis, `Features` systemy gry, `Runtime` obsługę zdarzeń i `UI` interfejsy. Testy są w `tests`, stare plany w `docs/archive`.
 
 ## Wdrożenie i aktualizacja
 
 1. Zatrzymaj serwer. Zachowaj poprzednią DLL, konfigurację EXILED oraz kopię całego katalogu danych `zCore`.
-2. Wgraj `zCore.dll` do `EXILED/Plugins`. Wymagane są EXILED z modułami Events i Permissions oraz działające RueI w `LabAPI/plugins/global` z zależnościami dla tej wersji.
+2. Zastąp poprzednią kopię. Wgraj `zCore.dll` do `EXILED/Plugins`. Wymagane są EXILED z modułami Events i Permissions oraz działające RueI w `LabAPI/plugins/global` z zależnościami dla tej wersji.
 3. Uruchom serwer. Plugin zachowuje format profili YAML i dotychczasowe salda. Przy pierwszym starcie pobiera istniejące wartości z konfiguracji EXILED. Nowe limity obowiązują też stare profile. Zakupione wcześniej ulepszenia pozostają w zapisie.
 4. Od tej pory edytuj pliki w `<Paths.Configs>/zCore/systems/`. Mają pierwszeństwo przed odpowiadającymi im polami EXILED. W głównym konfigu działają `is_enabled`, `debug` i `console_colors`. Po zmianach zrestartuj serwer. Brakujące klucze i produkty są dopisywane podczas ładowania, co może zmienić formatowanie YAML i usunąć komentarze.
 
+Aktualizacja z 1.9 rozszerza katalog `systems` z 24 do 28 plików. Zachowuje własne wartości i uzupełnia brakujące ID nowych kosmetyków. Przy powrocie do starszej wersji przywróć również kopię danych i konfiguracji.
+
 Każda instancja serwera powinna mieć własny katalog danych. Plik `pending.yml` zawiera zatwierdzoną operację do dokończenia przy starcie. Zachowaj go przy odzyskiwaniu danych.
 
-## Sklep i tablet
+## Tablet 2.0
 
-W konsoli gracza wpisz `.tablet` podczas rundy jako żywa postać. Ponowne wpisanie chowa panel. W ustawieniach serwera w sekcji **Sklep 3D** przypisz pięć klawiszy. Gra może zostawić sugerowane klawisze nieprzypisane.
+Jako żywa postać podczas rundy wpisz w konsoli gracza `.tablet`. Ponowne wpisanie chowa panel. W ustawieniach serwera w sekcji **Tablet 2.0** przypisz siedem klawiszy, jeżeli gra nie przypisała ich automatycznie.
 
 | Funkcja | Sugerowany klawisz | Konsola |
 |---|---|---|
-| Kategoria | ← lub → | `.tablet lewo` lub `.tablet prawo` |
-| Poprzedni lub następny produkt | ↑ lub ↓ | `.tablet gora` lub `.tablet dol` |
-| Wycena i potwierdzenie | Enter dwa razy w ciągu 5 s | `.tablet kup` dwa razy |
-| Schowanie | | `.tablet` |
+| Aplikacja | ← lub → | `.tablet lewo` lub `.tablet prawo` |
+| Poprzedni lub następny wiersz | ↑ lub ↓ | `.tablet gora` lub `.tablet dol` |
+| Otwieranie lub potwierdzenie | Enter | `.tablet wybierz` lub `.tablet kup` |
+| Poprzedni ekran | Backspace | `.tablet wstecz` |
+| Dodanie lub usunięcie produktu z ulubionych | F6 | `.tablet ulubione` |
+| Wypełnienie pola, np. nazwy gildii | | `.tablet wpisz TAG Nazwa gildii` |
 
-Panel z brył bez kolizji oraz TextToy podąża za kamerą. Otwórz go w wolnej przestrzeni, bo ściana może zasłonić obiekt 3D. Zmiana produktu lub ceny unieważnia wycenę. Zmiana roli, śmierć, wyjście i koniec rundy usuwają panel.
+Pulpit pokazuje profil, zCoiny, postęp poziomu, specjalizację i incydent. Pozwala odebrać nagrodę dzienną. Kolejne aplikacje zawierają sklep z promocjami, rozwój z interaktywnym drzewkiem, kontrakty i misje, osiągnięcia, styl, statystyki z historią 10 rund, gildię, honor, ustawienia oraz ekrany innych pluginów. Administratorzy mają dodatkową zakładkę **Admin**. Ustawienia gracza obejmują dźwięk nawigacji oraz widoczność, pozycję i układ HUD. Wybierz „Z gry”, aby korzystać z ustawień serwerowych gracza.
+
+Zakup, wydanie punktów i operacje administracyjne zatwierdź drugi raz w ciągu 5 s. Zmiana wybranej pozycji lub ceny wymaga nowego potwierdzenia. Panel z brył bez kolizji i TextToy podąża za kamerą. Otwórz go w wolnej przestrzeni, bo ściana może zasłonić obiekt 3D. Zmiana roli, śmierć, wyjście i koniec rundy usuwają panel.
 
 W ustawieniach serwera dostępna jest też osobna lista produktów z cenami bazowymi i przyciskiem wyceny. Potwierdź zakup w ciągu 8 s. Cena końcowa uwzględnia rabaty, ulepszenia i darmowy zakup. Wszystkie drogi korzystają ze wspólnego sklepu, również `.sklep` i `.kup [id]`.
 
@@ -38,10 +46,46 @@ W ustawieniach serwera dostępna jest też osobna lista produktów z cenami bazo
 - W ustawieniach serwera można zmienić układ, położenie, akcent i poszczególne elementy HUD. Tryb minimalny ukrywa drugą linię statystyk. Wytrych i Fala leczenia odnawiają się po 300 s. Wartość 0 przywraca limit jednego użycia w rundzie. Darmowy zakup i Nieśmiertelny mają limit rundy. Szał bojowy pokazuje postęp w danym życiu.
 - Raport rundy rozdziela wpływy i wydatki, pokazuje XP z rozgrywki, postęp misji, serię i współpracę. Wyróżnienie MVP wsparcia przyznawane jest za 20 pkt za asystę, 40 za eskortę i do 150 pkt za przywrócone HP. Remis wyróżnia wszystkich liderów.
 
+## Mistrzostwo i kontrakty
+
+- Każda z 25 specjalizacji ma własny poziom od M1 do M50. Za rundę zdobędziesz do 30 pkt w specjalizacji przypisanej przy pierwszym kontrakcie. Liczą się aktywne minuty i czynności związane ze specjalizacją, np. leczenie lub eskorty. Awans kosztuje domyślnie 40 pkt.
+- `.mistrzostwo` pokazuje postęp. Na M5 dostajesz odznakę, na M10 wzmocnienie pasywki, na M15 tytuł. Na M20 możesz zamienić wzmocnienie na +8% XP z misji przez `.mistrzostwo zmien` w lobby lub jako obserwator. M30 i M40 odblokowują wspólny motyw HUD i animację. M50 daje legendarny tytuł specjalizacji.
+- `.kontrakt` przedstawia osobisty cel przydzielony do pierwszej roli, np. ucieczkę klasy D bez eliminacji, eskortę naukowca lub niedopuszczenie do ucieczek przez SCP. Pomoc w ucieczce wymaga obecności w promieniu 25 m. Możesz raz w rundzie wylosować zastępczy cel aktywności przez `.kontrakt losuj` albo zrezygnować przez `.kontrakt odrzuc`.
+- Zwykły, rzadki i epicki kontrakt mają odpowiednio 60%, 30% i 10% szans. Domyślna nagroda to 3, 6 lub 9 zCoin i 40, 80 lub 120 bazowych XP. Limit wynosi jedną wypłatę w rundzie.
+- Kolekcja 2.0 dodaje 50 tytułów, 30 odznak, 20 kolorów profilu, po 15 motywów kolorystycznych tabletu i HUD oraz po 10 animacji awansu i ramek. Oferta tygodnia zmienia się w poniedziałek. Część przedmiotów jest dostępna na zmianę w parzystych i nieparzystych sezonach. Kupione przedmioty można nosić po zakończeniu oferty.
+
+## Gildie i honor
+
+Załóż gildię przez `.gildia utworz TAG Nazwa tak` za 150 zCoin. Gildia mieści 20 graczy. Właściciel zaprasza przez `.gildia zapros [ID]`. Wpisz `.gildia dolacz` w ciągu 60 s. Wybierz herb przez `.gildia herb #78DFC8 ◆`. Dostępne są też `.gildia historia`, `.gildia top` i `.gildia opusc tak`. Po wyjściu właściciela jego miejsce zajmuje najstarszy pozostały członek. Opuszczenie gildii przez ostatnią osobę rozwiązuje ją.
+
+Kontrakt daje 10 XP gildii i punkty w rankingu sezonowym. Za 15 kontraktów w tygodniu gildia otrzymuje dodatkowe 100 XP i kolejny z czterech elementów wspólnej kolekcji. Członkowie korzystają z tych przedmiotów do momentu opuszczenia gildii. Poziom wzrasta co 250 XP. Ludzkie postacie otrzymują 1% premii do obrażeń i odporności przeciw przeciwnikom na poziomie 1, 2% na poziomie 6 i 3% od poziomu 11. Premie wliczają się do limitów z `balance.yml`. Ustaw `guild_combat_cap: 0` w `social.yml`, aby je wyłączyć.
+
+Po wspólnej rundzie użyj `.honor [ID] [1–5]`. Wpisz `.honor`, aby wyświetlić kategorie. Jedna osoba może oddać jeden głos w ciągu 10 minut. Obie osoby muszą mieć trwały profil, przynajmniej minutę aktywnej gry i być obecne przy końcu rundy. Kolejny głos pomiędzy nimi, także w drugą stronę, jest dostępny po 72 godzinach.
+
+## Incydenty i administracja
+
+Losowanie rozpoczyna się po 120 s rundy i powtarza co 300 s, gdy nie trwa inny incydent. Każdy scenariusz ma własny czas i minimalną liczbę graczy w `incidents.yml`.
+
+| ID | Efekt |
+|---|---|
+| `Blackout` | Oświetlenie kolejnych stref gaśnie co 10 s. |
+| `Anomaly` | Pozytywne efekty monet mają podwójną wagę. |
+| `Crisis` | Ceny sklepu rosną o 25% przed rabatami. |
+| `Radio` | Przywróć łączność przez `.napraw` w dwóch różnych strefach. |
+| `GoldenHour` | Podwójne XP za wsparcie. |
+| `TimeShift` | Nowe okresy odnowienia umiejętności ostatecznych są o połowę krótsze. |
+| `Parcel` | W Entrance podejdź na 3 m do przesyłki i użyj `.paczka`. |
+| `LastHope` | Ostatni członek strony obecny przy rozpoczęciu wydarzenia zdobywa 75 bazowych XP za przetrwanie. |
+
+Zakładka **Admin** wymaga `zcore.admin`. Pozwala sprawdzać i zmieniać salda i XP graczy online, obsługiwać wydarzenia i kody, czytać audyt oraz przeglądać wydajność pętli UI i mapy. Przy profilu wpisz `.tablet wpisz 25`, a przy tworzeniu promocji np. `.tablet wpisz START 15 100 7`. Wybierz akcję i potwierdź. Przełączniki incydentów, raportu, powiadomień XP i rankingu w panelu działają do restartu. Trwałe ustawienia zmieniaj w YAML.
+
+Raport ekonomii obejmuje ostatnich siedem dni, emisję, wycofane środki, podatki, aktywnych graczy i udział najczęściej kupowanych produktów. Mediana dotyczy bieżących sald wszystkich zapisanych profili. Transfery i pojedynki zmieniają podaż tylko o podatek. Dane zbiorcze trafiają do `economy-stats.yml`, gildie do `guilds.yml`, operacje administracji do `admin.log`.
+
 ## Ustawienia administratora
 
 | Pliki w `systems/` | Przeznaczenie |
 |---|---|
+| `api.yml`, `career.yml`, `incidents.yml`, `social.yml` | Limit wypłaty API, mistrzostwo, kontrakty, incydenty, gildie i honor |
 | `hud.yml`, `tablet.yml`, `shop.yml` | HUD, raport, odległość tabletu w metrach, menu sklepu, ceny i limity. Użyj `disabled_products`, żeby ukryć produkt mimo automatycznego uzupełniania. |
 | `progression.yml`, `balance.yml`, `economy.yml` | XP, limity łączonych bonusów, checkpointy, nagrody i podatki |
 | `specializations.yml`, `skills.yml`, `cosmetics.yml`, `achievements.yml` | Pasywki, drzewko, odnowienie, kolekcja i osiągnięcia |
@@ -56,21 +100,27 @@ Domyślnie akcje w grze dają 75% bazowego XP przed bonusami. Kolejne eliminacje
 Komendy wymagają uprawnienia `zcore.admin`. W konsoli Remote Admin użyj poniższej składni.
 
 ```text
+zcore ekonomia
+zcore audyt
+zcore incydent GoldenHour
+zcore incydent stop
 zcore kod dodaj START 15 100 7
 zcore kod lista
 zcore kod usun START
 zcore przywroc 2026-01-04 123456789@steam tak
 ```
 
-Przykład kodu przyznaje 15 zCoin, maksymalnie 100 użyć przez 7 dni. Kopie obejmują profile, domyślnie z ostatnich 7 dni. Tworzą się przy pierwszym starcie danego dnia albo podczas zapisu w rundzie. Przywracanie działa tylko dla gracza offline i zachowuje wcześniejszy plik jako `.bak`. Przywraca też saldo z dnia kopii. Oddzielne pliki kodów, sezonów i losowań zachowują aktualny stan, więc przed operacją sprawdź historię transakcji.
+Przykład kodu przyznaje 15 zCoin, maksymalnie 100 użyć przez 7 dni. Kopie obejmują profile, domyślnie z ostatnich 7 dni. Tworzą się przy pierwszym starcie danego dnia albo podczas zapisu w rundzie. Przywracanie działa tylko dla gracza offline i zachowuje wcześniejszy plik jako `.bak`. Przywraca też saldo z dnia kopii. Oddzielne pliki gildii, kodów, sezonów i losowań zachowują aktualny stan, więc przed operacją sprawdź historię transakcji.
 
 ## Kompilacja i testy
 
-Ustaw `SL_MANAGED`, `LABAPI_DEPENDENCIES` i `EXILED_PLUGINS` zgodnie z `zCode/zCode.csproj`. Potrzebujesz bibliotek serwera, pakietu deweloperskiego .NET Framework 4.8 i kompilatora C# 9. Testy konsolowe wymagają dodatkowo SDK .NET 9.
+Ustaw `SL_MANAGED`, `LABAPI_DEPENDENCIES` i `EXILED_PLUGINS` zgodnie z `src/zCore/zCore.csproj`. Potrzebujesz bibliotek serwera, pakietu deweloperskiego .NET Framework 4.8 i kompilatora C# 9. Testy konsolowe wymagają dodatkowo SDK .NET 9.
 
 ```sh
-dotnet msbuild zCode/zCode.csproj -p:Configuration=Release
+dotnet msbuild src/zCore/zCore.csproj -p:Configuration=Release
 dotnet run --project tests/Checks.csproj
 ```
 
 Na serwerze testowym otwórz tablet na jednym z dwóch klientów. Sprawdź prywatność panelu także przy dołączeniu drugiej osoby po otwarciu, skalę tekstu, nawigację, blokadę po zmianie ceny i pełnym ekwipunku, pojedyncze potrącenie, sprzątanie obiektów i zmianę roli. Przetestuj oba układy HUD przy różnych rozdzielczościach, awans, odnowienie, ponowne połączenie w trakcie rundy oraz raport końcowy.
+
+Sprawdź też warunki kontraktu przy zmianie roli, oddanie głosu po rundzie, odebranie uprawnienia administratorowi przy otwartym panelu i przerwanie każdego z incydentów w połowie czasu.

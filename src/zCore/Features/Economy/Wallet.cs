@@ -9,6 +9,8 @@ namespace zCore.Features
     /// <summary>Jedyne miejsce, w którym zmienia się stan zCoinów. Dzięki temu każda zmiana trafia do historii.</summary>
     public class Wallet
     {
+        internal event Action<long> Flow;
+        internal event Action<long> Fee;
         public event Action<PlayerProfile, long> Changed;
         private const int HistoryLength = 20;
 
@@ -36,6 +38,7 @@ namespace zCore.Features
             if (profile.History.Count > HistoryLength)
                 profile.History.RemoveRange(0, profile.History.Count - HistoryLength);
 
+            if (profile.IsPersistent) Flow?.Invoke(change);
             Publish(profile, change, description);
             return change;
         }
@@ -71,6 +74,13 @@ namespace zCore.Features
                     old.Profile.History = old.History;
                 }
                 return false;
+            }
+            // Rozliczenia między kontami zmieniają podaż tylko o podatek.
+            // Pula loterii jest depozytem. Podatek raportuje loteria przy wypłacie.
+            if (sideFile != "lottery.yml")
+            {
+                if (entries.Length == 1) Flow?.Invoke(entries[0].Delta);
+                else Fee?.Invoke(-entries.Sum(e => e.Delta));
             }
             foreach (var e in entries) Publish(e.Profile, e.Delta, description);
             return true;

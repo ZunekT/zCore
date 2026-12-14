@@ -18,6 +18,11 @@ namespace zCore
 
         private static string Group(string key)
         {
+            if (key.StartsWith("Incident")) return "incidents";
+            if (key == "ApiRewardCap") return "api";
+            if (key.StartsWith("Guild") || key.StartsWith("Honor")) return "social";
+            if (key.StartsWith("Contract") || key.StartsWith("Mastery")) return "career";
+            if (key.StartsWith("Market")) return "shop";
             foreach (var prefix in new[] { "Daily", "Duel", "Lottery", "Crate", "Coin", "KillStreak", "Return", "Season", "RoundEvent", "Tablet" })
                 if (key.StartsWith(prefix, StringComparison.Ordinal)) return prefix.ToLowerInvariant();
             if (key.StartsWith("Weekly") || key.StartsWith("Mission")) return "missions";
@@ -57,6 +62,15 @@ namespace zCore
                         fields[key].SetValue(c, fields[key].GetValue(values) ?? throw new InvalidDataException($"{path}: brak {key}"));
                     write = fields.Count != keys.Count;
                 }
+                if (group.Key == "cosmetics")
+                {
+                    var known = new HashSet<string>(c.Cosmetics.Select(x => x.Id), StringComparer.OrdinalIgnoreCase);
+                    foreach (var item in Wardrobe.Catalog().Where(x => known.Add(x.Id)))
+                    {
+                        c.Cosmetics.Add(item);
+                        write = true;
+                    }
+                }
                 if (group.Key == "shop")
                 {
                     foreach (var item in new Config().Products)
@@ -92,11 +106,22 @@ namespace zCore
             Unique(c.Missions.Concat(c.WeeklyMissions).Select(p => p.Id), "missions");
             Unique(c.Cosmetics.Select(p => p.Id), "cosmetics");
             Unique(c.Specializations.Select(p => p.Id), "specializations");
+            if (c.IncidentDelay < 0 || c.IncidentInterval < 30 ||
+                c.Incidents.Any(x => x.Key == Incident.None || !Enum.IsDefined(typeof(Incident), x.Key) || x.Value == null ||
+                    string.IsNullOrWhiteSpace(x.Value.Name) || x.Value.Duration < 5 || x.Value.Duration > 900 || x.Value.Players < 1))
+                throw new InvalidDataException("Sprawdź incidents.yml.");
+            if (c.GuildPrice < 0 || c.GuildSize < 2 || c.GuildCombatCap < 0 || c.GuildCombatCap > 10 ||
+                c.MasteryPerLevel < 1 || c.MasteryPerLevel > 10000 || c.ContractReward < 0 || c.ContractXp < 0 ||
+                c.ContractReward > int.MaxValue / 3 || c.ContractXp > int.MaxValue / 3 ||
+                c.GuildWeeklyGoal < 1 || c.HonorCooldownHours < 1 || c.HonorCooldownHours > 8760 ||
+                c.MarketDiscount < 0 || c.MarketDiscount > 90 || c.ApiRewardCap < 0)
+                throw new InvalidDataException("Sprawdź API, gildię, mistrzostwo i rynek.");
             if (c.Specializations.Any(s => s.Amount < 0 || s.Amount > 100) ||
                 c.Missions.Concat(c.WeeklyMissions).Any(m => m.Goal < 1 || m.Xp < 0 || m.Coins < 0) ||
                 c.DailyReward < 0 || c.DailyStreakBonus < 0 || c.WeeklyCount < 0 || c.MissionsPerDay < 0 ||
                 c.MaxLevel < 1 || c.BaseXp < 1 || !(c.XpGrowth > 0 && c.XpGrowth <= 5) ||
-                c.Cosmetics.Any(x => x.Slot == StyleSlot.Kolor && !System.Text.RegularExpressions.Regex.IsMatch(x.Color ?? "", "^#[0-9a-fA-F]{6}$")))
+                c.Cosmetics.Any(x => (x.Slot == StyleSlot.Kolor || x.Slot == StyleSlot.Tablet ||
+                    x.Slot == StyleSlot.Hud || x.Slot == StyleSlot.Animacja) && !System.Text.RegularExpressions.Regex.IsMatch(x.Color ?? "", "^#[0-9a-fA-F]{6}$")))
                 throw new InvalidDataException("Sprawdź rozwój, misje, specjalizacje i kolory w zCore/systems.");
             if (!(c.TabletDistance >= .4f && c.TabletDistance <= 1.5f) || c.Products.Any(p => p.Price < 0 || p.PriceIncrease < 0 || p.Limit < 0) ||
                 c.Cosmetics.Any(p => p.Price < 0) || c.LotteryTicketPrice < 1 || c.PassPremiumPrice < 0 ||

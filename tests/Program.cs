@@ -31,7 +31,7 @@ try
         panel.Contains("Potwierdź zakup") && !panel.Contains(c.Products[0].Name), "tablet pagination + quote");
     Check(Tablet.Layout(0, 0, 1, 0, Array.Empty<ShopProduct>(), _ => "", null).Contains("Brak produktów"),
         "empty tablet page");
-    Check(Directory.GetFiles(Path.Combine(root, "systems"), "*.yml").Length == 24, "24 config files");
+    Check(Directory.GetFiles(Path.Combine(root, "systems"), "*.yml").Length == 28, "28 config files");
     string economy = Path.Combine(root, "systems", "economy.yml");
     File.WriteAllText(economy, "reward_percent: 36\n");
     Load();
@@ -103,6 +103,7 @@ try
     reloaded = new ProfileStore(path);
     Check(!File.Exists(pending) && reloaded.Get("p@steam", "P", false).Coins == p.Coins, "journal replay after partial write");
     Check(!File.Exists(Path.Combine(path, "private.yml")), "no persistent DNT profile");
+    Version2Checks.Run(Path.Combine(root, "v2"), c, Check);
     Console.WriteLine($"{passed} checks passed");
 }
 finally { Directory.Delete(root, true); }

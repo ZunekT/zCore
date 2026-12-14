@@ -34,6 +34,7 @@ namespace zCore.Data
             LoadRanking();
         }
 
+        internal event Action<PlayerProfile> Saved;
         /// <summary>Wywoływane raz po wczytaniu profilu do pamięci.</summary>
         public event Action<PlayerProfile> Loaded;
 
@@ -99,6 +100,7 @@ namespace zCore.Data
 
                 profile.IsDirty = false;
                 ranking[profile.UserId] = new RankingEntry(profile, config);
+                Saved?.Invoke(profile);
             }
             catch (Exception e)
             {
@@ -200,6 +202,8 @@ namespace zCore.Data
             if (profile == null)
                 throw new InvalidDataException("Plik jest pusty.");
 
+            profile.Career ??= new Career();
+            profile.Career.Normalize();
             profile.Level = Math.Max(1, profile.Level);
             profile.PermanentPurchases = profile.PermanentPurchases ?? new Dictionary<string, int>();
             profile.StartItems = profile.StartItems ?? new List<ItemType>();

@@ -42,6 +42,7 @@ namespace zCore.Features
             }
         }
 
+        public event Action<long> TaxPaid;
         public long Pot => state.Pot;
 
         /// <summary>Pula po odjęciu podatku.</summary>
@@ -167,6 +168,7 @@ namespace zCore.Features
             if (!wasLoaded)
                 profiles.Unload(winner.UserId);
 
+            TaxPaid?.Invoke(previous.Pot - prize);
             return winner;
         }
 

@@ -1,0 +1,42 @@
+using System.Collections.Generic;
+
+namespace zCore.Data
+{
+    // Dodatki 2.0 pozostają w jednym dokumencie z saldem i ekwipunkiem gracza.
+    public sealed class Career
+    {
+        public Dictionary<string, int> Training { get; set; } = new();
+        public List<string> Alternative { get; set; } = new();
+        public List<string> Receipts { get; set; } = new();
+        public List<string> Favorites { get; set; } = new();
+        public List<string> Rounds { get; set; } = new();
+        public Dictionary<string, int> Honor { get; set; } = new();
+        public Dictionary<string, long> Endorsed { get; set; } = new();
+        public Dictionary<string, string> Styles { get; set; } = new();
+        public int Reputation { get; set; }
+        public string GuildTag { get; set; }
+        public long VoteUntil { get; set; }
+        public string Voted { get; set; }
+        [YamlDotNet.Serialization.YamlIgnore]
+        public List<string> Shared { get; set; } = new();
+        public string Ballot { get; set; }
+        public bool Quiet { get; set; }
+        public bool Compact { get; set; }
+        public bool HideHud { get; set; }
+        public int HudAnchor { get; set; }
+        public int Contracts { get; set; }
+
+        public void Normalize()
+        {
+            if (HudAnchor < 0 || HudAnchor > 2) HudAnchor = 0;
+            Training ??= new();
+            Alternative ??= new();
+            Receipts ??= new();
+            Favorites ??= new();
+            Rounds ??= new();
+            Honor ??= new();
+            Endorsed ??= new();
+            Styles ??= new();
+        }
+    }
+}

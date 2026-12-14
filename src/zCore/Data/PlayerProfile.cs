@@ -6,6 +6,8 @@ namespace zCore.Data
 {
     public class PlayerProfile
     {
+        public Career Career { get; set; } = new();
+
         public string UserId { get; set; }
 
         public string Nickname { get; set; }

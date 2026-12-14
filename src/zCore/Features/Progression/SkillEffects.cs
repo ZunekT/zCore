@@ -16,6 +16,8 @@ namespace zCore.Features
     {
         public Action<Player, Player, int> HealAlly { get; set; } = (_, target, amount) => target.Heal(amount, false);
 
+        public Func<PlayerProfile, int> GuildBonus { get; set; } = _ => 0;
+
         private const float AuraRange = 6f;
         private const float TeamRange = 8f;
         private const float ShieldLimit = 75f;
@@ -255,7 +257,7 @@ namespace zCore.Features
             if (profile == null)
                 return 0;
 
-            int percent = skills.GetBonus(profile, SkillEffect.Damage) + ultimates.GetDamageBonus(profile);
+            int percent = GuildBonus(profile) + skills.GetBonus(profile, SkillEffect.Damage) + ultimates.GetDamageBonus(profile);
 
             if (target.IsScp)
                 percent += skills.GetBonus(profile, SkillEffect.ScpDamage);
@@ -281,14 +283,13 @@ namespace zCore.Features
         {
             PlayerProfile profile = profiles.Get(player);
 
-            if (profile == null || (profile.Skills.Count == 0 && profile.Specialization == null))
-                return 0;
+            if (profile == null) return 0;
 
             int percent = 0;
 
             if (attacker != null)
             {
-                percent += skills.GetBonus(profile, SkillEffect.DamageResistance);
+                percent += GuildBonus(profile) + skills.GetBonus(profile, SkillEffect.DamageResistance);
 
                 if (attacker.IsScp)
                     percent += skills.GetBonus(profile, SkillEffect.ScpResistance);

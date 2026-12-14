@@ -10,6 +10,11 @@ namespace zCore.Features
 {
     public class Shop
     {
+        public Func<bool> Crisis { get; set; } = () => false;
+        public event Action<PlayerProfile, ShopProduct> Purchased;
+        public bool Promotion(ShopProduct item) => config.Products.Count > 0 &&
+            config.Products[Math.Abs(Wardrobe.Week(DateTime.Today)) % config.Products.Count].Id == item.Id;
+
         private readonly Config config;
         private readonly ProfileStore profiles;
         private readonly LevelSystem levels;
@@ -68,6 +73,8 @@ namespace zCore.Features
             if (product.IsPermanent())
                 price += (long)product.PriceIncrease * GetPurchaseCount(profile, product);
 
+            if (Crisis()) price = (long)Math.Ceiling(price * 1.25m);
+            if (Promotion(product)) price = (long)Math.Ceiling(price * (100 - config.MarketDiscount) / 100m);
             double discount = Math.Min(100, skills.GetBonus(profile, SkillEffect.ShopDiscount)) / 100.0;
             price = Math.Max(0, (long)Math.Round(price * (1 - discount), MidpointRounding.AwayFromZero));
             return ultimates.HasFreePurchase(profile, price) ? 0 : price;
@@ -137,6 +144,7 @@ namespace zCore.Features
             wallet.Change(profile, -price, $"Sklep: {product.Name}");
             profiles.Save(profile);
 
+            Purchased?.Invoke(profile, product);
             response = $"{Ui.Good("Kupiono:")} {product.Name} za {Ui.Coins(price)}. Zostało Ci {Ui.Coins(profile.Coins)}.";
             return true;
         }

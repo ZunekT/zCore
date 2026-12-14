@@ -12,8 +12,13 @@ namespace zCore.Commands
     {
         public override string Command => "tablet";
         public override string[] Aliases => Array.Empty<string>();
-        public override string Description => "Pokaż lub schowaj tablet sklepu.";
+        public override string Description => "Otwórz lub schowaj tablet 2.0.";
         protected override bool Run(Plugin plugin, Player player, PlayerProfile profile, ArraySegment<string> arguments, out string response)
-            => plugin.Tablet.Input(player, arguments.FirstOrDefault()?.ToLowerInvariant(), out response);
+        {
+            string action = arguments.FirstOrDefault()?.ToLowerInvariant();
+            return action == "wpisz"
+                ? plugin.Tablet.SetText(player, string.Join(" ", arguments.Skip(1)), out response)
+                : plugin.Tablet.Input(player, action, out response);
+        }
     }
 }

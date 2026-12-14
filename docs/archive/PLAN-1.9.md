@@ -1,6 +1,6 @@
 # zCore: plan wersji
 
-Wersja 1.9.0 jest gotowa do prób na serwerze. [Instrukcja, zmiany balansu i lista testów](../README.md). Wartości z poprzednich wersji opisują ich ówczesne ustawienia.
+Wersja 1.9.0 jest gotowa do prób na serwerze. [Instrukcja, zmiany balansu i lista testów](../../README.md). Wartości z poprzednich wersji opisują ich ówczesne ustawienia.
 
 ## 1.7 (zrobione)
 - Drzewko: 50 ulepszeń, po 10 w gałęzi, 3 poziomy za 1 + 2 + 3 punkty. Lista i liczby są w `Features/SkillCatalog.cs`, a na serwerze w sekcji `skill_tree`. Stare punkty wracają graczom.

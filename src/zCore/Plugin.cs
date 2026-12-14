@@ -22,8 +22,15 @@ namespace zCore
 
         public override string Author => "zCore";
 
-        public override Version Version { get; } = new Version(1, 9, 0);
+        public override Version Version { get; } = new Version(2, 0, 0);
 
+        public Administration Admin { get; private set; }
+        public EconomyReport Economy { get; private set; }
+        public Incidents Incidents { get; private set; }
+        public Contracts Contracts { get; private set; }
+        public Guilds Guilds { get; private set; }
+        public Honor Honor { get; private set; }
+        public API.CoreApi Api { get; private set; }
         public ProfileStore Profiles { get; private set; }
 
         public Wallet Wallet { get; private set; }
@@ -86,6 +93,11 @@ namespace zCore
             Profiles = new ProfileStore(Path.Combine(directory, "players"), Config);
             Profiles.Backup(Config.BackupDays, DateTime.Today);
             Wallet = new Wallet(Path.Combine(directory, "transactions"));
+            Api = new API.CoreApi(Profiles, Wallet, Config.ApiRewardCap);
+            Incidents = new Incidents(this);
+            Contracts = new Contracts(this);
+            Guilds = new Guilds(Config, Profiles, Wallet, directory);
+            Honor = new Honor(Config, Profiles);
             XpEvent = new XpEvent(Path.Combine(directory, "xp_event.yml"));
             Levels = new LevelSystem(Config, Profiles, Wallet, XpEvent);
             Skills = new SkillTree(Config, Profiles, Levels, Wallet);
@@ -103,6 +115,7 @@ namespace zCore
             Support = new SupportRewards(Config, Levels);
             Ultimates = new Ultimates(Config, Profiles, Skills, Hacking);
             Effects = new SkillEffects(Profiles, Skills, Speed, Wallet, Ultimates);
+            Effects.GuildBonus = Guilds.Combat;
             Effects.HealAlly = Support.Heal;
             Ultimates.HealAlly = Support.Heal;
             Activity = new Activity(Config);
@@ -119,8 +132,20 @@ namespace zCore
             Levels.GetXpBonus = profile => Skills.GetBonus(profile, SkillEffect.Xp);
             Coins.IsDouble = () => RoundEvents.Current == RoundEventType.DoubleCoin;
 
+            Coins.Anomaly = () => Incidents.Current == Incident.Anomaly;
+            Shop.Crisis = () => Incidents.Current == Incident.Crisis;
+            Shop.Purchased += (p, product) =>
+            {
+                if (Round.InProgress) Report.Get(p.UserId).Purchases++;
+            };
+            Support.DoubleRewards = () => Incidents.Current == Incident.GoldenHour;
+            Ultimates.TimeShift = () => Incidents.Current == Incident.TimeShift;
+            Admin = new Administration(directory);
+            Economy = new EconomyReport(directory, Profiles, Wallet);
+            Lottery.TaxPaid += Economy.Fee;
+            Shop.Purchased += Economy.Purchase;
             Report = new RoundReport(this);
-            if (Round.InProgress) Report.Start();
+            if (Round.InProgress) { Report.Start(); Incidents.BeginRound(); }
             Instance = this;
             handlers = new EventHandlers(this);
             handlers.Register();
@@ -139,6 +164,9 @@ namespace zCore
             Hacking?.ResetRound();
             Tablet?.Reset();
             Hud?.HideAll();
+            Incidents?.Stop();
+            Economy?.Flush();
+            Api?.Close();
             Profiles?.SaveAll();
 
             handlers = null;

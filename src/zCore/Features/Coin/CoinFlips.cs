@@ -42,6 +42,7 @@ namespace zCore.Features.Coin
         public event Action<Player, CoinEffect> Flipped;
 
         /// <summary>Event rundy: każdy rzut losuje dwa efekty.</summary>
+        public Func<bool> Anomaly { get; set; } = () => false;
         public Func<bool> IsDouble { get; set; } = () => false;
 
         public CoinActions Actions { get; }
@@ -313,7 +314,7 @@ namespace zCore.Features.Coin
         {
             switch (kind)
             {
-                case CoinKind.Positive: return Math.Max(0, config.CoinPositiveChance);
+                case CoinKind.Positive: return Math.Max(0, config.CoinPositiveChance) * (Anomaly() ? 2 : 1);
                 case CoinKind.Neutral: return Math.Max(0, config.CoinNeutralChance);
                 default: return Math.Max(0, config.CoinNegativeChance);
             }

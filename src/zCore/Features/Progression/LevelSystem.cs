@@ -112,6 +112,7 @@ namespace zCore.Features
                 int points = GetSkillPoints(profile) - oldPoints;
                 string pointsText = points > 0 ? $"  <color={Hints.Green}>+{points} pkt umiejętności</color>" : string.Empty;
 
+                Wardrobe.Animate(config, profile, player, $"LVL {profile.Level}");
                 Ui.Notify(player, Hints.Gold, "AWANS", $"Masz teraz {profile.Level} LVL{pointsText}");
 
                 if (reward > 0)

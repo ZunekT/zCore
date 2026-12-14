@@ -40,6 +40,7 @@ namespace zCore
 
         public void Register()
         {
+            PlayerEvents.Transmitting += plugin.Incidents.Transmit;
             PlayerEvents.Verified += OnVerified;
             PlayerEvents.Left += OnLeft;
             PlayerEvents.Spawned += OnSpawned;
@@ -74,6 +75,7 @@ namespace zCore
 
         public void Unregister()
         {
+            PlayerEvents.Transmitting -= plugin.Incidents.Transmit;
             PlayerEvents.Verified -= OnVerified;
             PlayerEvents.Left -= OnLeft;
             PlayerEvents.Spawned -= OnSpawned;
@@ -168,6 +170,7 @@ namespace zCore
 
         private void OnLeft(LeftEventArgs ev)
         {
+            plugin.Incidents.Remove(ev.Player?.UserId);
             plugin.ForgetSettings(ev.Player);
             plugin.Duels.Forget(ev.Player);
             plugin.Tablet.Forget(ev.Player);
@@ -304,7 +307,13 @@ namespace zCore
 
         private void OnHealing(HealingEventArgs ev) => plugin.Effects.OnHealing(ev);
 
-        private void OnUsedItem(UsedItemEventArgs ev) => plugin.Effects.OnItemUsed(ev.Player, ev.Item?.Type ?? ItemType.None);
+        private void OnUsedItem(UsedItemEventArgs ev)
+        {
+            var type = ev.Item?.Type ?? ItemType.None;
+            plugin.Effects.OnItemUsed(ev.Player, type);
+            if (IsRoundInProgress && (type == ItemType.Medkit || type == ItemType.Painkillers || type == ItemType.SCP500))
+                plugin.Report.Get(ev.Player.UserId).Medicines++;
+        }
 
         private void OnDying(DyingEventArgs ev)
         {
@@ -354,6 +363,7 @@ namespace zCore
         private void OnDied(DiedEventArgs ev)
         {
             plugin.Tablet.Close(ev.Player);
+            plugin.Incidents.Remove(ev.Player?.UserId);
             plugin.Support.Died(ev);
             plugin.Hacking.Mines.Hide(ev.Player);
             plugin.Hacking.ForgetDoors(ev.Player?.UserId);
@@ -409,6 +419,7 @@ namespace zCore
         private void OnEscaped(EscapedEventArgs ev)
         {
             plugin.Support.Escaped(ev);
+            plugin.Contracts.Escape(ev.Player, ev.OldRole.Type);
             PlayerProfile profile = plugin.Profiles.Get(ev.Player);
 
             if (profile == null)
@@ -425,6 +436,8 @@ namespace zCore
         private void OnRoundStarted()
         {
             plugin.Report.Start();
+            plugin.Contracts.Reset();
+            plugin.Incidents.BeginRound();
             plugin.RoundEvents.OnRoundStarted();
         }
 
@@ -462,6 +475,7 @@ namespace zCore
                 }
             }
 
+            foreach (var player in Player.List.ToArray()) plugin.Contracts.Check(player, true);
             plugin.Lottery.OnRoundEnded();
             plugin.Report.Finish();
             plugin.Profiles.SaveAll();
@@ -483,6 +497,7 @@ namespace zCore
 
         private void ResetWorld()
         {
+            plugin.Incidents.Stop();
             plugin.Duels.Clear();
             plugin.Tablet.Reset();
             plugin.Hacking.ResetRound();
@@ -499,6 +514,7 @@ namespace zCore
         {
             plugin.Profiles.UnloadAll();
             plugin.Report.Reset();
+            plugin.Contracts.Reset();
             plugin.Seasons.CheckEnd();
             rewardedHacks.Clear();
             plugin.Shop.ResetRound();
@@ -532,6 +548,7 @@ namespace zCore
                 yield return Timing.WaitForSeconds(0.06f);
                 try
                 {
+                    long stamp = System.Diagnostics.Stopwatch.GetTimestamp();
                     double now = Mirror.NetworkTime.time;
                     if (IsRoundInProgress)
                     {
@@ -540,6 +557,7 @@ namespace zCore
                         plugin.Tablet.Tick(now);
                     }
                     plugin.Hud.Tick(now);
+                    plugin.Admin.Sample(stamp);
                 }
                 catch (Exception e)
                 {
@@ -562,16 +580,20 @@ namespace zCore
 
                 try
                 {
+                    plugin.Api.Dispatch();
                     if (plugin.XpEvent.CheckExpired())
                         Map.Broadcast(8, "<color=#ffd700><b>Event XP dobiegł końca!</b></color>");
 
                     if (!IsRoundInProgress)
                         continue;
 
+                    plugin.Incidents.Tick(Mirror.NetworkTime.time);
                     plugin.Effects.Tick();
 
                     foreach (Player player in Player.List.ToList())
                     {
+                        plugin.Contracts.Assign(player);
+                        plugin.Contracts.Check(player);
                         plugin.Speed.Apply(player);
 
                         if (plugin.Activity.Update(player, TickSeconds))
@@ -584,6 +606,7 @@ namespace zCore
                         continue;
 
                     seconds = 0;
+                    plugin.Economy.Flush();
                     plugin.Profiles.SaveAll();
                     plugin.Profiles.Backup(plugin.Config.BackupDays, DateTime.Today);
                 }
@@ -602,6 +625,7 @@ namespace zCore
             if (profile == null)
                 return;
 
+            plugin.Report.Get(profile.UserId).Minutes++;
             profile.PlayMinutes++;
             profile.IsDirty = true;
             plugin.Levels.GiveXp(player, plugin.Config.XpPerMinute, "czas gry");

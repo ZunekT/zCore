@@ -57,6 +57,9 @@ namespace zCore
         public static void Hack(Player player, HintContent content, float duration) =>
             Show(player, "zcore.hack", HackPosition, content, duration);
 
+        public static void Advance(Player player, string body, float seconds) =>
+            Show(player, "zcore.advance", 660, body, seconds);
+
         public static void Summary(Player player, string content, float seconds) =>
             Show(player, "zcore.summary", 560, content, seconds);
 

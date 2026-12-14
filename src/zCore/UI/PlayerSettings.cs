@@ -23,7 +23,7 @@ namespace zCore
 
         private const int ModeId = 741305, PositionId = 741306, ColorId = 741307, PartsId = 741308;
         private const int TabletFirst = 741320, ProductId = 741330, BuyId = 741331;
-        private static readonly string[] Actions = { "lewo", "prawo", "gora", "dol", "kup" };
+        private static readonly string[] Actions = { "lewo", "prawo", "gora", "dol", "kup", "wstecz", "ulubione" };
         private static readonly string[] Palette = { "#66E4C3", "#8EC9FF", "#F8C96B", "#D1ABFF", "#FF9685" };
         private readonly Dictionary<Player, (int Index, long Price, double Until)> quotes = new();
 
@@ -79,10 +79,10 @@ namespace zCore
             }
             if (config.TabletEnabled)
             {
-                list.Add(new SSGroupHeader(741319, "Sklep 3D  /  .tablet"));
+                list.Add(new SSGroupHeader(741319, "Tablet 2.0  /  .tablet"));
                 var keys = new[] { UnityEngine.KeyCode.LeftArrow, UnityEngine.KeyCode.RightArrow, UnityEngine.KeyCode.UpArrow,
-                    UnityEngine.KeyCode.DownArrow, UnityEngine.KeyCode.Return };
-                string[] labels = { "Poprzednia kategoria", "Następna kategoria", "Wyżej", "Niżej", "Kup / potwierdź" };
+                    UnityEngine.KeyCode.DownArrow, UnityEngine.KeyCode.Return, UnityEngine.KeyCode.Backspace, UnityEngine.KeyCode.F6 };
+                string[] labels = { "Poprzednia kategoria", "Następna kategoria", "Wyżej", "Niżej", "Wybierz / potwierdź", "Wróć", "Ulubione" };
                 for (int i = 0; i < keys.Length; i++)
                     list.Add(new SSKeybindSetting(TabletFirst + i, labels[i], keys[i], true, false, "Działa po wpisaniu .tablet"));
             }

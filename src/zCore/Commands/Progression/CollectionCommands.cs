@@ -42,41 +42,33 @@ namespace zCore.Commands
     {
         public override string Command => "styl";
         public override string[] Aliases => new[] { "kosmetyki" };
-        public override string Description => "Tytuły, odznaki i kolory profilu.";
+        public override string Description => "Kolekcja, motywy, tytuły i animacje.";
         protected override bool Run(Plugin plugin, Player player, PlayerProfile p, ArraySegment<string> args, out string response)
         {
             var items = plugin.Config.Cosmetics.Where(x => x.Secret == null || p.Secrets.Contains(x.Secret));
             string action = args.FirstOrDefault()?.ToLowerInvariant();
-            if (action == null)
+            if (action == null || int.TryParse(action, out _))
             {
-                response = Ui.Title("KOLEKCJA") + "\n.styl [id]   •   .styl kup [id]   •   .styl reset\n" +
-                    string.Join("\n", items.OrderBy(x => x.Slot).Select(x => Ui.Command(x.Id,
-                        $"{x.Slot} • {x.Name}  " + (x.Owned(p) ? "✓" : p.Prestige < x.Prestige ? $"Prestiż {x.Prestige}" : $"{x.Price} zCoin"))));
+                int page = int.TryParse(action, out int pageNumber) ? Math.Max(1, pageNumber) : 1;
+                var all = items.OrderBy(x => x.Slot).ToList();
+                page = Math.Min(page, Math.Max(1, (all.Count + 11) / 12));
+                response = Ui.Title($"KOLEKCJA  {page}/{(all.Count + 11) / 12}") +
+                    "\n.styl [strona] • .styl [id] • .styl kup [id] • .styl reset\n" +
+                    string.Join("\n", all.Skip((page - 1) * 12).Take(12).Select(x => Ui.Command(x.Id,
+                        $"{x.Slot} • {x.Name} • {x.Rarity} • {Wardrobe.Requirement(x, p, plugin.Config, DateTime.Today)}")));
                 return true;
             }
-            if (!p.IsPersistent) { response = "Kolekcja wymaga zapisu profilu."; return false; }
-            if (action == "reset") p.TitleId = p.BadgeId = p.ColorId = null;
-            else
+            if (action == "reset")
             {
-                var item = items.FirstOrDefault(x => x.Id == args.Last().ToLowerInvariant());
-                if (item == null || p.Prestige < item.Prestige) { response = "Niedostępny element. Zobacz .styl"; return false; }
-                if (!item.Owned(p))
-                {
-                    if (action != "kup" || args.Count != 2 || p.Coins < item.Price)
-                    {
-                        response = $".styl kup {item.Id} wymaga {item.Price} zCoin.";
-                        return false;
-                    }
-                    plugin.Wallet.Change(p, -item.Price, "Styl • " + item.Name);
-                    p.Collection.Add(item.Id);
-                }
-                if (item.Slot == StyleSlot.Tytul) p.TitleId = item.Id;
-                if (item.Slot == StyleSlot.Kolor) p.ColorId = item.Id;
-                if (item.Slot == StyleSlot.Odznaka) p.BadgeId = item.Id;
+                p.TitleId = p.BadgeId = p.ColorId = null;
+                p.Career.Styles.Clear();
+                plugin.Profiles.Save(p);
+                response = "Przywrócono wygląd domyślny.";
+                return true;
             }
-            plugin.Profiles.Save(p);
-            response = Cosmetic.Signature(plugin.Config, p);
-            return true;
+            var item = items.FirstOrDefault(x => x.Id == args.Last().ToLowerInvariant());
+            response = "Nie znaleziono elementu.";
+            return item != null && Wardrobe.Equip(plugin, p, item, action == "kup" && args.Count == 2, out response);
         }
     }
 }

@@ -72,23 +72,23 @@ namespace zCore.Features
         private void Refresh(Player player, double now)
         {
             if (!player.IsConnected) return;
-            if (!PlayerSettings.IsHudVisible(player))
+            var p = plugin.Profiles.Get(player);
+            if (p == null) return;
+            if (p.Career.HideHud || !PlayerSettings.IsHudVisible(player))
             {
                 if (frames.Remove(player)) Hints.RemoveHud(player);
                 return;
             }
-            var p = plugin.Profiles.Get(player);
-            if (p == null) return;
             if (!frames.TryGetValue(player, out var f)) frames[player] = f = new Frame();
-            bool compact = PlayerSettings.Compact(player);
+            bool compact = p.Career.Compact || PlayerSettings.Compact(player);
             bool showXp = PlayerSettings.Show(player, 0);
             bool max = plugin.Levels.IsMaxLevel(p);
             long required = plugin.Levels.GetRequiredXp(p.Level);
             int target = !showXp ? -1 : max ? Width : (int)(Math.Max(0, Math.Min(1, (double)p.Xp / required)) * Width);
-            float pos = PlayerSettings.Position(player, plugin.Config.HudPosition);
+            float pos = p.Career.HudAnchor == 1 ? 120 : p.Career.HudAnchor == 2 ? 945 : PlayerSettings.Position(player, plugin.Config.HudPosition);
             if (pos != f.Position) f.Last = null;
             f.Position = pos;
-            f.Accent = PlayerSettings.Accent(player);
+            f.Accent = Wardrobe.Equipped(plugin.Config, p, StyleSlot.Hud)?.Color ?? PlayerSettings.Accent(player);
             if (target != f.Target || p.Level != f.Level)
             {
                 bool animate = f.Level > 0 && target >= 0 && f.Target >= 0 && PlayerSettings.Show(player, 6);
@@ -116,6 +116,7 @@ namespace zCore.Features
                 if (free > 0) details.Add($"+{free} pkt");
                 int streak = plugin.Streaks.Get(p.UserId);
                 if (streak > 1 && PlayerSettings.Show(player, 4)) details.Add($"Seria  ×{streak}");
+                if (plugin.Incidents.Name != null) details.Add(Ui.Safe(plugin.Incidents.Status));
                 if (plugin.XpEvent.IsActive) details.Add($"XP ×{plugin.XpEvent.Multiplier:0.##}");
                 if (plugin.RoundEvents.Current != RoundEventType.None) details.Add(RoundEvents.GetName(plugin.RoundEvents.Current));
             }

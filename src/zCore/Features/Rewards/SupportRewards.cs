@@ -13,6 +13,8 @@ namespace zCore.Features
     /// <summary>Udział w obrażeniach dotyczy jednego życia celu. Budżet leczenia dotyczy całej rundy.</summary>
     public sealed class SupportRewards
     {
+        public Func<bool> DoubleRewards { get; set; } = () => false;
+        private int Bonus(int xp) => DoubleRewards() ? 2 * xp : xp;
         public event Action<Player> Assisted;
         public event Action<Player> Escorted;
         public event Action<Player, float> Healed;
@@ -69,7 +71,7 @@ namespace zCore.Features
                             Qualifies(hit.Value, total, config.AssistPercent))
                         {
                             Assisted?.Invoke(helper);
-                            levels.GiveXp(helper, config.XpPerAssist, "asysta");
+                            levels.GiveXp(helper, Bonus(config.XpPerAssist), "asysta");
                         }
                     }
                 }
@@ -90,7 +92,7 @@ namespace zCore.Features
             if (!healing.TryGetValue(healer.UserId, out var progress))
                 healing[healer.UserId] = progress = new HealingProgress();
             int xp = progress.Add(actual, config.HealingHpPerReward, config.XpPerHeal, config.HealingXpLimit);
-            if (xp > 0) levels.GiveXp(healer, xp, "leczenie sojusznika");
+            if (xp > 0) levels.GiveXp(healer, Bonus(xp), "leczenie sojusznika");
         }
 
         public sealed class HealingProgress
@@ -128,7 +130,7 @@ namespace zCore.Features
                 escort.Cuffer.IsConnected && escort.Cuffer.IsAlive)
             {
                 Escorted?.Invoke(escort.Cuffer);
-                levels.GiveXp(escort.Cuffer, config.XpPerEscort, "eskorta skutego gracza");
+                levels.GiveXp(escort.Cuffer, Bonus(config.XpPerEscort), "eskorta skutego gracza");
             }
         }
 

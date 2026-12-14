@@ -14,6 +14,8 @@ namespace zCore.Features
 
         public sealed class Score
         {
+            public string Specialty;
+            public int Minutes, Purchases, Medicines;
             public int Kills, Assists, Best, Hacks, Missions, Deaths, Escapes, Escorts, Flips;
             public float Healed;
             public long Coins, Spent, Xp;
@@ -119,11 +121,28 @@ namespace zCore.Features
             var players = Player.List.Where(p => p.IsConnected && !p.IsHost && !p.IsNPC && !string.IsNullOrEmpty(p.UserId)).ToList();
             float Support(Score s) => s.Assists * 20 + s.Escorts * 40 + Math.Min(150, s.Healed);
             float best = players.Select(p => Support(Get(p.UserId))).DefaultIfEmpty(0).Max();
+            var participants = players.Where(x => plugin.Activity.HasPlayed(x.UserId))
+                .Select(x => plugin.Profiles.Get(x)).Where(x => x != null).ToList();
+            plugin.Honor.OpenBallot(participants, DateTime.UtcNow);
+            plugin.Economy.RoundEnded(participants);
             foreach (var player in players)
             {
                 var p = plugin.Profiles.Get(player);
                 if (p == null) continue;
                 var s = Get(p.UserId);
+                if (p.IsPersistent && (s.Minutes > 0 || s.Xp > 0 || s.Deaths > 0))
+                {
+                    int old = Mastery.Level(plugin.Config, p, s.Specialty);
+                    int gain = Mastery.Train(plugin.Config, p, s.Specialty, s);
+                    int level = Mastery.Level(plugin.Config, p, s.Specialty);
+                    if (level > old) Wardrobe.Animate(plugin.Config, p, player, $"{s.Specialty} • M{level}");
+                    if (gain > 0) Ui.Print(player, $"Mistrzostwo {s.Specialty} +{gain} • M{level}");
+                    p.Career.Rounds.Insert(0, $"{DateTime.Now:dd.MM HH:mm} {(s.Won ? "W" : "–")} +{s.Xp} XP {s.Coins - s.Spent:+0;-0;0} zC • {s.Kills}/{s.Deaths}/{s.Assists}");
+                    if (p.Career.Rounds.Count > 10) p.Career.Rounds.RemoveRange(10, p.Career.Rounds.Count - 10);
+                    p.IsDirty = true;
+                    if (plugin.Activity.HasPlayed(player.UserId))
+                        Ui.Print(player, "Wyróżnij gracza przez .honor [ID] [1–5] lub w tablecie.");
+                }
                 if (plugin.Config.SecretsEnabled)
                     foreach (string key in Discover(s).Where(k => !p.Secrets.Contains(k)))
                     {

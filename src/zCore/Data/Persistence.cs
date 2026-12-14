@@ -19,9 +19,9 @@ namespace zCore.Data
             var files = deserializer.Deserialize<Dictionary<string, string>>(File.ReadAllText(Journal));
             foreach (var file in files)
             {
-                if (file.Key != "codes.yml" && file.Key != "lottery.yml" && !file.Key.StartsWith("player:", StringComparison.Ordinal))
+                if (file.Key != "guilds.yml" && file.Key != "codes.yml" && file.Key != "lottery.yml" && !file.Key.StartsWith("player:", StringComparison.Ordinal))
                     throw new InvalidDataException("Nieznany wpis w pending.yml.");
-                string path = file.Key == "codes.yml" || file.Key == "lottery.yml"
+                string path = file.Key == "guilds.yml" || file.Key == "codes.yml" || file.Key == "lottery.yml"
                     ? Path.Combine(Root, file.Key) : GetPath(file.Key.Substring("player:".Length));
                 AtomicFile.Write(path, file.Value);
             }
@@ -47,6 +47,7 @@ namespace zCore.Data
             {
                 p.IsDirty = false;
                 ranking[p.UserId] = new RankingEntry(p, config);
+                Saved?.Invoke(p);
             }
             try { Recover(); }
             catch (Exception e) { Log.Error($"Operacja zapisana w dzienniku. Ponowię zapis plików: {e}"); }

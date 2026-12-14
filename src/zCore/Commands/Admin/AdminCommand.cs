@@ -53,6 +53,14 @@ namespace zCore.Commands
 
         internal static bool Run(Plugin plugin, ArraySegment<string> arguments, Player self, string adminName, out string response)
         {
+            bool result = ExecuteAction(plugin, arguments, self, adminName, out response);
+            string operation = string.Equals(arguments.FirstOrDefault(), "kod", StringComparison.OrdinalIgnoreCase) ? "kod" : string.Join(" ", arguments);
+            if (arguments.Count > 0) plugin.Admin.Audit(self?.DoNotTrack == true ? "DNT" : adminName, operation, result);
+            return result;
+        }
+
+        private static bool ExecuteAction(Plugin plugin, ArraySegment<string> arguments, Player self, string adminName, out string response)
+        {
             string action = arguments.FirstOrDefault()?.ToLowerInvariant();
 
             if (action == null)
@@ -65,6 +73,18 @@ namespace zCore.Commands
 
             switch (action)
             {
+                case "ekonomia":
+                    response = Ui.Title("EKONOMIA • 7 DNI") + "\n" + string.Join("\n", plugin.Economy.Lines());
+                    return true;
+                case "incydent":
+                    string id = rest.FirstOrDefault();
+                    if (id == "stop") { plugin.Incidents.Stop(); response = "Zakończono."; return true; }
+                    if (id != null && plugin.Incidents.Start(id)) { response = plugin.Incidents.Status; return true; }
+                    response = "zcore incydent [id/stop] " + string.Join(", ", plugin.Config.Incidents.Keys.Select(k => k.ToString()).Concat(plugin.Api.Events.Items.Select(e => e.Id)));
+                    return id == null;
+                case "audyt":
+                    response = string.Join("\n", plugin.Admin.Recent);
+                    return true;
                 case "kod":
                     return plugin.Promotions.Manage(rest.ToArray(), out response);
                 case "przywroc":
@@ -214,6 +234,7 @@ namespace zCore.Commands
 
         private static string GetUsage() => string.Join("\n",
             Ui.Title("ADMIN"),
+            Ui.Command("zcore ekonomia / audyt / incydent", "raport 7 dni, operacje i wydarzenia"),
             Ui.Command("zcore kod dodaj [nazwa] [kwota] [limit] [dni] | lista | usun [nazwa]", "kody"),
             Ui.Command("zcore przywroc RRRR-MM-DD UserId tak", "przywraca profil offline"),
             Ui.Command("zcore dodaj [gracz] [kwota]", "dodaje zCoiny"),
