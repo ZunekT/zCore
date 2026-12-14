@@ -18,6 +18,7 @@ Punktem wyjścia jest [zCore 2.0.0](README.md) i [lokalne API w zCore.dll](docs/
 - [ ] Rozbudować sklep o wyszukiwarkę produktów i koszyk.
 - [ ] Umożliwić podgląd kosmetyków przed zakupem.
 - [ ] Dodać interaktywną mapę placówki, na której gracz odkrywa kolejne pomieszczenia.
+- [ ] Przebudować obsługę tabletu na klikalny interfejs w grze, opisany w sekcji „Klikalny tablet”.
 
 ## 2. Własne przedmioty
 
@@ -562,7 +563,7 @@ Zachowano numery wybranych punktów.
 
 ### 1. Tablet podpięty pod gracza
 
-- [ ] Przy otwarciu podpiąć bryły i TextToy tabletu pod gracza (parenting) zamiast przesuwać każdą część w `Tablet.Tick` co tick. Animację wysuwania i chowania zachować przez zmianę pozycji lokalnej.
+- [ ] Złożyć tablet w jeden obiekt-rodzica z bryłami i TextToy jako dziećmi, zamiast przesuwać każdą część w `Tablet.Tick` co tick. Przy animacji wysuwania i chowania podpinać go pod gracza. W trakcie obsługi kotwiczyć go w świecie zgodnie z punktem „Klikalny tablet”, bo celowanie w przyciski wymaga panelu, który nie obraca się razem z kamerą.
 - [ ] Sprawdzić na dwóch klientach z pingiem powyżej 50 ms, czy panel nadąża za obrotem kamery w pionie i poziomie, oraz porównać ruch sieciowy przed i po zmianie w panelu Admin.
 - [ ] Ten sam mechanizm wykorzystać w dronie z mapą 3D.
 
@@ -621,3 +622,50 @@ Projekt korzysta z obecnej budowy tabletu: rama i tło z brył, boczny pasek apl
 - [ ] Przygotować jeden moduł zapisu pozycji i kierunku graczy co około 0,1 s z buforem ostatnich minut rundy oraz odtwarzania przez Dummy.
 - [ ] Oprzeć na nim ślady poległych, zagranie rundy, ducha rekordzisty i powtórki statystyczne z punktu 15.
 - [ ] Ograniczyć pamięć bufora i liczbę jednocześnie odtwarzanych Dummy. Wykluczyć Dummy z liczby graczy, ról, statystyk i warunków rundy.
+
+## Klikalny tablet
+
+Cała obsługa tabletu ma być możliwa w grze: klikanie przycisków, przełączanie ustawień, edycja tabel i wpisywanie tekstu. Konsola gracza i Remote Admin zostają tylko jako zapas. Obecne klawisze nawigacji nadal działają.
+
+### Wskazywanie i klikanie
+
+- [ ] Po otwarciu zakotwiczyć tablet w świecie przed graczem, na wysokości oczu. Panel nie obraca się razem z kamerą, więc gracz wskazuje elementy celownikiem jak na prawdziwym ekranie.
+- [ ] Gdy gracz odejdzie dalej niż około 1,5 m lub odwróci się o więcej niż około 100°, płynnie przenieść panel z powrotem przed niego. Jeżeli przed graczem stoi ściana, ustawić panel bliżej albo zamknąć go z komunikatem.
+- [ ] Każdy przycisk, pole i wiersz tabeli ma niewidzialny obiekt interakcji (InvisibleInteractableToy) o rozmiarze elementu, ustawiony tuż przed panelem. Kliknięcie to zwykła interakcja klawiszem E, a przytrzymanie może oznaczać inną akcję, np. szybkie zwiększanie wartości.
+- [ ] Obiekty interakcji tworzyć tylko dla bieżącej strony i pokazywać tylko właścicielowi, tak jak obecne części tabletu. W zdarzeniu interakcji sprawdzać, czy klika właściciel.
+- [ ] Co tick liczyć promień z kamery właściciela do płaszczyzny panelu i podświetlać wskazywany element zmianą koloru tła. W miejscu trafienia pokazywać mały kursor.
+- [ ] Odtwarzać krótki dźwięk kliknięcia przez SpeakerToy tylko dla właściciela, z wyłączeniem w ustawieniach gracza.
+
+### Kontrolki
+
+- [ ] Przyciski, przełączniki wł./wył., pola wyboru, listy rozwijane, suwaki z przyciskami − i + oraz zakładki.
+- [ ] Przewijanie długich list strzałkami na krawędzi panelu i paskiem przewijania, w który można kliknąć.
+- [ ] Tabele z klikalnymi wierszami i komórkami. Kliknięcie komórki zaznacza ją, a obok pojawia się edytor zależny od typu: liczba (− i + oraz klawiatura numeryczna), przełącznik, lista wartości, kolor (paleta) albo tekst.
+- [ ] Okno potwierdzenia z przyciskami „Potwierdź” i „Anuluj” zastępuje obecne powtórne potwierdzenie w ciągu 5 s przy zakupach i operacjach administracyjnych.
+
+### Wpisywanie tekstu
+
+- [ ] Klawiatura ekranowa w tablecie z polskimi znakami, cyframi, spacją, kasowaniem i podglądem wpisywanego tekstu. Służy do nazw gildii, nazw i opisów broni zTrack, imion towarzyszy i kodów.
+- [ ] Do dłuższych tekstów pole tekstowe w ustawieniach serwera (SSS), otwierane z tabletu z informacją, co jest edytowane. Po zatwierdzeniu wartość wraca do tabletu.
+- [ ] Wszystkie wpisy przechodzą przez te same limity długości i filtr zakazanych słów co obecne komendy.
+
+### Zakres
+
+- [ ] Przenieść na klikalny interfejs wszystkie aplikacje: sklep (z koszykiem i wyszukiwarką), rozwój, kontrakty, osiągnięcia, styl i aplikację „Wygląd”, statystyki, gildię, honor, ustawienia, Battle Pass oraz zakładkę Admin.
+- [ ] W zakładce Admin umożliwić w grze edycję sald i XP, tworzenie kodów, uruchamianie incydentów i wydarzeń oraz zmianę wybranych wartości konfiguracji w tabelach. Zmiany zapisywać w audycie, a trwałe ustawienia w YAML.
+- [ ] Ograniczyć liczbę brył i obiektów interakcji na stronę. Zmierzyć ruch sieciowy i TPS przy kilku otwartych tabletach.
+- [ ] Sprawdzić w LabAPI 1.1.7 dostępność obiektów interakcji (InvisibleInteractableToy) i pól tekstowych SSS. Przetestować na dwóch klientach zasięg klawisza E, trafianie w małe przyciski, prywatność panelu przy dołączeniu drugiej osoby oraz zamykanie przy zmianie roli i śmierci.
+
+## Dodatki z trzydziestej pierwszej listy propozycji
+
+Zachowano numery wybranych punktów.
+
+### 3. Powrót po przerwie: polecający
+
+- [ ] Gracz może wskazać w tablecie znajomego nieaktywnego od co najmniej 14 dni. Gdy znajomy wróci i rozegra 5 rund, polecający dostaje nagrodę.
+- [ ] Jedno polecenie na wracającego gracza i limit poleceń na tydzień. Obie osoby muszą mieć trwały profil. Wykluczyć polecanie własnych kont, zgodnie z zasadami z punktu 7.
+
+### 4. Drzewko umiejętności: zapisane buildy
+
+- [ ] Umożliwić zapis kilku zestawów drzewka umiejętności i przełączanie ich w lobby lub jako obserwator.
+- [ ] Przyznawać jeden darmowy reset drzewka w sezonie. Kolejne resety płatne.
