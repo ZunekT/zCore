@@ -332,7 +332,7 @@ Moduł ma być częścią `zCore.dll`, z ustawieniami w `systems/drone.yml`. Ter
 - [ ] Zasady widoczności: sojusznicy z tej samej frakcji zawsze, wrogowie tylko w tym samym pomieszczeniu lub w linii wzroku, przedmioty w obecnym i sąsiednich pokojach. Ukryć mapę w wymiarze kieszonkowym, u obserwatorów i dla graczy niewidzialnych przez SCP-268.
 - [ ] Opcją „Wypuść drona” zamknąć tablet i przenieść pomniejszoną mapę łukiem w lewy górny róg ekranu w około 0,5 s, tym samym mechanizmem animacji co wysuwanie tabletu. „Przywołaj drona” odwraca animację. Zawartość drona obraca się zgodnie z kierunkiem patrzenia gracza, a sam dron pozostaje w rogu.
 - [ ] Wyznaczyć stały offset drona w układzie kamery z pionowego FOV, proporcji 16:9, odległości od kamery, rozmiaru w pikselach i marginesu. Dodać ramkę diagnostyczną dla administratora i skalibrować wartości na zrzucie ekranu 1920×1080. Odległość ustawić bliżej niż ściany, ale dalej niż płaszczyzna przycinania kamery.
-- [ ] Na dwóch klientach z pingiem powyżej 50 ms sprawdzić opóźnienie drona przy szybkim obrocie kamery. Ustalić, czy bryły da się podpiąć pod gracza lub pod jedną bryłę-rodzica po stronie klienta. Jeżeli nie, przygaszać drona przy szybkim obrocie i dostroić wygładzanie ruchu.
+- [ ] Podpiąć schemat drona lub jego bryły pod gracza (parenting) i dostroić wygładzanie ruchu. Na dwóch klientach z pingiem powyżej 50 ms sprawdzić, czy dron nadąża za obrotem kamery w pionie i w poziomie. Jeżeli przy szybkim obrocie nadal widać opóźnienie, przygaszać drona do czasu zatrzymania kamery.
 - [ ] Chować drona podczas celowania przez lunetę i przy innych zmianach FOV. Ograniczyć drona do około 40 brył i pokazywać ruch sieciowy w panelu Admin. Usuwać drona przy przywołaniu, śmierci, zmianie roli, wyjściu i końcu rundy.
 - [ ] Po wypuszczeniu drona odtwarzać przez SpeakerToy zapętlony dźwięk bzyczenia z punktu nad głową gracza. Użyć dźwięku przestrzennego z pełną głośnością do 1–2 m i zanikiem do 20 m. Sprawdzić krzywą zaniku na 5, 10, 15 i 20 m.
 - [ ] Przygotować własną lub udostępnioną na licencji CC0 pętlę 1–3 s (mono, 48 kHz) bez trzasku na styku. Dekodować ją raz przy starcie pluginu. Zdecydować między własnym odtwarzaczem Opus a biblioteką audio, którą wykorzysta też lektor samouczka.
@@ -495,3 +495,32 @@ Kosmetyczny licznik eliminacji w stylu StatTrak, pod własną nazwą. Nie zmieni
 - [ ] Przeniesienie licznika na inny typ broni zeruje go albo wymaga dodatkowej opłaty. Wartość zapisywać w profilu przy zapisie rundy.
 - [ ] Opcjonalnie: dodatkowe moduły licznika, np. eliminacje SCP lub trafienia w głowę, o ile EXILED rozróżnia trafienie w głowę.
 - [ ] Sprawdzić na dwóch klientach przypisanie broni po numerze seryjnym przy upuszczeniu, podniesieniu przez inną osobę, śmierci właściciela i rozłączeniu.
+
+## Dodatki z dwudziestej piątej listy propozycji
+
+Zachowano numery wybranych punktów. Schematy i bryły można podpinać pod gracza (parenting) i ustawiać im wygładzanie ruchu, więc nie wymagają przesuwania przez serwer co tick.
+
+### 2. Ewolucja licznika zTrack
+
+- [ ] Na progach 100, 500 i 1000 eliminacji zmieniać poziom broni z licznikiem: kolor nazwy w HUD i w hincie po podniesieniu.
+- [ ] Na najwyższym progu pokazywać przy eliminacji krótki efekt świetlny (LightSourceToy) w miejscu ofiary.
+- [ ] Co tydzień przyznawać tytuł, np. „Mistrz Crossveca”, graczowi z największym przyrostem licznika na danym typie broni. Progi i tytuły w `systems/stattrack.yml`.
+
+### 3. Strefy gildii
+
+- [ ] Każdej strefie placówki (LCZ, HCZ, Entrance, Surface) przypisywać na tydzień gildię-właściciela według punktów zdobytych w tej strefie za eliminacje, ucieczki i kontrakty.
+- [ ] Pokazywać herb i nazwę gildii-właściciela na tablicach TextToy w strefie oraz w hincie przy wejściu do strefy.
+- [ ] Przeliczać właścicieli w poniedziałek o północy czasu serwera. Wynik zapisać w historii gildii.
+
+### 7. Ozdoby na postaci
+
+- [ ] Przygotować kosmetyczne ozdoby z brył lub schematów (czapki, anteny, aureole, rogi dla SCP), do zdobycia w sezonie i do kupienia w sklepie.
+- [ ] Podpinać ozdobę pod gracza (parenting) i ustawiać wygładzanie ruchu. Nie przesuwać ozdób przez serwer co tick.
+- [ ] Ograniczyć liczbę brył jednej ozdoby i sprawdzić na dwóch klientach, czy ozdoba nie zasłania widoku właściciela w pierwszej osobie. Usuwać ozdobę przy śmierci, zmianie roli, wyjściu i końcu rundy.
+- [ ] Sprawdzić wydajność przy pełnym serwerze, na którym każdy gracz ma ozdobę.
+
+### 9. Motywy sezonowe placówki
+
+- [ ] Przygotować pakiety dekoracji z brył, oświetlenia i TextToy na święta, Halloween i rocznicę serwera.
+- [ ] Włączać pakiet automatycznie według dat w YAML. Dodać jedną sezonową zmianę zasad, np. prezenty w losowych pomieszczeniach w grudniu.
+- [ ] Wczytywać dekoracje przy starcie rundy partiami, aby uniknąć spadku TPS, i usuwać je po końcu sezonu.
