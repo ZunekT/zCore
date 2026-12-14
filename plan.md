@@ -544,3 +544,14 @@ Zachowano numery wybranych punktów. Oba korzystają z podpinania schematów i b
 - [ ] Podpinać pod gracza światło (LightSourceToy) w kolorze jego poziomu prestiżu lub ascencji.
 - [ ] Aurę można wyłączyć w ustawieniach gracza. Jest widoczna dla wszystkich, także w ciemności podczas Blackoutu, co jest świadomym kosztem.
 - [ ] Ograniczyć zasięg i jasność światła w YAML, aby nie oślepiało innych graczy i nie rozjaśniało ciemnych stref.
+
+## Dodatek z dwudziestej ósmej listy propozycji
+
+Zachowano numer wybranego punktu.
+
+### 6. Alternatywne wyjścia
+
+- [ ] Zbudować w ProjectMER kilka nowych dróg ucieczki, np. kanał w HCZ i szyb w Entrance, jako schematy wczytywane przy starcie rundy.
+- [ ] Otwierać wyjście dopiero po wieloetapowym zadaniu, np. odkręceniu trzech zaworów w różnych strefach. Postęp zadania pokazywać w hincie wszystkim ludziom.
+- [ ] Co tydzień aktywować inne wyjście. Harmonogram i lista wyjść w YAML.
+- [ ] Ucieczka alternatywnym wyjściem liczy się jak zwykła ucieczka: zmiana roli, statystyki, kontrakty i warunki końca rundy. Sprawdzić na dwóch klientach, że schemat nie blokuje istniejących przejść i jest usuwany przy końcu rundy.
