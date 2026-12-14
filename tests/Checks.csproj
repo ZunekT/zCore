@@ -5,7 +5,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
   <ItemGroup>
-    <Reference Include="../zCode/bin/Release/zCore.dll"/>
+    <Reference Include="../src/zCore/bin/Release/zCore.dll"/>
     <Reference Include="$(LABAPI_DEPENDENCIES)/Exiled.API.dll"/>
     <Reference Include="$(EXILED_PLUGINS)/Exiled.Events.dll"/>
     <Reference Include="$(SL_MANAGED)/Assembly-CSharp.dll"/>
