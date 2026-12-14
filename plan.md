@@ -485,7 +485,9 @@ Kosmetyczny licznik eliminacji w stylu StatTrak, pod własną nazwą. Nie zmieni
 
 - [ ] Dodać licznik do sklepu jako produkt dostępny przez tablet, `.sklep` i `.kup`. Zakup i nałożenie przechodzą przez obecne potwierdzenie i `pending.yml`.
 - [ ] Nakładać licznik na trzymaną broń przez tablet lub komendę. Licznik przypisać w profilu do typu broni, jeden licznik na typ. Gracz może mieć liczniki na kilku typach.
-- [ ] W każdej rundzie oznaczyć jako broń gracza pierwszy egzemplarz danego typu, który podniesie lub otrzyma przy odrodzeniu, po numerze seryjnym. Licznik kontynuuje wartość z profilu.
+- [ ] Przy odrodzeniu, po wydaniu ekwipunku startowego roli, automatycznie nałożyć zapisane liczniki na bronie tych typów w ekwipunku gracza i zapamiętać ich numery seryjne. Gracz nie musi niczego robić ponownie.
+- [ ] Jeżeli gracz nie dostał broni danego typu przy odrodzeniu, nałożyć licznik automatycznie na pierwszy podniesiony egzemplarz tego typu. Licznik kontynuuje wartość zapisaną w profilu.
+- [ ] Przechowywać liczniki (typ broni, nazwa, opis, wartość, moduły) w profilu gracza. Po wprowadzeniu bazy SQLite lub MySQL z punktu 12 przenieść je razem z profilem przez automatyczną migrację.
 - [ ] Gdy właściciel trzyma swoją broń, pokazywać w HUD nazwę i liczbę eliminacji.
 - [ ] Nazwa do 24 znaków i opis do 80 znaków ustawiane przez `.tablet wpisz`. Pierwsza nazwa bez opłaty, kolejne zmiany płatne. Filtr zakazanych słów przy zapisie, wpis w audycie i reset nazwy w zakładce Admin.
 - [ ] Po podniesieniu cudzej broni z licznikiem pokazać hint z nazwą, opisem, właścicielem i licznikiem. Eliminacje innych graczy tą bronią nie są liczone.
