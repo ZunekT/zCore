@@ -555,3 +555,69 @@ Zachowano numer wybranego punktu.
 - [ ] Otwierać wyjście dopiero po wieloetapowym zadaniu, np. odkręceniu trzech zaworów w różnych strefach. Postęp zadania pokazywać w hincie wszystkim ludziom.
 - [ ] Co tydzień aktywować inne wyjście. Harmonogram i lista wyjść w YAML.
 - [ ] Ucieczka alternatywnym wyjściem liczy się jak zwykła ucieczka: zmiana roli, statystyki, kontrakty i warunki końca rundy. Sprawdzić na dwóch klientach, że schemat nie blokuje istniejących przejść i jest usuwany przy końcu rundy.
+
+## Ulepszenia istniejących systemów i planu (trzydziesta lista)
+
+Zachowano numery wybranych punktów.
+
+### 1. Tablet podpięty pod gracza
+
+- [ ] Przy otwarciu podpiąć bryły i TextToy tabletu pod gracza (parenting) zamiast przesuwać każdą część w `Tablet.Tick` co tick. Animację wysuwania i chowania zachować przez zmianę pozycji lokalnej.
+- [ ] Sprawdzić na dwóch klientach z pingiem powyżej 50 ms, czy panel nadąża za obrotem kamery w pionie i poziomie, oraz porównać ruch sieciowy przed i po zmianie w panelu Admin.
+- [ ] Ten sam mechanizm wykorzystać w dronie z mapą 3D.
+
+### 2. Kontrakty: wybór 1 z 3
+
+- [ ] Przy pierwszej roli w rundzie pokazać trzy kontrakty o różnej rzadkości. Gracz wybiera jeden w tablecie lub komendą `.kontrakt [1–3]`. Bez wyboru w ciągu 30 s przydzielić losowy z trzech.
+- [ ] Zastąpić obecne przelosowanie wyborem. Zachować rezygnację przez `.kontrakt odrzuc` i limit jednej wypłaty w rundzie.
+
+### 3. Skrzynki: animacja, gwarancja i nowe nagrody
+
+- [ ] Pokazywać otwieranie jako przewijany pasek nagród z użyciem `HintAnimation`, zakończony podświetleniem wylosowanej pozycji w kolorze rzadkości. Wynik losować przed animacją, a animacja tylko go pokazuje.
+- [ ] Dodać gwarancję rzadkiej nagrody po ustawionej liczbie skrzynek bez niej. Licznik zapisywać w profilu. Pokazywać szanse i stan licznika przed zakupem.
+- [ ] Dodać do puli towarzyszy, efekty zTrack, ozdoby i zestawy muzyczne. Rzadki drop ogłaszać na serwerze.
+
+### 4. Moneta: album efektów
+
+- [ ] Zapisywać w profilu efekty monety, które gracz już wylosował. Pokazywać w tablecie album 50 efektów z zakrytymi nieodkrytymi pozycjami.
+- [ ] Za odkrycie wszystkich efektów z grupy (pozytywne, neutralne, negatywne) i za cały album przyznawać tytuł. Wylosowanie najrzadszych efektów ogłaszać na serwerze.
+
+### 12. Aplikacja „Wygląd”
+
+- [ ] Zebrać w jednej aplikacji tabletu liczniki zTrack, towarzyszy, aurę prestiżu, ozdoby, zestawy muzyczne oraz obecne tytuły, kolory i odznaki.
+- [ ] Umożliwić zapis zestawów wyglądu osobno dla ludzi i dla SCP, przełączanych automatycznie przy odrodzeniu.
+- [ ] Każda pozycja ma podgląd przed zakupem lub założeniem.
+
+### 14. Battle Pass 2.0 na nowych systemach
+
+- [ ] Wyzwania sezonowe korzystają z nowych systemów, np. ucieczka alternatywnym wyjściem, 50 eliminacji bronią z licznikiem zTrack, osiągnięcie 10. poziomu towarzysza lub złożenie kodu gildii.
+- [ ] Nagrody obejmują towarzyszy, doświadczenie towarzyszy, efekty zTrack, ozdoby, zestawy muzyczne i sezonowe motywy tabletu, oprócz obecnych zCoinów, XP i przedmiotów.
+
+#### Wygląd aplikacji Battle Pass w tablecie
+
+Projekt korzysta z obecnej budowy tabletu: rama i tło z brył, boczny pasek aplikacji, linia nagłówka i jeden TextToy z treścią. Kolory pochodzą z obecnej palety, z dodatkiem złota dla ścieżki premium.
+
+| Element | Kolor |
+| --- | --- |
+| Tło panelu / pola | `#0E141C` / `#17232D` |
+| Rama | `#26363F` |
+| Akcent i postęp | `#55E4C1` lub akcent motywu tabletu |
+| Tekst pomocniczy | `#95AABC` |
+| Ścieżka premium | `#E8C66A` |
+| Rzadkość: zwykła, rzadka, epicka, legendarna, mityczna | `#95AABC`, `#4FA3FF`, `#B07CFF`, `#FFB347`, `#FF5D73` |
+
+- [ ] **Nagłówek:** nazwa i numer sezonu, czas do końca („14 dni 6 h”) oraz poziom gracza w dużej cyfrze. Pod nim pasek postępu do następnego poziomu, wypełniany animacją po powrocie z rundy.
+- [ ] **Tor nagród:** pięć poziomów naraz jako karty z brył. Górny rząd to ścieżka darmowa, dolny premium ze złotym obramowaniem. Bieżący poziom jest większy i podświetlony akcentem. Karty są w kolorze rzadkości nagrody, a odebrane mają znacznik i przygaszone tło. Zablokowana ścieżka premium pokazuje kłódkę i cenę.
+- [ ] **Poziomy specjalne:** co 10 poziomów szersza karta „kamień milowy”. Na poziomach z wyborem nagrody karta dzieli się na dwie lub trzy opcje.
+- [ ] **Podgląd 3D:** po wybraniu karty z towarzyszem, ozdobą lub motywem tabletu obok toru pojawia się mały obracający się model z brył podpiętych pod tablet. Zestaw muzyczny odtwarza krótką próbkę przez SpeakerToy tylko dla gracza.
+- [ ] **Sterowanie:** ← i → przewijają tor, ↑ i ↓ przełączają ścieżkę darmową i premium, Enter odbiera nagrodę lub otwiera podgląd. Klawisze takie jak w obecnym tablecie.
+- [ ] **Zakładki:** Nagrody, Wyzwania (dzienne, tygodniowe, weekendowe i sezonowe z paskami postępu) oraz Archiwum poprzednich sezonów.
+- [ ] **Odebranie nagrody:** krótki rozbłysk w kolorze rzadkości, dźwięk z SpeakerToy i hint z nazwą nagrody. Przy awansie poziomu w trakcie rundy tylko mały hint, bez otwierania tabletu.
+- [ ] **Motyw sezonu:** każdy sezon ma własny akcent i grafikę nagłówka. Zakupiony motyw tabletu zmienia kolory całej aplikacji.
+- [ ] Sprawdzić czytelność tekstu i kolorów na dwóch klientach oraz liczbę brył całej aplikacji, w tym podglądu 3D.
+
+### 15. Wspólny moduł nagrywania
+
+- [ ] Przygotować jeden moduł zapisu pozycji i kierunku graczy co około 0,1 s z buforem ostatnich minut rundy oraz odtwarzania przez Dummy.
+- [ ] Oprzeć na nim ślady poległych, zagranie rundy, ducha rekordzisty i powtórki statystyczne z punktu 15.
+- [ ] Ograniczyć pamięć bufora i liczbę jednocześnie odtwarzanych Dummy. Wykluczyć Dummy z liczby graczy, ról, statystyk i warunków rundy.
