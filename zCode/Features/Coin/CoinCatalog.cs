@@ -9,7 +9,7 @@ namespace zCore.Features.Coin
     /// <summary>Lista wszystkich 50 efektów monetki.</summary>
     public static class CoinCatalog
     {
-        public static List<CoinEffect> Create(CoinActions a) => new List<CoinEffect>
+        public static List<CoinEffect> Create(CoinActions a, Config config) => new List<CoinEffect>
         {
             // ---------- Pozytywne (23) ----------
             new CoinEffect("leczenie", Positive, Common, "+25 HP", p => a.Heal(p, 25, "Leczysz 25 HP")),
@@ -23,7 +23,7 @@ namespace zCore.Features.Coin
             new CoinEffect("sprint", Positive, Uncommon, "+15% szybkości na 20 s", p => a.Speed(p, 15, 20, "Przez 20 s biegasz o 15% szybciej")),
             new CoinEffect("karta_plus_1", Positive, Uncommon, "Karta lepsza o 1 poziom", p => a.UpgradeCard(p, 1, "Twoja karta jest lepsza o 1 poziom")),
             new CoinEffect("przydatny_item", Positive, Uncommon, "Losowy przydatny przedmiot", p => a.GiveRandom(p, "Dostajesz przydatny przedmiot", ItemType.Medkit, ItemType.Adrenaline, ItemType.Radio, ItemType.GrenadeFlash, ItemType.ArmorLight)),
-            new CoinEffect("zcoin_plus_3", Positive, Uncommon, "+3 zCoin", p => a.ChangeCoins(p, 3)),
+            new CoinEffect("zcoin_plus_3", Positive, Uncommon, $"+{config.Reward(3)} zCoin", p => a.ChangeCoins(p, config.Reward(3))),
 
             new CoinEffect("pancerz", Positive, Rare, "30% mniej obrażeń przez 30 s", p => a.Effect(p, EffectType.DamageReduction, 60, 30, "Przez 30 s dostajesz o 30% mniej obrażeń")),
             new CoinEffect("niewidzialnosc", Positive, Rare, "Niewidzialność na 12 s", p => a.Effect(p, EffectType.Invisible, 1, 12, "Jesteś niewidzialny przez 12 s")),
@@ -33,12 +33,12 @@ namespace zCore.Features.Coin
 
             new CoinEffect("karta_plus_2", Positive, Epic, "Karta lepsza o 2 poziomy", p => a.UpgradeCard(p, 2, "Twoja karta jest lepsza o 2 poziomy")),
             new CoinEffect("bron", Positive, Epic, "Losowa broń z amunicją", p => a.GiveWeapon(p, "Dostajesz broń z amunicją", ItemType.GunE11SR, ItemType.GunCrossvec, ItemType.GunAK, ItemType.GunShotgun)),
-            new CoinEffect("zcoin_plus_15", Positive, Epic, "+15 zCoin", p => a.ChangeCoins(p, 15)),
+            new CoinEffect("zcoin_plus_15", Positive, Epic, $"+{config.Reward(15)} zCoin", p => a.ChangeCoins(p, config.Reward(15))),
 
             new CoinEffect("karta_o5", Positive, Legendary, "Karta O5", p => a.Give(p, "Dostajesz kartę O5", ItemType.KeycardO5)),
             new CoinEffect("max_hp_50", Positive, Legendary, "+50 maks. HP do śmierci", p => a.ChangeMaxHealth(p, 50, "Twoje maksymalne HP rośnie o 50")),
 
-            new CoinEffect("jackpot", Positive, Mythic, "Jackpot: +100 zCoin", p => a.ChangeCoins(p, 100)),
+            new CoinEffect("jackpot", Positive, Mythic, $"Jackpot: +{config.Reward(100)} zCoin", p => a.ChangeCoins(p, config.Reward(100))),
             new CoinEffect("niesmiertelnosc", Positive, Mythic, "Brak obrażeń przez 15 s", p => a.Effect(p, EffectType.DamageReduction, 200, 15, "Przez 15 s nic nie może Cię zranić")),
 
             // ---------- Neutralne (10) ----------

@@ -65,6 +65,10 @@ namespace zCore.Commands
 
             switch (action)
             {
+                case "kod":
+                    return plugin.Promotions.Manage(rest.ToArray(), out response);
+                case "przywroc":
+                    return plugin.Profiles.Restore(rest.ToArray(), out response);
                 case "dodaj":
                 case "add":
                 case "usun":
@@ -210,6 +214,8 @@ namespace zCore.Commands
 
         private static string GetUsage() => string.Join("\n",
             Ui.Title("ADMIN"),
+            Ui.Command("zcore kod dodaj [nazwa] [kwota] [limit] [dni] | lista | usun [nazwa]", "kody"),
+            Ui.Command("zcore przywroc RRRR-MM-DD UserId tak", "przywraca profil offline"),
             Ui.Command("zcore dodaj [gracz] [kwota]", "dodaje zCoiny"),
             Ui.Command("zcore usun [gracz] [kwota]", "usuwa zCoiny"),
             Ui.Command("zcore ustaw [gracz] [kwota]", "ustawia stan zCoinów"),

@@ -23,7 +23,9 @@ namespace zCore.Commands
             List<string> lines = new List<string>
             {
                 Ui.Title("PROFIL"),
-                Ui.Row("Nick", $"<b>{Ui.Safe(player.Nickname)}</b> {Ui.Muted($"(ID {player.Id})")}"),
+                Ui.Row("Nick", $"<b>{Cosmetic.Signature(config, profile)}</b> {Ui.Muted($"(ID {player.Id})")}"),
+                Ui.Row("Specjalizacja", config.Specializations.Find(s => s.Id == profile.Specialization)?.Name ?? "Brak  •  .spec"),
+                Ui.Row("Bonus powrotu", profile.ReturnRounds > 0 ? $"×2 XP • rundy: {profile.ReturnRounds}" : "—"),
                 Ui.Row("zCoiny", $"<b>{Ui.Coins(profile.Coins)}</b>"),
                 Ui.Section("Poziom"),
             };
@@ -67,9 +69,9 @@ namespace zCore.Commands
             int roundSpeed = plugin.Speed.GetRoundSpeed(profile.UserId, player.IsScp);
 
             lines.Add(Ui.Section("Ulepszenia"));
-            lines.Add(Ui.Row("Szybkość", $"+{profile.PermanentSpeed + plugin.Skills.GetBonus(profile, SkillEffect.Speed)}%" + (roundSpeed > 0 ? Ui.Good($" (+{roundSpeed}% w tej rundzie)") : string.Empty)));
-            lines.Add(Ui.Row("HP", $"+{profile.PermanentHealth + plugin.Skills.GetBonus(profile, SkillEffect.Health)}"));
-            lines.Add(Ui.Row("Stamina", $"zużycie -{Math.Min(100, profile.PermanentStamina + plugin.Skills.GetBonus(profile, SkillEffect.Stamina))}%"));
+            lines.Add(Ui.Row("Szybkość", $"+{plugin.Skills.Speed(profile)}%" + (roundSpeed > 0 ? Ui.Good($" (+{roundSpeed}% w tej rundzie)") : string.Empty)));
+            lines.Add(Ui.Row("HP", $"+{plugin.Skills.Health(profile)}"));
+            lines.Add(Ui.Row("Stamina", $"zużycie -{plugin.Skills.Stamina(profile)}%"));
 
             if (plugin.Daily.CanClaim(profile, DateTime.Now))
                 lines.Add($"\n{Ui.Good("Nagroda dzienna czeka:")} {Ui.Highlight(".daily")}");

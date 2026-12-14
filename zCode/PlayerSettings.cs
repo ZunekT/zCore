@@ -21,6 +21,29 @@ namespace zCore
         public const string ConfirmLabel = "Minigra: Potwierdz";
         public const string HackLabel = "Hackowanie";
 
+        private const int ModeId = 741305, PositionId = 741306, ColorId = 741307, PartsId = 741308;
+        private const int TabletFirst = 741320, ProductId = 741330, BuyId = 741331;
+        private static readonly string[] Actions = { "lewo", "prawo", "gora", "dol", "kup" };
+        private static readonly string[] Palette = { "#66E4C3", "#8EC9FF", "#F8C96B", "#D1ABFF", "#FF9685" };
+        private readonly Dictionary<Player, (int Index, long Price, double Until)> quotes = new();
+
+        public static bool Show(Player p, int index) => !ServerSpecificSettingsSync.TryGetSettingOfUser(p.ReferenceHub,
+            PartsId + index, out SSTwoButtonsSetting part) || !part.SyncIsB;
+
+        private static int Choice(Player p, int id) => ServerSpecificSettingsSync.TryGetSettingOfUser(p.ReferenceHub,
+            id, out SSDropdownSetting value) ? value.SyncSelectionIndexValidated : 0;
+        public static bool Compact(Player p) => Choice(p, ModeId) == 1;
+        public static float Position(Player p, float fallback) => Choice(p, PositionId) switch
+        {
+            1 => 100, 2 => 205, 3 => 955, _ => fallback
+        };
+        public static string Accent(Player p) => Palette[Math.Max(0, Math.Min(Palette.Length - 1, Choice(p, ColorId)))];
+
+        public void Forget(Player p)
+        {
+            if (p != null) quotes.Remove(p);
+        }
+
         private readonly Action<Player> confirmKeyPressed;
         private readonly Action<Player> hackKeyPressed;
         private readonly Action<Player> ultimateKeyPressed;
@@ -45,7 +68,30 @@ namespace zCore
                 list.Add(new SSKeybindSetting(UltimateKeyId, "Umiejętność ostateczna", config.UltimateSuggestedKey, true, false, "Uruchamia umiejętność wybraną komendą .ulti."));
 
             if (config.HudEnabled)
-                list.Add(new SSTwoButtonsSetting(HudId, "HUD na dole ekranu", "Pokaż", "Ukryj", false, "LVL, XP, zCoiny, misje i battle pass."));
+            {
+                list.Add(new SSTwoButtonsSetting(HudId, "HUD", "Pokaż", "Ukryj", false));
+                list.Add(new SSDropdownSetting(ModeId, "Układ", new[] { "Rozszerzony", "Minimalistyczny" }, 0));
+                list.Add(new SSDropdownSetting(PositionId, "Pozycja", new[] { "Domyślna", "Dół", "Nad paskiem", "Góra" }, 0));
+                list.Add(new SSDropdownSetting(ColorId, "Akcent", new[] { "Mięta", "Błękit", "Bursztyn", "Irys", "Koral" }, 0));
+                string[] parts = { "Pasek XP", "zCoiny", "Misje", "Battle pass", "Seria", "Odnowienie", "Animacja XP" };
+                for (int i = 0; i < parts.Length; i++)
+                    list.Add(new SSTwoButtonsSetting(PartsId + i, parts[i], "Włącz", "Wyłącz", false));
+            }
+            if (config.TabletEnabled)
+            {
+                list.Add(new SSGroupHeader(741319, "Sklep 3D  /  .tablet"));
+                var keys = new[] { UnityEngine.KeyCode.LeftArrow, UnityEngine.KeyCode.RightArrow, UnityEngine.KeyCode.UpArrow,
+                    UnityEngine.KeyCode.DownArrow, UnityEngine.KeyCode.Return };
+                string[] labels = { "Poprzednia kategoria", "Następna kategoria", "Wyżej", "Niżej", "Kup / potwierdź" };
+                for (int i = 0; i < keys.Length; i++)
+                    list.Add(new SSKeybindSetting(TabletFirst + i, labels[i], keys[i], true, false, "Działa po wpisaniu .tablet"));
+            }
+            if (config.ShopMenu && config.Products.Count > 0)
+            {
+                list.Add(new SSGroupHeader(741329, "Sklep  /  ceny bazowe"));
+                list.Add(new SSDropdownSetting(ProductId, "Produkt", config.Products.Select(x => $"{x.Name}  •  {x.Price} zC").ToArray(), 0));
+                list.Add(new SSButton(BuyId, "Najpierw sprawdź cenę", "Wyceń / potwierdź", .4f, "Naciśnij ponownie w 8 s, aby kupić."));
+            }
 
             if (list.Count > 0)
                 list.Insert(0, new SSGroupHeader(HeaderId, "zCore"));
@@ -74,11 +120,36 @@ namespace zCore
         private ServerSpecificSettingBase[] GetOtherSettings() =>
             (ServerSpecificSettingsSync.DefinedSettings ?? new ServerSpecificSettingBase[0]).Except(settings).ToArray();
 
+        private void Buy(Player player)
+        {
+            var plugin = Plugin.Instance;
+            int index = Choice(player, ProductId);
+            var profile = plugin.Profiles.Get(player);
+            if (profile == null || !plugin.Config.ShopMenu || index < 0 || index >= plugin.Shop.Products.Count) return;
+            var product = plugin.Shop.Products[index];
+            long price = plugin.Shop.GetPrice(profile, product);
+            double now = Mirror.NetworkTime.time;
+            if (!quotes.TryGetValue(player, out var quote) || quote.Index != index || quote.Price != price || now >= quote.Until)
+            {
+                quotes[player] = (index, price, now + 8);
+                Ui.Notify(player, Hints.Blue, "POTWIERDŹ W 8 S", $"{product.Name}  •  {price} zCoin");
+                return;
+            }
+            quotes.Remove(player);
+            bool bought = plugin.Shop.TryBuy(player, product, out string message);
+            if (bought) plugin.Achievements.Check(player);
+            Ui.Notify(player, bought ? Hints.Green : Hints.Red, "SKLEP", message);
+        }
+
         private void OnValueReceived(ReferenceHub hub, ServerSpecificSettingBase setting)
         {
             // Gra zgłasza też puszczenie klawisza, a liczy się tylko naciśnięcie.
-            if (!(setting is SSKeybindSetting key) || !key.SyncIsPressed || !Player.TryGet(hub, out Player player))
-                return;
+            if (!Player.TryGet(hub, out Player player) || Plugin.Instance == null) return;
+            if (setting is SSButton && setting.SettingId == BuyId) Buy(player);
+            if (!(setting is SSKeybindSetting key) || !key.SyncIsPressed) return;
+            int index = key.SettingId - TabletFirst;
+            if (index >= 0 && index < Actions.Length)
+                Plugin.Instance.Tablet.Input(player, Actions[index], out _);
 
             if (key.SettingId == ConfirmKeyId)
                 confirmKeyPressed(player);

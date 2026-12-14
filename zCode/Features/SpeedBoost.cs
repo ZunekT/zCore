@@ -79,7 +79,7 @@ namespace zCore.Features
 
             int speed = player.IsScp
                 ? GetRoundSpeed(profile.UserId, true) + ScpEventSpeed
-                : profile.PermanentSpeed + skills.GetBonus(profile, SkillEffect.Speed) + GetRoundSpeed(profile.UserId, false) + GetTemporary(profile.UserId, DateTime.UtcNow);
+                : Math.Min(skills.Settings.TotalSpeedCap, skills.Speed(profile) + GetRoundSpeed(profile.UserId, false) + GetTemporary(profile.UserId, DateTime.UtcNow));
 
             byte wanted = (byte)Math.Max(0, Math.Min(byte.MaxValue, speed));
             bool isOurs = applied.TryGetValue(profile.UserId, out byte last) && last == effect.Intensity && effect.Duration <= 0;

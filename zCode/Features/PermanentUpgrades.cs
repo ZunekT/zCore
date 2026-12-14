@@ -25,8 +25,8 @@ namespace zCore.Features
             if (profile == null || !player.IsAlive || !player.IsHuman)
                 return;
 
-            int health = profile.PermanentHealth + skills.GetBonus(profile, SkillEffect.Health);
-            int stamina = profile.PermanentStamina + skills.GetBonus(profile, SkillEffect.Stamina);
+            int health = skills.Health(profile);
+            int stamina = skills.Stamina(profile);
 
             if (health > 0 && player.Role.Base is IHealthbarRole role)
             {

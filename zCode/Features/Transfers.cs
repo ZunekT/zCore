@@ -47,12 +47,11 @@ namespace zCore.Features
                 return false;
 
             received = amount - GetTax(sender, amount);
-            wallet.Change(sender, -amount, $"Przelew do {receiver.Nickname} ({receiver.UserId}), podatek {amount - received}");
-            wallet.Change(receiver, received, $"Przelew od {sender.Nickname} ({sender.UserId})");
-
-            profiles.Save(sender);
-            profiles.Save(receiver);
-            return true;
+            if (wallet.Settle(profiles, $"Przelew {sender.Nickname} → {receiver.Nickname}, podatek {amount - received}",
+                null, null, (sender, -amount), (receiver, received))) return true;
+            error = "Nie zatwierdzono przelewu. Sprawdź saldo i zapis profili.";
+            received = 0;
+            return false;
         }
     }
 }

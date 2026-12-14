@@ -6,118 +6,130 @@ using zCore.Data;
 
 namespace zCore.Features
 {
-    /// <summary>Stały pasek na dole ekranu: LVL, XP, zCoiny, a pod nimi misje, battle pass i trwające eventy.</summary>
-    public class Hud
+    public sealed class Hud
     {
-        private const int BarWidth = 16;
-        private const string Text = "#e6e6e6";
-        private const string Dim = "#9a9a9a";
-        private const string Empty = "#3a3a3a";
-
+        private const int Width = 22;
+        private const string Dim = "#ABBACC";
         private readonly Plugin plugin;
+        private readonly Dictionary<Player, Frame> frames = new();
+        private double nextRefresh, nextAnimation;
 
-        // Ostatnio wysłany tekst. Gracz dostaje nowy hint tylko wtedy, gdy coś się zmieniło.
-        private readonly Dictionary<Player, string> shown = new Dictionary<Player, string>();
-
-        public Hud(Plugin plugin)
+        private sealed class Frame
         {
-            this.plugin = plugin;
+            public float Position;
+            public string Before, After, Accent, Last;
+            public int Level, From, Target, Current;
+            public double Start;
         }
 
-        public void Update()
-        {
-            if (!plugin.Config.HudEnabled)
-                return;
-
-            foreach (Player player in Player.List.ToList())
-                Update(player);
-        }
-
+        public Hud(Plugin plugin) => this.plugin = plugin;
         public void Forget(Player player)
         {
-            if (player != null)
-                shown.Remove(player);
+            if (player != null) frames.Remove(player);
         }
 
-        public void ResetRound() => shown.Clear();
-
+        public void ResetRound() => HideAll();
         public void HideAll()
         {
-            foreach (Player player in shown.Keys.ToList())
-                Hints.RemoveHud(player);
-
-            shown.Clear();
+            foreach (var p in frames.Keys.ToList()) Hints.RemoveHud(p);
+            frames.Clear();
         }
 
-        /// <param name="first">Główna linia.</param>
-        /// <param name="details">Krótkie informacje do drugiej linii.</param>
-        public static string Format(string first, IEnumerable<string> details) =>
-            $"<line-height=26><size=22><color={Text}>{first}</color></size>\n<size=17><color={Dim}>{string.Join("   |   ", details)}</color></size></line-height>";
-
-        public static string FormatMain(int level, int prestige, long xp, long required, bool isMax, long coins)
+        public static int Interpolate(int from, int to, double elapsed)
         {
-            string prestigeText = prestige > 0 ? $"  <color={Hints.Purple}>P{prestige}</color>" : string.Empty;
-            string xpText = isMax ? "MAX" : $"{xp}/{required} XP";
-            int filled = isMax ? BarWidth : (int)(Math.Max(0, Math.Min(1, (double)xp / Math.Max(1, required))) * BarWidth);
-
-            return $"<b><color={Hints.Gold}>{level} LVL</color></b>{prestigeText}   "
-                + $"<size=14><color={Hints.Green}>{new string('█', filled)}</color><color={Empty}>{new string('█', BarWidth - filled)}</color></size>  "
-                + $"<size=18>{xpText}</size>   <b><color={Hints.Gold}>{coins} zCoin</color></b>";
+            double t = Math.Max(0, Math.Min(1, elapsed / .55));
+            return from + (int)Math.Round((to - from) * (1 - (1 - t) * (1 - t)));
         }
 
-        private void Update(Player player)
+        public void Tick(double now)
         {
-            PlayerProfile profile = plugin.Profiles.Get(player);
+            if (!plugin.Config.HudEnabled || now < nextAnimation) return;
+            nextAnimation = now + .09;
+            if (now >= nextRefresh)
+            {
+                nextRefresh = now + .8;
+                foreach (var player in Player.List.ToList()) Refresh(player, now);
+            }
+            foreach (var pair in frames)
+            {
+                var f = pair.Value;
+                if (f.Current == f.Target) continue;
+                f.Current = Interpolate(f.From, f.Target, now - f.Start);
+                Send(pair.Key, f);
+            }
+        }
 
-            if (profile == null || !player.IsConnected)
-                return;
+        private static void Send(Player player, Frame f)
+        {
+            string bar = f.Target < 0 ? "" : $"  <size=14><color={f.Accent}>{new string('█', f.Current)}</color>" +
+                $"<color=#405061>{new string('█', Width - f.Current)}</color></size>";
+            string text = f.Before + bar + f.After;
+            if (f.Last == text) return;
+            f.Last = text;
+            Hints.ShowHud(player, f.Position, text);
+        }
 
+        private void Refresh(Player player, double now)
+        {
+            if (!player.IsConnected) return;
             if (!PlayerSettings.IsHudVisible(player))
             {
-                if (shown.Remove(player))
-                    Hints.RemoveHud(player);
-
+                if (frames.Remove(player)) Hints.RemoveHud(player);
                 return;
             }
-
-            string text = Build(profile);
-
-            if (shown.TryGetValue(player, out string last) && last == text)
-                return;
-
-            shown[player] = text;
-            Hints.ShowHud(player, plugin.Config.HudPosition, text);
-        }
-
-        private string Build(PlayerProfile profile)
-        {
-            List<string> details = new List<string>();
-            List<KeyValuePair<Mission, MissionProgress>> missions = plugin.Missions.GetToday(profile, DateTime.Now);
-
-            if (missions.Count > 0)
-                details.Add($"Misje <color={Text}>{missions.Count(m => m.Value.IsDone)}/{missions.Count}</color>");
-
-            if (plugin.Config.PassEnabled && plugin.Pass.MaxTier > 0)
-                details.Add($"Pass <color={Text}>{plugin.Pass.GetTier(profile)}/{plugin.Pass.MaxTier}</color>");
-
-            int points = plugin.Skills.GetFree(profile);
-
-            if (points > 0)
-                details.Add($"<color={Hints.Green}>Wolne punkty: {points}</color>");
-
-            int streak = plugin.Streaks.Get(profile.UserId);
-
-            if (streak > 1)
-                details.Add($"<color={Hints.Red}>Seria {streak}</color>");
-
-            if (plugin.XpEvent.IsActive)
-                details.Add($"<color={Hints.Gold}>x{plugin.XpEvent.Multiplier:0.##} XP</color>");
-
-            if (plugin.RoundEvents.Current != RoundEventType.None)
-                details.Add($"<color={Hints.Purple}>{RoundEvents.GetName(plugin.RoundEvents.Current)}</color>");
-
-            bool isMax = plugin.Levels.IsMaxLevel(profile);
-            return Format(FormatMain(profile.Level, profile.Prestige, profile.Xp, plugin.Levels.GetRequiredXp(profile.Level), isMax, profile.Coins), details);
+            var p = plugin.Profiles.Get(player);
+            if (p == null) return;
+            if (!frames.TryGetValue(player, out var f)) frames[player] = f = new Frame();
+            bool compact = PlayerSettings.Compact(player);
+            bool showXp = PlayerSettings.Show(player, 0);
+            bool max = plugin.Levels.IsMaxLevel(p);
+            long required = plugin.Levels.GetRequiredXp(p.Level);
+            int target = !showXp ? -1 : max ? Width : (int)(Math.Max(0, Math.Min(1, (double)p.Xp / required)) * Width);
+            float pos = PlayerSettings.Position(player, plugin.Config.HudPosition);
+            if (pos != f.Position) f.Last = null;
+            f.Position = pos;
+            f.Accent = PlayerSettings.Accent(player);
+            if (target != f.Target || p.Level != f.Level)
+            {
+                bool animate = f.Level > 0 && target >= 0 && f.Target >= 0 && PlayerSettings.Show(player, 6);
+                f.From = f.Current = animate ? (p.Level == f.Level ? f.Current : 0) : target;
+                f.Target = target;
+                f.Level = p.Level;
+                f.Start = now;
+            }
+            string prestige = p.Prestige > 0 ? $"P{p.Prestige}  /  " : "";
+            string coins = PlayerSettings.Show(player, 1) ? $"     <color=#F3CE86>{p.Coins} zC</color>" : "";
+            string xp = !showXp || compact ? "" : max ? "   MAX" : $"   {p.Xp} / {required} XP";
+            f.Before = $"<line-height=25><size=20><color={f.Accent}><b>{prestige}LVL {p.Level}</b></color>";
+            var details = new List<string>();
+            if (!compact)
+            {
+                if (PlayerSettings.Show(player, 2))
+                    foreach (bool week in new[] { false, true })
+                    {
+                        var missions = plugin.Missions.GetToday(p, DateTime.Now, week);
+                        if (missions.Count > 0) details.Add($"{(week ? "Tydzień" : "Dzień")}  {missions.Count(m => m.Value.IsDone)}/{missions.Count}");
+                    }
+                if (PlayerSettings.Show(player, 3) && plugin.Config.PassEnabled && plugin.Pass.MaxTier > 0)
+                    details.Add($"Pass  {plugin.Pass.GetTier(p)}/{plugin.Pass.MaxTier}");
+                int free = plugin.Skills.GetFree(p);
+                if (free > 0) details.Add($"+{free} pkt");
+                int streak = plugin.Streaks.Get(p.UserId);
+                if (streak > 1 && PlayerSettings.Show(player, 4)) details.Add($"Seria  ×{streak}");
+                if (plugin.XpEvent.IsActive) details.Add($"XP ×{plugin.XpEvent.Multiplier:0.##}");
+                if (plugin.RoundEvents.Current != RoundEventType.None) details.Add(RoundEvents.GetName(plugin.RoundEvents.Current));
+            }
+            if (PlayerSettings.Show(player, 5) && player.IsAlive && player.IsHuman)
+            {
+                string status = plugin.Ultimates.Status(p);
+                if (status != null) details.Add(Ui.Color(status, f.Accent));
+                int wait = plugin.Hacking.Remaining(p.UserId);
+                if (wait > 0) details.Add($"Hakowanie  {wait} s");
+            }
+            string line = details.Count == 0 ? "" : (compact ? "    " : "\n") +
+                $"<size=17><color={Dim}>{string.Join("    ·    ", details)}</color></size>";
+            f.After = $"<color=#E6EDF6>{xp}</color>{coins}</size>{line}</line-height>";
+            Send(player, f);
         }
     }
 }

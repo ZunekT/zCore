@@ -73,7 +73,7 @@ namespace zCore.Features
             for (int i = 0; i < ranking.Count; i++)
             {
                 if (config.SeasonRewards.TryGetValue(i + 1, out int reward))
-                    Reward(ranking[i], finished, i + 1, reward);
+                    Reward(ranking[i], finished, i + 1, config.Reward(reward));
             }
 
             foreach (PlayerProfile profile in profiles.LoadedProfiles)
@@ -141,7 +141,7 @@ namespace zCore.Features
         {
             try
             {
-                File.WriteAllText(path, new SerializerBuilder().Build().Serialize(state));
+                AtomicFile.Write(path, new SerializerBuilder().Build().Serialize(state));
             }
             catch (Exception e)
             {

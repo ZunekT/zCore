@@ -134,7 +134,7 @@ namespace zCore.Features
                 foreach (AchievementTier tier in tiers)
                 {
                     profile.Achievements.Add(achievement.GetKey(tier));
-                    reward += wallet.Change(profile, tier.Reward, $"Osiągnięcie: {tier.Name}");
+                    reward += wallet.Change(profile, config.Reward(tier.Reward), $"Osiągnięcie: {tier.Name}");
                 }
 
                 unlocked.Add(new UnlockedAchievement

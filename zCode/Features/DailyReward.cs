@@ -26,7 +26,7 @@ namespace zCore.Features
         public long GetReward(PlayerProfile profile, int streak)
         {
             int day = Math.Max(1, Math.Min(streak, config.DailyMaxStreak));
-            return config.DailyReward + (long)(day - 1) * config.DailyStreakBonus + skills.GetBonus(profile, SkillEffect.DailyCoins);
+            return config.Reward(config.DailyReward + (day - 1) * config.DailyStreakBonus) + skills.GetBonus(profile, SkillEffect.DailyCoins);
         }
 
         public bool CanClaim(PlayerProfile profile, DateTime today) =>

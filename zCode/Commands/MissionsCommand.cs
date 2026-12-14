@@ -15,7 +15,7 @@ namespace zCore.Commands
 
         public override string[] Aliases => new[] { "missions" };
 
-        public override string Description => "Pokazuje dzisiejsze misje.";
+        public override string Description => "Pokazuje misje dnia i tygodnia.";
 
         protected override bool Run(Plugin plugin, Player player, PlayerProfile profile, ArraySegment<string> arguments, out string response)
         {
@@ -25,22 +25,26 @@ namespace zCore.Commands
                 return false;
             }
 
-            List<KeyValuePair<Mission, MissionProgress>> missions = plugin.Missions.GetToday(profile, DateTime.Now);
-            List<string> lines = new List<string> { Ui.Title($"MISJE DZIENNE {missions.Count(m => m.Value.IsDone)}/{missions.Count}") };
-
-            foreach (KeyValuePair<Mission, MissionProgress> pair in missions)
+            var lines = new List<string>();
+            var now = DateTime.Now;
+            foreach (bool weekly in new[] { false, true })
             {
-                Mission mission = pair.Key;
-                string reward = Ui.Highlight($"+{mission.Coins} zCoin, +{mission.Xp} XP");
-
-                if (pair.Value.IsDone)
-                    lines.Add($"  {Ui.Good($"[+] {mission.Name}")} {Ui.Muted("- wykonana")}");
-                else
-                    lines.Add($"  {Ui.Muted("[ ]")} {Ui.Color(mission.Name, "#ffffff")} {Ui.Bar((double)pair.Value.Progress / mission.Goal, 10)} {pair.Value.Progress}/{mission.Goal} {reward}");
+                var missions = plugin.Missions.GetToday(profile, now, weekly);
+                if (missions.Count == 0) continue;
+                string period = weekly ? "TYGODNIOWE" : "DZIENNE";
+                lines.Add(Ui.Title($"MISJE {period}   {missions.Count(m => m.Value.IsDone)}/{missions.Count}"));
+                foreach (var pair in missions)
+                {
+                    var m = pair.Key;
+                    var progress = pair.Value;
+                    string reward = Ui.Highlight($"+{plugin.Config.Reward(m.Coins)} zCoin, {m.Xp} bazowych XP");
+                    lines.Add(progress.IsDone ? Ui.Good($"  ✓ {m.Name}") :
+                        $"  {m.Name}  {Ui.Bar((double)progress.Progress / m.Goal, 10)} {progress.Progress}/{m.Goal}  {reward}");
+                }
+                TimeSpan left = (weekly ? Missions.Monday(now).AddDays(7) : now.Date.AddDays(1)) - now;
+                int bonus = plugin.Config.Reward(weekly ? plugin.Config.WeeklyBonus : plugin.Config.MissionsBonus);
+                lines.Add(Ui.Muted($"Komplet +{bonus} zCoin   •   Nowe za {left.Days} d {left.Hours} h {left.Minutes} min"));
             }
-
-            TimeSpan left = DateTime.Today.AddDays(1) - DateTime.Now;
-            lines.Add($"\n{Ui.Muted("Za wszystkie:")} {Ui.Coins(plugin.Config.MissionsBonus)}   {Ui.Muted($"Nowe misje za {(int)left.TotalHours} h {left.Minutes} min")}");
 
             response = string.Join("\n", lines);
             return true;

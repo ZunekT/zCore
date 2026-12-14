@@ -94,12 +94,17 @@ namespace zCore.Features
         /// <summary>Liczba wolnych punktów. Po zmianie configu mogłaby wyjść ujemna, więc nie schodzi poniżej zera.</summary>
         public int GetFree(PlayerProfile profile) => Math.Max(0, levels.GetSkillPoints(profile) - GetSpent(profile));
 
+        internal Config Settings => config;
+        public int Health(PlayerProfile p) => Math.Min(config.HealthCap, p.PermanentHealth + GetBonus(p, SkillEffect.Health));
+        public int Speed(PlayerProfile p) => Math.Min(config.SpeedCap, p.PermanentSpeed + GetBonus(p, SkillEffect.Speed));
+        public int Stamina(PlayerProfile p) => Math.Min(config.StaminaCap, p.PermanentStamina + GetBonus(p, SkillEffect.Stamina));
+
         public int GetBonus(PlayerProfile profile, SkillEffect effect)
         {
-            if (profile == null || profile.Skills.Count == 0 || config.SkillPointInterval <= 0)
-                return 0;
-
-            int bonus = 0;
+            if (profile == null) return 0;
+            var spec = profile.Specialization == null ? null : config.Specializations.Find(s => s.Id == profile.Specialization);
+            int bonus = spec?.Effect == effect ? spec.Amount : 0;
+            if (profile.Skills.Count == 0 || config.SkillPointInterval <= 0) return bonus;
 
             foreach (Skill skill in config.SkillTree)
             {

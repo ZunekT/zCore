@@ -13,6 +13,9 @@ namespace zCore.Features
     /// <summary>Udział w obrażeniach dotyczy jednego życia celu. Budżet leczenia dotyczy całej rundy.</summary>
     public sealed class SupportRewards
     {
+        public event Action<Player> Assisted;
+        public event Action<Player> Escorted;
+        public event Action<Player, float> Healed;
         private readonly Config config;
         private readonly LevelSystem levels;
         private readonly Dictionary<Player, Dictionary<Player, float>> hits = new();
@@ -64,7 +67,10 @@ namespace zCore.Features
                         var helper = hit.Key;
                         if (helper != killer && helper.IsConnected && helper.Role.Side != side &&
                             Qualifies(hit.Value, total, config.AssistPercent))
+                        {
+                            Assisted?.Invoke(helper);
                             levels.GiveXp(helper, config.XpPerAssist, "asysta");
+                        }
                     }
                 }
             }
@@ -80,6 +86,7 @@ namespace zCore.Features
             if (!Round.InProgress || healer == target || !healer.IsConnected || healer.UserId == null ||
                 healer.Role.Side != target.Role.Side || !(actual > 0)) return;
 
+            Healed?.Invoke(healer, actual);
             if (!healing.TryGetValue(healer.UserId, out var progress))
                 healing[healer.UserId] = progress = new HealingProgress();
             int xp = progress.Add(actual, config.HealingHpPerReward, config.XpPerHeal, config.HealingXpLimit);
@@ -119,7 +126,10 @@ namespace zCore.Features
             if (Round.InProgress && config.XpPerEscort > 0 && NetworkTime.time - escort.Time <= 3 &&
                 (ev.EscapeScenario == EscapeScenario.CuffedClassD || ev.EscapeScenario == EscapeScenario.CuffedScientist) &&
                 escort.Cuffer.IsConnected && escort.Cuffer.IsAlive)
+            {
+                Escorted?.Invoke(escort.Cuffer);
                 levels.GiveXp(escort.Cuffer, config.XpPerEscort, "eskorta skutego gracza");
+            }
         }
 
         public void ForgetLife(Player player) => hits.Remove(player);

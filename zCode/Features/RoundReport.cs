@@ -1,0 +1,151 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Exiled.API.Features;
+using zCore.Data;
+
+namespace zCore.Features
+{
+    public sealed class RoundReport
+    {
+        private readonly Plugin plugin;
+        private readonly Dictionary<string, Score> scores = new();
+        private bool active;
+
+        public sealed class Score
+        {
+            public int Kills, Assists, Best, Hacks, Missions, Deaths, Escapes, Escorts, Flips;
+            public float Healed;
+            public long Coins, Spent, Xp;
+            public bool Won, Returning;
+            public readonly Dictionary<string, int> Victims = new();
+        }
+
+        public RoundReport(Plugin plugin)
+        {
+            this.plugin = plugin;
+            plugin.Levels.Earned += (_, p, xp) => { if (active) Get(p.UserId).Xp += xp; };
+            plugin.Wallet.Changed += (p, delta) =>
+            {
+                if (!active) return;
+                if (delta > 0) Get(p.UserId).Coins += delta;
+                else Get(p.UserId).Spent -= delta;
+            };
+            plugin.Missions.Completed += (p, count) => { if (active) Get(p.UserId).Missions += count; };
+            plugin.Support.Assisted += p => Get(p.UserId).Assists++;
+            plugin.Support.Escorted += p => Get(p.UserId).Escorts++;
+            plugin.Support.Healed += (p, hp) => Get(p.UserId).Healed += hp;
+            plugin.Levels.ReturnBonus = HasReturn;
+        }
+
+        public Score Get(string id)
+        {
+            if (string.IsNullOrEmpty(id)) return new Score();
+            if (!scores.TryGetValue(id, out var score)) scores.Add(id, score = new Score());
+            return score;
+        }
+
+        public void Start()
+        {
+            scores.Clear();
+            active = true;
+        }
+
+        public void Reset()
+        {
+            active = false;
+            scores.Clear();
+        }
+
+        public static void CheckReturn(PlayerProfile p, Config c, DateTime now)
+        {
+            if (!p.IsPersistent) return;
+            if (p.LastSeenUtc > 0 && (now.Ticks - p.LastSeenUtc) / TimeSpan.TicksPerDay >= c.ReturnAfterDays &&
+                (now.Ticks - p.LastReturnUtc) / TimeSpan.TicksPerDay >= c.ReturnCooldownDays)
+            {
+                p.ReturnRounds = c.ReturnBonusRounds;
+                p.LastReturnUtc = now.Ticks;
+            }
+            p.LastSeenUtc = now.Ticks;
+            p.IsDirty = true;
+        }
+
+        // Zużywamy rundę przy pierwszej nagrodzie, aby wyjście przed końcem nie odnawiało mnożnika.
+        private bool HasReturn(PlayerProfile p)
+        {
+            if (!active || !p.IsPersistent) return false;
+            var score = Get(p.UserId);
+            if (!score.Returning && p.ReturnRounds > 0)
+            {
+                score.Returning = true;
+                p.ReturnRounds--;
+                plugin.Profiles.Save(p);
+            }
+            return score.Returning;
+        }
+
+        public int Kill(PlayerProfile p, string target, int xp)
+        {
+            var score = Get(p.UserId);
+            score.Kills++;
+            if (target == null) return xp;
+            score.Victims.TryGetValue(target, out int times);
+            score.Victims[target] = times + 1;
+            return KillReward(xp, times, plugin.Config.RepeatKillPercent);
+        }
+
+        public static int KillReward(int xp, int previous, int percent) =>
+            previous == 0 ? xp : previous == 1 ? (int)((long)xp * percent / 100) : 0;
+
+        public static readonly Dictionary<string, string> Secrets = new()
+        {
+            ["echo"] = "Bez śladu", ["feniks"] = "Druga szansa", ["klucz"] = "Otwarty świat",
+            ["serce"] = "Dyżur nocny", ["delta"] = "Trzy filary", ["zorza"] = "Szczęśliwa siódemka"
+        };
+
+        public static IEnumerable<string> Discover(Score s)
+        {
+            if (s.Escapes > 0 && s.Kills == 0 && s.Deaths == 0) yield return "echo";
+            if (s.Won && s.Deaths >= 2) yield return "feniks";
+            if (s.Hacks >= 3 && s.Escapes > 0) yield return "klucz";
+            if (s.Healed >= 100 && s.Assists > 0) yield return "serce";
+            if (s.Escorts > 0 && s.Assists > 0 && s.Hacks > 0) yield return "delta";
+            if (s.Flips >= 7 && s.Won) yield return "zorza";
+        }
+
+        public void Finish()
+        {
+            active = false;
+            var players = Player.List.Where(p => p.IsConnected && !p.IsHost && !p.IsNPC && !string.IsNullOrEmpty(p.UserId)).ToList();
+            float Support(Score s) => s.Assists * 20 + s.Escorts * 40 + Math.Min(150, s.Healed);
+            float best = players.Select(p => Support(Get(p.UserId))).DefaultIfEmpty(0).Max();
+            foreach (var player in players)
+            {
+                var p = plugin.Profiles.Get(player);
+                if (p == null) continue;
+                var s = Get(p.UserId);
+                if (plugin.Config.SecretsEnabled)
+                    foreach (string key in Discover(s).Where(k => !p.Secrets.Contains(k)))
+                    {
+                        p.Secrets.Add(key);
+                        p.IsDirty = true;
+                        Ui.Notify(player, Hints.Purple, "SEKRET ODKRYTY", $"{Secrets[key]}   •   .styl");
+                    }
+                if (!plugin.Config.SummaryEnabled) continue;
+                string accent = PlayerSettings.Accent(player);
+                string header = s.Won ? "ZWYCIĘSTWO" : "RAPORT RUNDY";
+                string award = best > 0 && Support(s) == best ? "    /    MVP WSPARCIA" : "";
+                var daily = plugin.Missions.GetToday(p, DateTime.Now);
+                var weekly = plugin.Missions.GetToday(p, DateTime.Now, true);
+                string goals = daily.Count + weekly.Count == 0 ? "" :
+                    $"\nMisje  +{s.Missions}   •   Dzień  {daily.Count(x => x.Value.IsDone)}/{daily.Count}    Tydzień  {weekly.Count(x => x.Value.IsDone)}/{weekly.Count}";
+                string body = $"<line-height=31><size=18><color={accent}>zCORE     /     {header}{award}</color></size>\n" +
+                    $"<size=26><b>{Cosmetic.Signature(plugin.Config, p)}</b></size>\n" +
+                    $"<size=23><color={accent}><b>+{s.Xp} XP     +{s.Coins} zCoin</b></color>    <color=#A6B6C7>wydano {s.Spent}</color></size>\n" +
+                    $"<size=19><color=#E3EBF5>Zabójstwa  {s.Kills}    Seria  {s.Best}    Asysty  {s.Assists}    Hakowania  {s.Hacks}\n" +
+                    $"Leczenie  {s.Healed:0} HP    Eskorty  {s.Escorts}    Ucieczki  {s.Escapes}{goals}</color></size></line-height>";
+                Hints.Summary(player, body, plugin.Config.SummarySeconds);
+            }
+        }
+    }
+}

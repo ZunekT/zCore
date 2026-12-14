@@ -34,14 +34,6 @@ namespace zCore.Features
             this.hacking = hacking;
             this.skills = skills;
             this.ultimates = ultimates;
-
-            if (config.IncludeHackingProducts)
-            {
-                if (config.MinesEnabled && !config.Products.Any(p => p.Type == ProductType.Mine || string.Equals(p.Id, "mina", StringComparison.OrdinalIgnoreCase)))
-                    config.Products.Add(ShopProduct.Mine());
-                if (config.HackingEnabled && !config.Products.Any(p => p.Type == ProductType.HackingDevice || string.Equals(p.Id, "haker", StringComparison.OrdinalIgnoreCase)))
-                    config.Products.Add(ShopProduct.Device());
-            }
         }
 
         public IReadOnlyList<ShopProduct> Products => config.Products;
@@ -105,6 +97,16 @@ namespace zCore.Features
                 response = product.IsPermanent()
                     ? $"Masz już maksymalny poziom tego ulepszenia ({count}/{product.Limit})."
                     : $"Osiągnięto limit zakupów na tę rundę ({count}/{product.Limit}).";
+                return false;
+            }
+
+            if ((product.Type == ProductType.PermanentHealth && profile.PermanentHealth + product.Amount > config.HealthCap) ||
+                (product.Type == ProductType.PermanentSpeed && profile.PermanentSpeed + product.Amount > config.SpeedCap) ||
+                (product.Type == ProductType.PermanentStamina && profile.PermanentStamina + product.Amount > config.StaminaCap) ||
+                (product.Type == ProductType.RoundSpeed && !player.IsScp &&
+                    skills.Speed(profile) + speed.GetRoundSpeed(profile.UserId, false) + product.Amount > config.TotalSpeedCap))
+            {
+                response = "Osiągnięto limit tego bonusu. Nie pobrano zCoinów.";
                 return false;
             }
 

@@ -25,7 +25,8 @@ namespace zCore.Features
         /// <summary>Mnożnik z eventu rundy.</summary>
         public double RoundMultiplier { get; set; } = 1;
 
-        /// <summary>Bonus do XP z drzewka umiejętności, w procentach.</summary>
+        public Func<PlayerProfile, bool> ReturnBonus { get; set; } = _ => false;
+
         public Func<PlayerProfile, int> GetXpBonus { get; set; } = profile => 0;
 
         /// <summary>Wszystkie punkty umiejętności gracza, razem z wydanymi. Prestiż ich nie zabiera.</summary>
@@ -52,12 +53,12 @@ namespace zCore.Features
             if (config.CheckpointInterval <= 0 || level % config.CheckpointInterval != 0)
                 return 0;
 
-            return (long)(level / config.CheckpointInterval) * config.CheckpointReward;
+            return Math.Min(config.CheckpointCap, (long)(level / config.CheckpointInterval) * config.Reward(config.CheckpointReward));
         }
 
         /// <summary>XP po uwzględnieniu prestiżu, umiejętności i eventów.</summary>
         public long ApplyBonuses(PlayerProfile profile, int amount) =>
-            (long)Math.Round(amount * (1 + (profile.Prestige * config.PrestigeXpBonusPercent + GetXpBonus(profile)) / 100.0) * xpEvent.Multiplier * RoundMultiplier);
+            (long)Math.Round(amount * (config.GameplayXpPercent / 100.0) * (ReturnBonus(profile) ? 2 : 1) * (1 + (profile.Prestige * config.PrestigeXpBonusPercent + GetXpBonus(profile)) / 100.0) * xpEvent.Multiplier * RoundMultiplier);
 
         /// <summary>Dodaje XP do profilu i zwraca zCoiny zdobyte na checkpointach. Zero tylko przelicza LVL, np. po zmianie wymagań w configu.</summary>
         public long ApplyXp(PlayerProfile profile, long amount)

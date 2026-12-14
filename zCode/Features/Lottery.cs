@@ -65,7 +65,7 @@ namespace zCore.Features
                 error = "Loteria zapisuje losy na dysku, a Twój profil nie jest zapisywany (Do Not Track).";
             else if (count < 1)
                 error = "Podaj liczbę losów większą od zera.";
-            else if (owned + count > config.LotteryMaxTickets)
+            else if ((long)owned + count > config.LotteryMaxTickets)
                 error = $"Możesz mieć najwyżej {config.LotteryMaxTickets} losów. Masz {owned}.";
             else if (profile.Coins < price)
                 error = $"Nie stać Cię. Cena: {price} zCoin, masz: {profile.Coins} zCoin.";
@@ -82,10 +82,12 @@ namespace zCore.Features
             entry.Count += count;
             state.Pot += price;
 
-            wallet.Change(profile, -price, $"Loteria, losy: {count}");
-            profiles.Save(profile);
-            Save();
-            return true;
+            if (wallet.Settle(profiles, $"Loteria, losy: {count}", "lottery.yml", Serialize(), (profile, -price))) return true;
+            entry.Count -= count;
+            if (entry.Count == 0) state.Tickets.Remove(entry);
+            state.Pot -= price;
+            error = "Nie zapisano losów. Nie pobrano zCoinów.";
+            return false;
         }
 
         public void OnRoundEnded()
@@ -145,16 +147,22 @@ namespace zCore.Features
                 return null;
             }
 
-            // Nowa loteria jest zapisywana przed wypłatą, żeby awaria w trakcie nie wypłaciła puli drugi raz.
+            State previous = state;
             state = new State();
-            Save();
-
-            wallet.Change(profile, prize, "Wygrana w loterii");
 
             if (!wasLoaded)
                 profile.Notices.Add($"Wygrałeś w loterii! +{prize} zCoin");
 
-            profiles.Save(profile);
+            if (!wallet.Settle(profiles, "Wygrana w loterii", "lottery.yml", Serialize(), (profile, prize)))
+            {
+                state = previous;
+                if (!wasLoaded)
+                {
+                    profile.Notices.RemoveAt(profile.Notices.Count - 1);
+                    profiles.Unload(winner.UserId);
+                }
+                return null;
+            }
 
             if (!wasLoaded)
                 profiles.Unload(winner.UserId);
@@ -162,11 +170,13 @@ namespace zCore.Features
             return winner;
         }
 
+        private string Serialize() => new SerializerBuilder().Build().Serialize(state);
+
         private void Save()
         {
             try
             {
-                File.WriteAllText(path, new SerializerBuilder().Build().Serialize(state));
+                profiles.Commit(Array.Empty<PlayerProfile>(), "lottery.yml", Serialize());
             }
             catch (Exception e)
             {

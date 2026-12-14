@@ -101,6 +101,12 @@
         </Reference>
     </ItemGroup>
     <ItemGroup>
+        <Compile Include="SystemSettings.cs"/>
+        <Compile Include="Data\Persistence.cs"/>
+        <Compile Include="Features\RoundReport.cs"/>
+        <Compile Include="Features\Economy.cs"/>
+        <Compile Include="Features\Collection.cs"/>
+        <Compile Include="Features\Tablet.cs"/>
         <Compile Include="Banner.cs"/>
         <Compile Include="Commands\AchievementsCommand.cs"/>
         <Compile Include="Commands\AdminCommand.cs"/>
@@ -109,6 +115,9 @@
         <Compile Include="Commands\CommandHelper.cs"/>
         <Compile Include="Commands\CrateCommand.cs"/>
         <Compile Include="Commands\DailyCommand.cs"/>
+        <Compile Include="Commands\EconomyCommands.cs"/>
+        <Compile Include="Commands\TabletCommand.cs"/>
+        <Compile Include="Commands\CollectionCommands.cs"/>
         <Compile Include="Commands\HelpCommand.cs"/>
         <Compile Include="Commands\HistoryCommand.cs"/>
         <Compile Include="Commands\LotteryCommand.cs"/>

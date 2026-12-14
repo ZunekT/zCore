@@ -38,6 +38,9 @@ namespace zCore.Commands
             plugin.Levels.UpdateBadge(player);
             plugin.Achievements.Check(player);
             response = $"{Ui.Good("Gratulacje!")} Masz prestiż {Ui.Highlight(profile.Prestige.ToString())} i stały bonus {Ui.Highlight($"+{profile.Prestige * config.PrestigeXpBonusPercent}% XP")}.";
+            foreach (var item in config.Cosmetics)
+                if (item.Prestige == profile.Prestige && item.Owned(profile))
+                    response += $"\nOdblokowano {item.Name}  •  .styl {item.Id}";
             return true;
         }
     }

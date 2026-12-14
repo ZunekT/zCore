@@ -20,6 +20,20 @@ namespace zCore.Data
         /// <summary>Zmieniać tylko przez Wallet, żeby zmiana trafiła do historii.</summary>
         public long Coins { get; set; }
 
+        public string Specialization { get; set; }
+        public string TitleId { get; set; }
+        public string BadgeId { get; set; }
+        public string ColorId { get; set; }
+        public List<string> Collection { get; set; } = new();
+        public List<string> Secrets { get; set; } = new();
+        public string MissionWeek { get; set; }
+        public List<MissionProgress> Weekly { get; set; } = new();
+        public long LastSeenUtc { get; set; }
+        public long LastReturnUtc { get; set; }
+        public int ReturnRounds { get; set; }
+        public string DuelDay { get; set; }
+        public int DuelsToday { get; set; }
+
         public int Kills { get; set; }
 
         public int ScpKills { get; set; }

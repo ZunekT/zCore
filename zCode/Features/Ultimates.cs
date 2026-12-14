@@ -34,6 +34,30 @@ namespace zCore.Features
         private readonly ProfileStore profiles;
         private readonly SkillTree skills;
         private readonly HackSystem hacking;
+        private readonly Dictionary<string, DateTime> readyAt = new();
+
+        public int Remaining(string id) => readyAt.TryGetValue(id, out var time)
+            ? (int)Math.Max(0, Math.Ceiling((time - DateTime.UtcNow).TotalSeconds)) : 0;
+
+        public string Status(PlayerProfile p)
+        {
+            if (!p.Ultimate.HasValue || !Has(p, p.Ultimate.Value)) return null;
+            var branch = p.Ultimate.Value;
+            string name = GetName(branch);
+            string id = p.UserId;
+            if (branch == SkillBranch.Combat)
+            {
+                if (rageUntil.TryGetValue(id, out var until) && until > DateTime.UtcNow)
+                    return $"{name}  {Math.Ceiling((until - DateTime.UtcNow).TotalSeconds)} s";
+                lifeKills.TryGetValue(id, out int kills);
+                return kills >= KillsForRage ? "Szał • następne życie" : $"Szał  {kills}/{KillsForRage}";
+            }
+            if (used.Contains(id)) return name + " • następna runda";
+            if (branch == SkillBranch.Survival) return name + " • pasywna";
+            int seconds = Remaining(id);
+            return seconds > 0 ? $"{name}  {seconds / 60}:{seconds % 60:00}" : name + " • gotowa";
+        }
+
         private readonly HashSet<string> used = new HashSet<string>();
         private readonly HashSet<string> freePurchases = new HashSet<string>();
         private readonly Dictionary<string, int> lifeKills = new Dictionary<string, int>();
@@ -66,15 +90,16 @@ namespace zCore.Features
             {
                 case SkillBranch.Survival: return "raz na rundę śmiertelne trafienie zostawia 1 HP i daje 2 s nietykalności (działa samo)";
                 case SkillBranch.Combat: return $"po {KillsForRage} zabójstwach w jednym życiu +{RageDamage}% obrażeń na {RageSeconds} s (działa samo)";
-                case SkillBranch.Hacker: return "raz na rundę od razu kończy trwające hakowanie sukcesem (klawisz)";
+                case SkillBranch.Hacker: return "od razu kończy trwające hakowanie sukcesem (klawisz)";
                 case SkillBranch.Economy: return $"raz na rundę następny zakup do {FreePurchaseLimit} zCoin jest darmowy (klawisz)";
-                default: return $"raz na rundę leczy Ciebie i sojuszników obok o {HealAmount} HP (klawisz)";
+                default: return $"leczy Ciebie i sojuszników obok o {HealAmount} HP (klawisz)";
             }
         }
 
         public void ResetRound()
         {
             used.Clear();
+            readyAt.Clear();
             freePurchases.Clear();
             lifeKills.Clear();
             rageUntil.Clear();
@@ -118,6 +143,8 @@ namespace zCore.Features
                 error = $"{GetName(branch.Value)} działa bez klawisza";
             else if (!Round.IsStarted || Round.IsEnded || !player.IsAlive || !player.IsHuman)
                 error = "Możesz jej użyć tylko w rundzie jako żywy człowiek";
+            else if (Remaining(profile.UserId) > 0)
+                error = $"Odnowienie za {Remaining(profile.UserId)} s";
             else if (used.Contains(profile.UserId))
                 error = "Już jej użyłeś w tej rundzie";
             else
@@ -126,7 +153,10 @@ namespace zCore.Features
             if (error != null)
                 return false;
 
-            used.Add(profile.UserId);
+            if (config.ActiveUltimateCooldown > 0 && branch != SkillBranch.Economy)
+                readyAt[profile.UserId] = DateTime.UtcNow.AddSeconds(config.ActiveUltimateCooldown);
+            else
+                used.Add(profile.UserId);
             profile.UltimatesUsed++;
             profile.IsDirty = true;
             Hints.Toast(player, Hints.Purple, GetName(branch.Value).ToUpperInvariant(), GetUsedText(branch.Value), 4f);

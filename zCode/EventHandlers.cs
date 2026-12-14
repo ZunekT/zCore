@@ -117,6 +117,9 @@ namespace zCore
             if (profile == null)
                 return;
 
+            RoundReport.CheckReturn(profile, plugin.Config, DateTime.UtcNow);
+            if (profile.ReturnRounds > 0)
+                Ui.Notify(player, Hints.Green, "WITAJ PONOWNIE", $"Podwójne XP • pozostałe rundy: {profile.ReturnRounds}");
             Ui.Print(player, $"Witaj, <b>{Ui.Safe(player.Nickname)}</b>! Listę komend pokazuje {Ui.Highlight(".zcore")}");
 
             if (player.DoNotTrack)
@@ -128,8 +131,9 @@ namespace zCore
             if (plugin.Daily.CanClaim(profile, DateTime.Now))
                 Ui.Notify(player, Hints.Green, "NAGRODA DZIENNA", "Odbierz ją w konsoli: .daily");
 
-            if (plugin.Missions.GetToday(profile, DateTime.Now).Any(m => !m.Value.IsDone))
-                Ui.Print(player, $"Masz misje dzienne do zrobienia: {Ui.Highlight(".misje")}");
+            if (plugin.Missions.GetToday(profile, DateTime.Now).Any(m => !m.Value.IsDone) ||
+                plugin.Missions.GetToday(profile, DateTime.Now, true).Any(m => !m.Value.IsDone))
+                Ui.Print(player, $"Masz aktywne misje • {Ui.Highlight(".misje")}");
 
             // Skasowane są tylko umiejętności spoza obecnego drzewka, a ich punkty wracają.
             if (plugin.Skills.RemoveUnknown(profile))
@@ -164,17 +168,21 @@ namespace zCore
 
         private void OnLeft(LeftEventArgs ev)
         {
+            plugin.ForgetSettings(ev.Player);
+            plugin.Duels.Forget(ev.Player);
+            plugin.Tablet.Forget(ev.Player);
             plugin.Support.Forget(ev.Player);
             plugin.Hacking.Mines.Forget(ev.Player);
             plugin.Hacking.ForgetDoors(ev.Player?.UserId);
             plugin.Streaks.End(ev.Player?.UserId);
             plugin.Hud.Forget(ev.Player);
-            plugin.Profiles.Unload(ev.Player?.UserId);
+            plugin.Profiles.Unload(ev.Player?.UserId, true);
         }
 
         private void OnSpawned(SpawnedEventArgs ev)
         {
             Player player = ev.Player;
+            plugin.Tablet.Close(player);
             if (player.IsAlive) plugin.Support.ForgetLife(player);
             plugin.Hacking.Mines.Hide(player);
 
@@ -312,6 +320,7 @@ namespace zCore
                 return;
 
             profile.Hacks++;
+            plugin.Report.Get(profile.UserId).Hacks++;
             profile.IsDirty = true;
 
             int rewarded = rewardedHacks.TryGetValue(profile.UserId, out int count) ? count : 0;
@@ -334,6 +343,7 @@ namespace zCore
                 return;
 
             profile.CoinFlips++;
+            if (IsRoundInProgress) plugin.Report.Get(profile.UserId).Flips++;
             profile.MythicCoins += effect.Rarity == CoinRarity.Mythic ? 1 : 0;
             profile.IsDirty = true;
 
@@ -343,6 +353,7 @@ namespace zCore
 
         private void OnDied(DiedEventArgs ev)
         {
+            plugin.Tablet.Close(ev.Player);
             plugin.Support.Died(ev);
             plugin.Hacking.Mines.Hide(ev.Player);
             plugin.Hacking.ForgetDoors(ev.Player?.UserId);
@@ -358,6 +369,7 @@ namespace zCore
             if (victim != null)
             {
                 victim.Deaths++;
+                plugin.Report.Get(victim.UserId).Deaths++;
                 victim.IsDirty = true;
                 plugin.Achievements.Check(ev.Player);
             }
@@ -376,23 +388,20 @@ namespace zCore
             killer.Kills++;
             killer.IsDirty = true;
 
-            if (isScp)
-            {
-                killer.ScpKills++;
-                plugin.Levels.GiveXp(ev.Attacker, plugin.Config.XpPerScpKill, "zabicie SCP");
-            }
-            else
-            {
-                plugin.Levels.GiveXp(ev.Attacker, plugin.Config.XpPerKill, "zabójstwo");
-            }
-
-            plugin.Streaks.OnKill(ev.Attacker, killer, ev.Player, victimStreak);
+            if (isScp) killer.ScpKills++;
+            int baseXp = isScp ? plugin.Config.XpPerScpKill : plugin.Config.XpPerKill;
+            int xp = plugin.Report.Kill(killer, victim?.UserId, baseXp);
+            plugin.Levels.GiveXp(ev.Attacker, xp, isScp ? "zabicie SCP" : "zabójstwo");
+            if (xp > 0)
+                plugin.Streaks.OnKill(ev.Attacker, killer, ev.Player, victimStreak);
+            var score = plugin.Report.Get(killer.UserId);
+            score.Best = Math.Max(score.Best, plugin.Streaks.Get(killer.UserId));
             plugin.Missions.Add(ev.Attacker, MissionStat.Kills);
 
             if (isScp)
                 plugin.Missions.Add(ev.Attacker, MissionStat.ScpKills);
 
-            plugin.Effects.OnKill(ev.Attacker, ev.Player);
+            plugin.Effects.OnKill(ev.Attacker, ev.Player, xp > 0);
             plugin.Ultimates.OnKill(ev.Attacker, killer);
             plugin.Achievements.Check(ev.Attacker);
         }
@@ -406,13 +415,18 @@ namespace zCore
                 return;
 
             profile.Escapes++;
+            plugin.Report.Get(profile.UserId).Escapes++;
             profile.IsDirty = true;
             plugin.Levels.GiveXp(ev.Player, plugin.Skills.AddPercent(profile, SkillEffect.EscapeXp, plugin.Config.XpPerEscape), "ucieczka");
             plugin.Missions.Add(ev.Player, MissionStat.Escapes);
             plugin.Achievements.Check(ev.Player);
         }
 
-        private void OnRoundStarted() => plugin.RoundEvents.OnRoundStarted();
+        private void OnRoundStarted()
+        {
+            plugin.Report.Start();
+            plugin.RoundEvents.OnRoundStarted();
+        }
 
         private void OnRoundEnded(RoundEndedEventArgs ev)
         {
@@ -425,6 +439,7 @@ namespace zCore
                     continue;
 
                 profile.RoundsPlayed++;
+                plugin.Report.Get(profile.UserId);
                 profile.IsDirty = true;
                 plugin.Achievements.Check(player);
             }
@@ -439,6 +454,7 @@ namespace zCore
                         continue;
 
                     profile.Wins++;
+                    plugin.Report.Get(profile.UserId).Won = true;
                     profile.IsDirty = true;
                     plugin.Levels.GiveXp(player, plugin.Skills.AddPercent(profile, SkillEffect.WinXp, plugin.Config.XpPerWin), "wygrana runda");
                     plugin.Missions.Add(player, MissionStat.Wins);
@@ -447,6 +463,7 @@ namespace zCore
             }
 
             plugin.Lottery.OnRoundEnded();
+            plugin.Report.Finish();
             plugin.Profiles.SaveAll();
 
             if (plugin.Config.ShowTopOnRoundEnd)
@@ -466,6 +483,8 @@ namespace zCore
 
         private void ResetWorld()
         {
+            plugin.Duels.Clear();
+            plugin.Tablet.Reset();
             plugin.Hacking.ResetRound();
             plugin.Support.ResetRound();
         }
@@ -479,6 +498,7 @@ namespace zCore
         private void OnWaitingForPlayers()
         {
             plugin.Profiles.UnloadAll();
+            plugin.Report.Reset();
             plugin.Seasons.CheckEnd();
             rewardedHacks.Clear();
             plugin.Shop.ResetRound();
@@ -510,12 +530,16 @@ namespace zCore
             while (true)
             {
                 yield return Timing.WaitForSeconds(0.06f);
-                if (!IsRoundInProgress) continue;
                 try
                 {
                     double now = Mirror.NetworkTime.time;
-                    plugin.Hacking.UpdateFacility(now);
-                    plugin.Hacking.Mines.Tick(now);
+                    if (IsRoundInProgress)
+                    {
+                        plugin.Hacking.UpdateFacility(now);
+                        plugin.Hacking.Mines.Tick(now);
+                        plugin.Tablet.Tick(now);
+                    }
+                    plugin.Hud.Tick(now);
                 }
                 catch (Exception e)
                 {
@@ -541,8 +565,6 @@ namespace zCore
                     if (plugin.XpEvent.CheckExpired())
                         Map.Broadcast(8, "<color=#ffd700><b>Event XP dobiegł końca!</b></color>");
 
-                    plugin.Hud.Update();
-
                     if (!IsRoundInProgress)
                         continue;
 
@@ -563,6 +585,7 @@ namespace zCore
 
                     seconds = 0;
                     plugin.Profiles.SaveAll();
+                    plugin.Profiles.Backup(plugin.Config.BackupDays, DateTime.Today);
                 }
                 catch (Exception e)
                 {

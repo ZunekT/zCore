@@ -80,10 +80,10 @@ namespace zCore.Features
             int percent = 0;
 
             if (attacker != null && attacker.IsHuman)
-                percent += GetDamageBonus(attacker, ev.Player, type, ev.DamageHandler?.Base as StandardDamageHandler);
+                percent += Math.Min(skills.Settings.DamageCap, GetDamageBonus(attacker, ev.Player, type, ev.DamageHandler?.Base as StandardDamageHandler));
 
             if (ev.Player.IsHuman)
-                percent -= GetResistance(ev.Player, attacker, type);
+                percent -= Math.Min(skills.Settings.ResistanceCap, GetResistance(ev.Player, attacker, type));
 
             if (percent != 0)
                 ev.Amount *= Math.Max(0.1f, 1 + percent / 100f);
@@ -120,7 +120,7 @@ namespace zCore.Features
                 AddShield(player, skills.GetBonus(GetHuman(player), SkillEffect.ShieldOnMedical));
         }
 
-        public void OnKill(Player killer, Player victim)
+        public void OnKill(Player killer, Player victim, bool rewardCoins)
         {
             // Zemsta działa, dopóki gracz nie wyrówna rachunków.
             if (killer.UserId != null && victim?.UserId != null)
@@ -150,7 +150,7 @@ namespace zCore.Features
                 speed.Apply(killer);
             }
 
-            if (Roll(profile, SkillEffect.CoinOnKill))
+            if (rewardCoins && Roll(profile, SkillEffect.CoinOnKill))
             {
                 wallet.Change(profile, 1, "Łowca nagród");
                 Hints.AddFeed(killer, Hints.Gold, "+1 zCoin", "łowca nagród");
@@ -208,7 +208,7 @@ namespace zCore.Features
             {
                 PlayerProfile profile = profiles.Get(player);
 
-                if (profile == null || profile.Skills.Count == 0)
+                if (profile == null || (profile.Skills.Count == 0 && profile.Specialization == null))
                     continue;
 
                 int team = skills.GetBonus(profile, SkillEffect.TeamSpirit);
@@ -281,7 +281,7 @@ namespace zCore.Features
         {
             PlayerProfile profile = profiles.Get(player);
 
-            if (profile == null || profile.Skills.Count == 0)
+            if (profile == null || (profile.Skills.Count == 0 && profile.Specialization == null))
                 return 0;
 
             int percent = 0;

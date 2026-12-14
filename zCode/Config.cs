@@ -20,6 +20,42 @@ namespace zCore
         [Description("Czy komendy w konsoli gracza mają być kolorowe.")]
         public bool ConsoleColors { get; set; } = true;
 
+        public int CheckpointCap { get; set; } = 35;
+        public int GameplayXpPercent { get; set; } = 75;
+        public int RewardPercent { get; set; } = 50;
+        public int HealthCap { get; set; } = 15;
+        public int StaminaCap { get; set; } = 25;
+        public int SpeedCap { get; set; } = 7;
+        public int TotalSpeedCap { get; set; } = 15;
+        public int DamageCap { get; set; } = 20;
+        public int ResistanceCap { get; set; } = 20;
+        public int RepeatKillPercent { get; set; } = 40;
+        public int BackupDays { get; set; } = 7;
+        public bool TabletEnabled { get; set; } = true;
+        public float TabletDistance { get; set; } = .66f;
+        public bool ShopMenu { get; set; } = true;
+        public bool CompleteProducts { get; set; } = true;
+        public List<string> DisabledProducts { get; set; } = new();
+        public int DuelMaxStake { get; set; } = 30;
+        public int DuelsPerDay { get; set; } = 3;
+        public int DuelTaxPercent { get; set; } = 5;
+        public int ReturnAfterDays { get; set; } = 14;
+        public int ReturnBonusRounds { get; set; } = 3;
+        public int ReturnCooldownDays { get; set; } = 30;
+        public int WeeklyCount { get; set; } = 3;
+        public int WeeklyBonus { get; set; } = 12;
+        public List<Mission> WeeklyMissions { get; set; } = Features.Missions.WeeklyDefaults();
+        public List<Specialty> Specializations { get; set; } = Specialty.Defaults();
+        public List<Cosmetic> Cosmetics { get; set; } = Cosmetic.Defaults();
+        public bool SecretsEnabled { get; set; } = true;
+        public bool SummaryEnabled { get; set; } = true;
+        public int SummarySeconds { get; set; } = 10;
+        public int ActiveUltimateCooldown { get; set; } = 300;
+        public int PromoMaxReward { get; set; } = 250;
+
+        public int Reward(int coins) => coins <= 0 || RewardPercent == 0 ? 0 :
+            (int)System.Math.Min(int.MaxValue, System.Math.Max(1L, (long)coins * RewardPercent / 100));
+
         [Description("XP wymagane na kolejny poziom = base_xp * poziom ^ xp_growth. Przy 100 i 1.15: 18 LVL = ok. 2 800 XP, 100 LVL = ok. 20 000 XP.")]
         public int BaseXp { get; set; } = 100;
 
@@ -28,7 +64,7 @@ namespace zCore
         [Description("Maksymalny poziom.")]
         public int MaxLevel { get; set; } = 100;
 
-        [Description("Checkpoint co tyle poziomów. Nagroda rośnie: 10 lvl = 30, 20 lvl = 60, 30 lvl = 90 itd.")]
+        [Description("Checkpoint co tyle poziomów. Nagroda rośnie do checkpoint_cap po przeliczeniu reward_percent.")]
         public int CheckpointInterval { get; set; } = 10;
 
         public int CheckpointReward { get; set; } = 30;
@@ -73,7 +109,7 @@ namespace zCore
         [Description("Prestiż: po osiągnięciu max_level gracz może wrócić na 1 LVL. Każdy prestiż daje stały bonus do XP.")]
         public int MaxPrestige { get; set; } = 10;
 
-        public int PrestigeXpBonusPercent { get; set; } = 10;
+        public int PrestigeXpBonusPercent { get; set; } = 5;
 
         [Description("Czy pokazywać prestiż jako rangę na liście graczy (tylko osobom bez rangi serwerowej).")]
         public bool ShowPrestigeBadge { get; set; } = true;
@@ -85,7 +121,7 @@ namespace zCore
 
         public int DailyStreakBonus { get; set; } = 1;
 
-        public int DailyMaxStreak { get; set; } = 7;
+        public int DailyMaxStreak { get; set; } = 5;
 
         [Description("Minimalny LVL do nagrody dziennej. Utrudnia zbieranie zCoinów na dodatkowych kontach.")]
         public int DailyRequiredLevel { get; set; } = 3;
@@ -141,7 +177,7 @@ namespace zCore
         [Description("Battle pass: XP zdobyte grą na jeden poziom, cena premium na sezon i po ilu sekundach rundy można odbierać przedmioty.")]
         public bool PassEnabled { get; set; } = true;
 
-        public int PassXpPerTier { get; set; } = 400;
+        public int PassXpPerTier { get; set; } = 600;
 
         public int PassPremiumPrice { get; set; } = 250;
 
@@ -356,9 +392,9 @@ namespace zCore
             new ShopProduct { Id = "scp_tarcza", Name = "Odnowienie 200 tarczy Hume", Price = 20, Type = ProductType.HumeShield, Audience = Audience.Scp, Amount = 200, Limit = 2 },
             new ShopProduct { Id = "scp_szybkosc", Name = "+5% szybkości do końca rundy", Price = 25, Type = ProductType.RoundSpeed, Audience = Audience.Scp, Amount = 5, Limit = 1 },
 
-            new ShopProduct { Id = "szybkosc_perm", Name = "+3% szybkości", Price = 60, PriceIncrease = 60, Type = ProductType.PermanentSpeed, Amount = 3, Limit = 3 },
-            new ShopProduct { Id = "hp_perm", Name = "+5 HP", Price = 50, PriceIncrease = 50, Type = ProductType.PermanentHealth, Amount = 5, Limit = 4 },
-            new ShopProduct { Id = "stamina_perm", Name = "Stamina zużywa się o 10% wolniej", Price = 50, PriceIncrease = 50, Type = ProductType.PermanentStamina, Amount = 10, Limit = 3 },
+            new ShopProduct { Id = "szybkosc_perm", Name = "+3% szybkości", Price = 60, PriceIncrease = 60, Type = ProductType.PermanentSpeed, Amount = 3, Limit = 2 },
+            new ShopProduct { Id = "hp_perm", Name = "+5 HP", Price = 50, PriceIncrease = 50, Type = ProductType.PermanentHealth, Amount = 5, Limit = 3 },
+            new ShopProduct { Id = "stamina_perm", Name = "Stamina zużywa się o 10% wolniej", Price = 50, PriceIncrease = 50, Type = ProductType.PermanentStamina, Amount = 10, Limit = 2 },
             new ShopProduct { Id = "pole_perm", Name = "Zielone pole przy hakowaniu większe o 1", Price = 100, PriceIncrease = 100, Type = ProductType.PermanentHackZone, Amount = 1, Limit = 2 },
             new ShopProduct { Id = "start_latarka", Name = "Latarka przy każdym spawnie", Price = 40, Type = ProductType.StartItem, Item = ItemType.Flashlight, Limit = 1 },
             new ShopProduct { Id = "start_apteczka", Name = "Apteczka przy każdym spawnie", Price = 200, Type = ProductType.StartItem, Item = ItemType.Medkit, Limit = 1, RequiredLevel = 15 },

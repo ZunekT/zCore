@@ -1,6 +1,6 @@
 # zCore: plan wersji
 
-Wersja 1.8.0 jest gotowa do prób na serwerze. Następny etap to 1.9.
+Wersja 1.9.0 jest gotowa do prób na serwerze. [Instrukcja, zmiany balansu i lista testów](../README.md). Wartości z poprzednich wersji opisują ich ówczesne ustawienia.
 
 ## 1.7 (zrobione)
 - Drzewko: 50 ulepszeń, po 10 w gałęzi, 3 poziomy za 1 + 2 + 3 punkty. Lista i liczby są w `Features/SkillCatalog.cs`, a na serwerze w sekcji `skill_tree`. Stare punkty wracają graczom.
@@ -58,7 +58,7 @@ Domyślny limit to 2 zakupy na rundę i 2 aktywne miny na gracza, łącznie z pr
 
 Z dwiema osobami sprawdź prywatność podglądu, anulowanie nieprawidłowego kliknięcia, przejęcie miny i przypisanie zabójstwa. Na każdym typie obiektu sprawdź też ruch, schowanie karty, wygaśnięcie efektu i reset po rundzie. Wbudowane ustawienia oraz strefy hintów RueI są wspólne z wersją 1.7.1.
 
-## 1.9
+## 1.9 • zaimplementowane
 
 ### 7. Podsumowanie rundy
 - Po rundzie każdy widzi swoje: zdobyte XP, zCoiny, zabójstwa, najlepszą serię, hakowania i postęp misji.
@@ -81,10 +81,13 @@ Z dwiema osobami sprawdź prywatność podglądu, anulowanie nieprawidłowego kl
 ### 20. Bonus za powrót
 - Po 14 dniach przerwy podwójne XP przez 3 rundy, najwyżej raz na 30 dni.
 
-## Pomysły jeszcze niewybrane
+## Dodatkowe funkcje w 1.9
 - Limit zCoinów z checkpointów na wysokich LVL.
 - Mniej XP za zabijanie w kółko tej samej osoby.
-- Sklep w ustawieniach gry zamiast konsoli.
+- Sklep w ustawieniach gry i prywatny tablet 3D pod `.tablet`. Komendy konsolowe pozostają dostępne.
 - Nowe produkty same trafiają do configu.
 - Codzienna kopia profili z przywracaniem.
 
+- 25 specjalizacji, 6 sekretów, 21 elementów kolekcji i kosmetyczne nagrody prestiżowe.
+- Tryb minimalistyczny i rozszerzony HUD, animacja, kolory, odnowienie i MVP wsparcia.
+- Osobne pliki systemów, wolniejsza ekonomia i dziennik wieloplikowych rozliczeń.

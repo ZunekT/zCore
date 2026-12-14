@@ -90,7 +90,7 @@ namespace zCore.Commands
             string color = place == 1 ? "#ffd700" : place == 2 ? "#c0c0c0" : place == 3 ? "#cd7f32" : "#ffffff";
             string you = entry.UserId == ownUserId ? Ui.Good(" (Ty)") : string.Empty;
 
-            return $"  {Ui.Color($"{place}. <b>{Ui.Safe(entry.Nickname)}</b>", color)}{you} {Ui.Muted("-")} {Ui.Accent(value)}";
+            return $"  {Ui.Color($"{place}. <b>{entry.Signature}</b>", color)}{you} {Ui.Muted("-")} {Ui.Accent(value)}";
         }
     }
 }

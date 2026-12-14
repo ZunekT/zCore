@@ -1,0 +1,108 @@
+using zCore;
+using zCore.Features;
+using zCore.Data;
+using YamlDotNet.Serialization;
+
+int passed = 0;
+void Check(bool valid, string name)
+{
+    if (!valid) throw new Exception(name);
+    Console.WriteLine("OK  " + name);
+    passed++;
+}
+
+string root = Directory.CreateTempSubdirectory("zcore-tests").FullName;
+try
+{
+    var c = new Config();
+    var settings = typeof(Config).Assembly.GetType("zCore.SystemSettings").GetMethod("Load");
+    void Load() => settings.Invoke(null, new object[] { c, root });
+    c.Products[0].Price = 77;
+    c.Products.RemoveAt(1);
+    Load();
+    c = new Config();
+    Load();
+    Check(c.Products.Count == new Config().Products.Count && c.Products[0].Price == 77, "custom price + missing product");
+    Check(c.Specializations.Count == 25 && c.Specializations.Select(x => x.Effect).Distinct().Count() == 25, "25 unique effects");
+    Check(c.Cosmetics[0].Owned(new PlayerProfile { Collection = new() { "noc" } }), "cosmetic after YAML reload");
+    Check(!c.Cosmetics.Single(x => x.Id == "echo").Owned(new PlayerProfile()), "hidden title locked");
+    var panel = Tablet.Layout(0, 5, 42, 100, c.Products, x => x.Price + " zC", "Potwierdź zakup");
+    Check(panel.Contains("LVL 42") && panel.Contains("100 zC") && panel.Contains("6 / ") &&
+        panel.Contains("Potwierdź zakup") && !panel.Contains(c.Products[0].Name), "tablet pagination + quote");
+    Check(Tablet.Layout(0, 0, 1, 0, Array.Empty<ShopProduct>(), _ => "", null).Contains("Brak produktów"),
+        "empty tablet page");
+    Check(Directory.GetFiles(Path.Combine(root, "systems"), "*.yml").Length == 24, "24 config files");
+    string economy = Path.Combine(root, "systems", "economy.yml");
+    File.WriteAllText(economy, "reward_percent: 36\n");
+    Load();
+    Check(c.Reward(100) == 36 && File.ReadAllText(economy).Contains("checkpoint_cap"), "section override + new keys");
+    c.RewardPercent = 50;
+    var path = Path.Combine(root, "players");
+    var profiles = new ProfileStore(path);
+    var wallet = new Wallet(Path.Combine(root, "logs"));
+    var levels = new LevelSystem(c, profiles, wallet, new XpEvent(Path.Combine(root, "xp.yml")));
+    var skills = new SkillTree(c, profiles, levels, wallet);
+    var p = profiles.Get("p@steam", "P", false);
+    var q = profiles.Get("q@steam", "Q", false);
+    var temp = profiles.Get("private", "N", true);
+    p.Specialization = "straznik";
+    Check(skills.Health(p) == 5, "specialty with an empty skill tree");
+    p.PermanentHealth = 20;
+    p.PermanentSpeed = 9;
+    p.PermanentStamina = 30;
+    Check(skills.Health(p) == 15 && skills.Speed(p) == 7 && skills.Stamina(p) == 25, "caps on legacy upgrades");
+    Check(levels.ApplyBonuses(p, 100) == 75 && levels.GetCheckpointReward(100) == 35, "slow economy");
+    Check(RoundReport.KillReward(25, 0, 40) == 25 && RoundReport.KillReward(25, 1, 40) == 10 &&
+        RoundReport.KillReward(25, 2, 40) == 0, "repeat kills");
+    Check(RoundReport.Discover(new RoundReport.Score { Escapes = 1, Hacks = 3 }).SequenceEqual(new[] { "echo", "klucz" }), "secret predicates");
+    Check(Hud.Interpolate(0, 20, .2) > 0 && Hud.Interpolate(0, 20, .2) < 20 && Hud.Interpolate(0, 20, 2) == 20, "XP animation");
+    var now = new DateTime(2026, 1, 4, 17, 0, 0, DateTimeKind.Utc);
+    RoundReport.CheckReturn(p, c, now);
+    Check(p.ReturnRounds == 0, "no return on first visit");
+    RoundReport.CheckReturn(p, c, now.AddDays(14));
+    Check(p.ReturnRounds == 3, "14 days");
+    p.ReturnRounds = 0;
+    RoundReport.CheckReturn(p, c, now.AddDays(29));
+    Check(p.ReturnRounds == 0, "30-day cooldown");
+    var missions = new Missions(c, profiles, levels, wallet, skills);
+    var weekly = missions.GetToday(p, now, true);
+    Check(p.MissionWeek == "2025-12-29" && weekly.Count == 3 && missions.GetToday(temp, now, true).Count == 0, "weekly boundaries + DNT");
+    foreach (var m in weekly) missions.Advance(p, m.Key.Stat, m.Key.Goal, now, out _, true);
+    long coins = p.Coins;
+    foreach (var m in weekly) missions.Advance(p, m.Key.Stat, m.Key.Goal, now, out _, true);
+    Check(coins == p.Coins && coins == weekly.Sum(x => c.Reward(x.Key.Coins)) + c.Reward(c.WeeklyBonus), "weekly rewards exactly once");
+    Check(missions.GetToday(p, now.AddDays(1), true).All(x => x.Value.Progress == 0), "reset Monday");
+    Check(Duels.Net(21, 5) == 39, "duel pot after tax");
+    var codes = new Promotions(c, profiles, wallet, root);
+    Check(codes.Manage(new[] { "dodaj", "test1", "25", "1", "3" }, out _), "create promo");
+    Check(!codes.Redeem(temp, "TEST1", out _) && codes.Redeem(p, "test1", out _), "promo + DNT");
+    codes = new Promotions(c, profiles, wallet, root);
+    Check(!codes.Redeem(p, "test1", out _) && !codes.Redeem(q, "test1", out _), "promo limit across restart");
+    var transfers = new Transfers(c, profiles, wallet, skills);
+    Check(!transfers.TryTransfer(p, temp, 10, out _, out _) && transfers.TryTransfer(p, q, 10, out long net, out _) && net == 9, "transfer tax + DNT");
+    var reloaded = new ProfileStore(path);
+    Check(reloaded.Get(p.UserId, p.Nickname, false).Coins == coins + 15 &&
+        reloaded.Get(q.UserId, q.Nickname, false).Coins == 9, "both accounts persisted");
+    var lottery = new Lottery(c, Path.Combine(root, "lottery.yml"), profiles, wallet);
+    Check(lottery.TryBuy(p, 1, out _) && !lottery.TryBuy(p, int.MaxValue, out _), "lottery limit");
+    Check(lottery.Draw(0, out var prize).UserId == p.UserId && prize == 4 && lottery.Pot == 0, "lottery payout");
+    profiles.Backup(7, now);
+    Check(File.Exists(Path.Combine(root, "backups", "2026-01-04", "p@steam.yml")), "backup snapshot");
+    profiles.Backup(7, now.AddDays(7));
+    Check(!Directory.Exists(Path.Combine(root, "backups", "2026-01-04")), "backup retention");
+    File.WriteAllText(Path.Combine(path, "old.yml"), "user_id: old\nlevel: 31\ncoins: 98\n");
+    var old = profiles.Get("old", "Old", false);
+    Check(old.Level == 31 && old.Coins == 98 && old.Weekly.Count == 0 && old.Collection.Count == 0, "legacy profile import");
+    Check(codes.Manage(new[] { "dodaj", "test2", "7", "5", "1" }, out _) &&
+        codes.Redeem(p, "TEST2", out _) && !codes.Redeem(p, "TEST2", out _) &&
+        codes.Manage(new[] { "usun", "test2" }, out _) && !codes.Redeem(q, "TEST2", out _), "one redemption per player + deletion");
+    var file = Path.Combine(path, "p@steam.yml");
+    var pending = Path.Combine(root, "pending.yml");
+    File.WriteAllText(pending, new SerializerBuilder().Build().Serialize(new Dictionary<string, string> { ["player:p@steam"] = File.ReadAllText(file) }));
+    File.Delete(file);
+    reloaded = new ProfileStore(path);
+    Check(!File.Exists(pending) && reloaded.Get("p@steam", "P", false).Coins == p.Coins, "journal replay after partial write");
+    Check(!File.Exists(Path.Combine(path, "private.yml")), "no persistent DNT profile");
+    Console.WriteLine($"{passed} checks passed");
+}
+finally { Directory.Delete(root, true); }

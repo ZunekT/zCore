@@ -79,6 +79,10 @@ namespace zCore.Commands
                 lines.Add($"  {Ui.Muted(Ultimates.GetDescription(branch))}");
             }
 
+            lines.Add(plugin.Config.ActiveUltimateCooldown > 0
+                ? $"Wytrych i Fala leczenia • odnowienie {plugin.Config.ActiveUltimateCooldown} s"
+                : "Wytrych i Fala leczenia • raz na rundę");
+            lines.Add(plugin.Ultimates.Status(profile) ?? "");
             lines.Add($"\n{Ui.Muted("Klawisz ustawisz w ustawieniach gry, w zakładce serwera. Zamiast niego działa")} {Ui.Highlight(".ulti uzyj")}");
             return string.Join("\n", lines);
         }

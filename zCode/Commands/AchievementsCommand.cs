@@ -29,6 +29,13 @@ namespace zCore.Commands
             foreach (Achievement achievement in plugin.Config.AchievementPaths)
                 lines.Add(Format(tracker, profile, achievement));
 
+            if (plugin.Config.SecretsEnabled)
+            {
+                lines.Add(Ui.Section($"Sekrety  {profile.Secrets.Count}/{RoundReport.Secrets.Count}"));
+                foreach (var entry in RoundReport.Secrets)
+                    lines.Add(profile.Secrets.Contains(entry.Key) ? Ui.Good("  ✓ " + entry.Value) : Ui.Muted("  ?  ?  ?"));
+            }
+
             response = string.Join("\n", lines);
             return true;
         }
@@ -47,7 +54,7 @@ namespace zCore.Commands
             string evolution = current == null ? string.Empty : $"{Ui.Good(current.Name)} {Ui.Muted("»")} ";
 
             return $"  {Ui.Muted(number)} {evolution}{Ui.Color(next.Name, "#ffffff")} {Ui.Muted($"({GetStatName(achievement.Stat)})")} "
-                + $"{Ui.Bar((double)progress / Math.Max(1, next.Goal), 10)} {progress}/{next.Goal} {Ui.Highlight($"+{next.Reward} zCoin")}";
+                + $"{Ui.Bar((double)progress / Math.Max(1, next.Goal), 10)} {progress}/{next.Goal} {Ui.Highlight($"+{Plugin.Instance.Config.Reward(next.Reward)} zCoin")}";
         }
 
         private static string GetStatName(AchievementStat stat)

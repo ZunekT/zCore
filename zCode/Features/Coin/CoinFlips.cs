@@ -35,7 +35,7 @@ namespace zCore.Features.Coin
             this.profiles = profiles;
             this.skills = skills;
             Actions = new CoinActions(profiles, wallet, random);
-            All = CoinCatalog.Create(Actions);
+            All = CoinCatalog.Create(Actions, config);
         }
 
         /// <summary>Wywoływane po każdym rzucie gracza, który dał efekt.</summary>

@@ -82,6 +82,9 @@ namespace zCore.Features.Hacking
         private readonly SkillTree skills;
         private readonly Random random = new Random();
         private readonly Dictionary<Player, Session> sessions = new Dictionary<Player, Session>();
+        public int Remaining(string id) => blockedUntil.TryGetValue(id, out double until)
+            ? (int)Math.Max(0, Math.Ceiling(until - NetworkTime.time)) : 0;
+
         private readonly Dictionary<string, double> blockedUntil = new Dictionary<string, double>();
 
         // Przejścia, na których gracz już losował umiejętność Skrót. Dzięki temu przerywanie hakowania nie daje nowego losu.

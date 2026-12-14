@@ -11,8 +11,9 @@ namespace zCore.Data
     /// <summary>Skrót profilu trzymany w pamięci, żeby .top nie czytał wszystkich plików z dysku.</summary>
     public class RankingEntry
     {
-        public RankingEntry(PlayerProfile profile)
+        public RankingEntry(PlayerProfile profile, Config config = null)
         {
+            Signature = config == null ? Ui.Safe(profile.Nickname) : Features.Cosmetic.Signature(config, profile);
             UserId = profile.UserId;
             Nickname = profile.Nickname;
             Prestige = profile.Prestige;
@@ -23,6 +24,8 @@ namespace zCore.Data
             Season = profile.Season;
             SeasonXp = profile.SeasonXp;
         }
+
+        public string Signature { get; }
 
         public string UserId { get; }
 

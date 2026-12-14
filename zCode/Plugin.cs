@@ -13,6 +13,7 @@ namespace zCore
         private EventHandlers handlers;
         private PlayerSettings settings;
 
+        internal void ForgetSettings(Exiled.API.Features.Player player) => settings?.Forget(player);
         public static Plugin Instance { get; private set; }
 
         public override string Name => "zCore";
@@ -21,7 +22,7 @@ namespace zCore
 
         public override string Author => "zCore";
 
-        public override Version Version { get; } = new Version(1, 8, 1);
+        public override Version Version { get; } = new Version(1, 9, 0);
 
         public ProfileStore Profiles { get; private set; }
 
@@ -55,6 +56,11 @@ namespace zCore
 
         public Lottery Lottery { get; private set; }
 
+        public Promotions Promotions { get; private set; }
+        public Duels Duels { get; private set; }
+        public RoundReport Report { get; private set; }
+        public Tablet Tablet { get; private set; }
+
         public Hud Hud { get; private set; }
 
         public SpeedBoost Speed { get; private set; }
@@ -74,11 +80,11 @@ namespace zCore
 
         public override void OnEnabled()
         {
-            Instance = this;
-
             string directory = Path.Combine(Paths.Configs, "zCore");
 
-            Profiles = new ProfileStore(Path.Combine(directory, "players"));
+            SystemSettings.Load(Config, directory);
+            Profiles = new ProfileStore(Path.Combine(directory, "players"), Config);
+            Profiles.Backup(Config.BackupDays, DateTime.Today);
             Wallet = new Wallet(Path.Combine(directory, "transactions"));
             XpEvent = new XpEvent(Path.Combine(directory, "xp_event.yml"));
             Levels = new LevelSystem(Config, Profiles, Wallet, XpEvent);
@@ -104,12 +110,18 @@ namespace zCore
             Crates = new Crates(Config, Profiles, Levels, Wallet, Skills);
             Transfers = new Transfers(Config, Profiles, Wallet, Skills);
             Coins = new CoinFlips(Config, Profiles, Wallet, Skills);
+            Promotions = new Promotions(Config, Profiles, Wallet, directory);
+            Duels = new Duels(this);
+            Tablet = new Tablet(this);
             Hud = new Hud(this);
 
             Levels.Earned += Pass.OnXpEarned;
             Levels.GetXpBonus = profile => Skills.GetBonus(profile, SkillEffect.Xp);
             Coins.IsDouble = () => RoundEvents.Current == RoundEventType.DoubleCoin;
 
+            Report = new RoundReport(this);
+            if (Round.InProgress) Report.Start();
+            Instance = this;
             handlers = new EventHandlers(this);
             handlers.Register();
 
@@ -122,11 +134,12 @@ namespace zCore
 
         public override void OnDisabled()
         {
-            handlers.Unregister();
-            settings.Unregister();
-            Hacking.ResetRound();
-            Hud.HideAll();
-            Profiles.SaveAll();
+            handlers?.Unregister();
+            settings?.Unregister();
+            Hacking?.ResetRound();
+            Tablet?.Reset();
+            Hud?.HideAll();
+            Profiles?.SaveAll();
 
             handlers = null;
             settings = null;

@@ -9,9 +9,10 @@ using YamlDotNet.Serialization.NamingConventions;
 namespace zCore.Data
 {
     /// <summary>Profile graczy: jeden plik YAML na gracza, a profile graczy online trzymane w pamięci.</summary>
-    public class ProfileStore
+    public partial class ProfileStore
     {
         private readonly string directory;
+        private readonly Config config;
         private readonly Dictionary<string, PlayerProfile> loaded = new Dictionary<string, PlayerProfile>();
         private readonly Dictionary<string, RankingEntry> ranking = new Dictionary<string, RankingEntry>();
 
@@ -24,10 +25,12 @@ namespace zCore.Data
             .IgnoreUnmatchedProperties()
             .Build();
 
-        public ProfileStore(string directory)
+        public ProfileStore(string directory, Config config = null)
         {
             this.directory = directory;
+            this.config = config;
             Directory.CreateDirectory(directory);
+            Recover();
             LoadRanking();
         }
 
@@ -85,6 +88,7 @@ namespace zCore.Data
 
             try
             {
+                Recover();
                 // Zapis przez plik tymczasowy, żeby crash w trakcie nie uszkodził profilu.
                 File.WriteAllText(temp, serializer.Serialize(profile));
 
@@ -94,7 +98,7 @@ namespace zCore.Data
                     File.Move(temp, path);
 
                 profile.IsDirty = false;
-                ranking[profile.UserId] = new RankingEntry(profile);
+                ranking[profile.UserId] = new RankingEntry(profile, config);
             }
             catch (Exception e)
             {
@@ -110,11 +114,16 @@ namespace zCore.Data
         }
 
         /// <summary>Zapisuje i usuwa profil z pamięci. Jeśli zapis się nie uda, profil zostaje do kolejnej próby.</summary>
-        public void Unload(string userId)
+        public void Unload(string userId, bool leaving = false)
         {
             if (userId == null || !loaded.TryGetValue(userId, out PlayerProfile profile))
                 return;
 
+            if (leaving && profile.IsPersistent)
+            {
+                profile.LastSeenUtc = DateTime.UtcNow.Ticks;
+                profile.IsDirty = true;
+            }
             if (profile.IsDirty)
                 Save(profile);
 
@@ -132,7 +141,7 @@ namespace zCore.Data
         public List<RankingEntry> GetRanking(RankingType type)
         {
             foreach (PlayerProfile profile in loaded.Values.Where(p => p.IsPersistent))
-                ranking[profile.UserId] = new RankingEntry(profile);
+                ranking[profile.UserId] = new RankingEntry(profile, config);
 
             switch (type)
             {
@@ -156,7 +165,7 @@ namespace zCore.Data
                     PlayerProfile profile = Read(path);
 
                     if (!string.IsNullOrEmpty(profile.UserId))
-                        ranking[profile.UserId] = new RankingEntry(profile);
+                        ranking[profile.UserId] = new RankingEntry(profile, config);
                 }
                 catch (Exception e)
                 {
@@ -196,6 +205,9 @@ namespace zCore.Data
             profile.StartItems = profile.StartItems ?? new List<ItemType>();
             profile.Achievements = profile.Achievements ?? new List<string>();
             profile.History = profile.History ?? new List<string>();
+            profile.Collection ??= new List<string>();
+            profile.Secrets ??= new List<string>();
+            profile.Weekly ??= new List<MissionProgress>();
             profile.Missions = profile.Missions ?? new List<MissionProgress>();
             profile.Skills = profile.Skills ?? new Dictionary<string, int>();
             profile.SkillSets = profile.SkillSets ?? new List<SkillSet>();

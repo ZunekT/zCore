@@ -57,7 +57,9 @@ namespace zCore
         public static void Hack(Player player, HintContent content, float duration) =>
             Show(player, "zcore.hack", HackPosition, content, duration);
 
-        /// <summary>HUD zostaje na ekranie, dopóki nie zastąpi go następny albo RemoveHud.</summary>
+        public static void Summary(Player player, string content, float seconds) =>
+            Show(player, "zcore.summary", 560, content, seconds);
+
         public static void ShowHud(Player player, float position, string content) =>
             Show(player, HudTag, position, content, float.PositiveInfinity);
 
