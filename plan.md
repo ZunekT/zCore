@@ -184,3 +184,111 @@ Numery poniżej odpowiadają drugiej liście propozycji. Wersje oznaczają propo
 - [ ] Po zakończeniu rundy udostępnić w tablecie oś czasu z najważniejszymi momentami, takimi jak przydział specjalizacji, ukończenie kontraktu, zdobycie osiągnięcia i ucieczka.
 - [ ] Pokazać wykres zdobywanego XP, historię zmian salda oraz statystyki współpracy.
 - [ ] Porównać wynik z poprzednimi rundami i przyznać ocenę od D do S+.
+
+## Dodatki z trzeciej listy propozycji
+
+Zachowano numery wybranych punktów. Zakres obejmuje sześć dodatków bez przypisanej wersji wydania. Nazwy rzadkości, szanse poziomów 1–9, progi zakładów i układ sal są propozycjami do testów.
+
+### 6. Album kart kolekcjonerskich
+
+- [ ] Udostępnić karty z paczek i za aktywność w grze. Podzielić album na SCP, personel, pomieszczenia, przedmioty, wydarzenia i edycje limitowane.
+- [ ] Wprowadzić warianty holograficzne. Przechowywać wariant osobno od rzadkości, aby nie zmieniał szansy na poziom 10.
+- [ ] Pokazywać brakujące karty i postęp zestawów. Komplet nagradzać kosmetykiem, animacją lub tytułem. Duplikaty można wymieniać lub rozłożyć na fragmenty.
+- [ ] Losować rzadkość każdej karty z dokładnie 10 poziomów. Poziom 10 ma szansę **0,001%** na pojedyncze losowanie karty. To średnio jedno trafienie na 100 000 losowań, bez gwarancji trafienia po określonej liczbie prób.
+
+| Poziom | Rzadkość | Szansa na kartę | Waga |
+| ---: | --- | ---: | ---: |
+| 1 | Zwykła | 50% | 50000 |
+| 2 | Niezwykła | 25% | 25000 |
+| 3 | Rzadka | 13% | 13000 |
+| 4 | Bardzo rzadka | 7% | 7000 |
+| 5 | Epicka | 3% | 3000 |
+| 6 | Legendarna | 1,4% | 1400 |
+| 7 | Mityczna | 0,45% | 450 |
+| 8 | Anomalna | 0,13% | 130 |
+| 9 | Transcendentna | 0,019% | 19 |
+| 10 | Absolutna | 0,001% | 1 |
+| | **Razem** | **100%** | **100000** |
+
+- [ ] Walidować sumę wag przy wczytywaniu konfiguracji. Przetestować wszystkie 100 000 możliwych wyników losowania, w tym dokładnie jeden wynik poziomu 10. Dla każdej puli zapewnić dostępność kart z każdego poziomu.
+
+### 7. Prywatne schowki
+
+- [ ] Zapewnić magazyn poza rundą na materiały do tworzenia przedmiotów i kolekcje. Umożliwić rozbudowę pojemności, sortowanie, filtrowanie kategorii i wyszukiwanie.
+- [ ] Dodać blokadę przypadkowej sprzedaży i historię wpłat, wypłat oraz zmian liczby przedmiotów.
+- [ ] Udostępnić osobne schowki drużynowe z uprawnieniami do wpłat i wypłat.
+- [ ] Konfigurować osobno, które przedmioty można zabrać do rundy i w jakiej liczbie. Zabezpieczyć przenoszenie stosów przed podwójnym odbiorem przy rozłączeniu.
+
+### 11. Hologramy administracyjne
+
+- [ ] Rozmieszczać w świecie obiekty TextToy z rankingami na żywo, informacjami o serwerze i rundzie, ogłoszeniami, licznikami graczy oraz opisami wydarzeń.
+- [ ] Dodać animowane logo, przyciski interaktywne i automatyczną zmianę stron. Powiązać pozycje hologramów z lokalnymi współrzędnymi schematu ProjectMER.
+- [ ] Udostępnić w Remote Admin polecenia `zcore hologram create`, `edit`, `move`, `rotate`, `delete` i `list`. Zapisywać ustawienia oraz przywracać je po odtworzeniu pomieszczenia.
+- [ ] Oddzielić uprawnienia administratorów od personalizacji własnej postaci na podium z punktu 16.
+
+### 12. Interaktywny samouczek z lektorem
+
+- [ ] Przygotować w ProjectMER osobną salę szkoleniową z brył, stanowisk, oznaczeń TextToy i przejść między etapami. Wejście ma być dostępne w nowym lobby oraz przy pierwszym dołączeniu.
+- [ ] Nagrać polskie kwestie lektora i odtwarzać je przy stanowiskach przez SpeakerToy z obsługą strumienia audio. Zsynchronizować tekst i podświetlenia z nagraniem. Dodać napisy, wyciszenie i powtórzenie kwestii. Ćwiczenie ma działać także bez dostępnego audio.
+- [ ] Sprawdzać rzeczywiste działania uczestnika. W razie pomyłki pokazać wskazówkę i umożliwić ponowienie kroku. Oddzielić postępy i dźwięk równolegle szkolących się osób.
+
+| Stanowisko | Zadanie uczestnika | Warunek przejścia |
+| --- | --- | --- |
+| Recepcja | Otwórz tablet poleceniem `.tablet` i znajdź sklep | Otwarcie właściwej aplikacji |
+| Sklep | Kup przedmiot za szkoleniowe środki | Potwierdzony zakup i odebranie przedmiotu |
+| Specjalizacje | Wybierz specjalizację i użyj przykładowej zdolności | Zarejestrowany wybór oraz poprawne użycie |
+| Sala zadań | Przyjmij i wykonaj kontrakt szkoleniowy | Realizacja celu na stanowisku |
+| Profil | Odbierz i załóż odznakę | Odznaka widoczna na karcie uczestnika |
+| Gildie | Przyjmij próbne zaproszenie i otwórz cele tygodnia | Wejście do przykładowej gildii i sprawdzenie celów |
+| Wyjście | Odbierz podsumowanie i wróć do lobby | Zapis ukończenia oraz jednorazowa nagroda |
+
+- [ ] Użyć odrębnego stanu szkoleniowego, aby próby nie obciążały portfela, nie zmieniały prawdziwego członkostwa w gildii i nie wpływały na rankingi. Po wyjściu odtworzyć profil i ekwipunek.
+- [ ] Zapisać ostatni ukończony etap. Obsłużyć przerwanie, powtórkę, rozłączenie i rozpoczęcie rundy w czasie szkolenia.
+- [ ] Dodać mentorów z nagrodami kosmetycznymi za pomoc nowym graczom.
+
+### 13. Zakłady obserwatorów
+
+- [ ] Udostępnić obserwatorom dokładnie 30 typów zakładów. Stosować wyłącznie punkty obserwatora bez wartości pieniężnej. Można je wymieniać tylko na kosmetyki obserwatora, bez transferu na zCoiny.
+- [ ] Wyświetlać pytania, dla których istnieje jeszcze nierozstrzygnięty wynik. Pokazać stawkę, możliwą nagrodę i czas zamknięcia. Moment zamknięcia wyznacza początek pomiaru dla pytań o przyszłe zdarzenia.
+- [ ] Zamrozić typy przed zdarzeniem. Zwrócić punkty przy anulowaniu rundy lub braku warunków do ustalenia wyniku. Rozliczać każdy zakład tylko raz, także po ponownym połączeniu.
+
+1. Która strona wygra rundę? Fundacja, Chaos, SCP lub remis.
+2. Czy runda przekroczy 15 minut?
+3. Ile osób pozostanie przy życiu na koniec rundy? 0–2, 3–5 lub co najmniej 6.
+4. Czy na końcu rundy przynajmniej jeden SCP będzie nadal aktywny?
+5. Czy co najmniej jedna osoba przetrwa od otwarcia typowania do końca rundy bez śmierci?
+6. Czy liczba żywych ludzi na końcu rundy przewyższy liczbę aktywnych SCP?
+7. Kto ucieknie jako następny? Klasa D, naukowiec lub nikt.
+8. Ile osób ucieknie do końca rundy? 0, 1, 2 lub co najmniej 3.
+9. Czy w ciągu następnych dwóch minut ktoś ucieknie?
+10. Czy od zamknięcia typowania ucieknie więcej naukowców niż osób klasy D?
+11. Czy do końca rundy dojdzie do kolejnej udanej eskorty?
+12. Czy dwie kolejne ucieczki nastąpią w odstępie najwyżej 30 sekund?
+13. Które posiłki przybędą jako następne? MTF, Chaos lub żadne.
+14. Czy kolejna fala posiłków będzie liczyła co najmniej pięć osób?
+15. Czy przed końcem rundy pojawią się jeszcze co najmniej dwie fale posiłków?
+16. Czy obie strony otrzymają jeszcze posiłki w tej rundzie?
+17. Czy w ciągu najbliższych 90 sekund pojawi się fala posiłków?
+18. Czy kolejna fala będzie należeć do tej samej strony co poprzednia?
+19. Który incydent z dostępnej puli rozpocznie się jako następny? Dodać odpowiedź „żaden”.
+20. Czy gracze naprawią łączność przed końcem awarii?
+21. Czy ktoś odbierze tajemniczą przesyłkę przed jej zniknięciem?
+22. Czy choć jeden uczestnik „Ostatniej nadziei” dotrwa do końca wydarzenia?
+23. Czy podczas „Złotej godziny” zostanie zaliczona przynajmniej jedna asysta?
+24. Czy podczas kryzysu ekonomicznego gracze kupią łącznie przynajmniej trzy produkty?
+25. Czy w ciągu najbliższych trzech minut ktoś ukończy kontrakt?
+26. Której rzadkości będzie następny ukończony kontrakt? Zwykły, rzadki, epicki lub żaden.
+27. Czy co najmniej trzech różnych graczy ukończy jeszcze kontrakt w tej rundzie?
+28. Czy ktoś odblokuje sekretne osiągnięcie przy podsumowaniu tej rundy?
+29. Czy gracze przywrócą sojusznikom łącznie co najmniej 100 HP do końca rundy?
+30. Czy na koniec rundy zostanie wyłoniony jeden zwycięzca MVP wsparcia bez remisu?
+
+### 16. Własne lobby 3D i galeria trofeów
+
+- [ ] Po poprawnym załadowaniu własnego lobby usunąć domyślny ekran oczekiwania (Lobby Screen) na czas pobytu w lobby. Odtworzyć standardowy widok przy wyłączeniu modułu lub awarii ładowania.
+- [ ] Zbudować całe lobby z primitives w ProjectMER. Połączyć punkt przybycia, centrum ogłoszeń, interaktywne hologramy, wejście do sali szkoleniowej, galerię i podium. Przenieść odliczanie oraz liczbę graczy na widoczną tablicę TextToy.
+- [ ] Umieścić podium TOP 3, posągi liderów sezonu, puchary gildii, gabloty rzadkich przedmiotów, tablice rekordzistów, ścianę zasłużonych i galerię historycznych zwycięzców. Dodać opisy TextToy, oświetlenie i animacje.
+- [ ] Nad każdym stopniem podium umieścić unoszący się w powietrzu półprzezroczysty model Dummy z rolą gracza. Pod nim pokazać nick, miejsce, nazwę rankingu i wynik. Wykluczyć Dummy z liczby graczy, przydziału ról, statystyk i warunków startu rundy.
+- [ ] Pozwolić osobom zajmującym eksponowane miejsca edytować własny hologram. Udostępnić wybór roli z listy, kolor poświaty i animację unoszenia, podgląd, zapis oraz przywrócenie ustawień domyślnych.
+- [ ] Sprawdzać uprawnienie do konkretnego miejsca przy zapisie i po każdej zmianie rankingu. Preferencje przypisać do osoby, aby nowy lider nie dziedziczył wyglądu poprzednika. Edycja hologramu nie zmienia roli w grze.
+- [ ] Na dwóch klientach sprawdzić, czy wersja gry obsługuje ukrycie Lobby Screen i półprzezroczystość Dummy bez modyfikacji klienta. Zweryfikować dźwięk SpeakerToy, widok po późnym dołączeniu i usuwanie brył, Dummy, tekstów oraz źródeł audio przy starcie rundy.
