@@ -478,3 +478,18 @@ Zachowano numer wybranego punktu.
 - [ ] Przez cały sezon zbierać punkty frakcji dla ludzi i SCP za wygrane rundy, ucieczki, eliminacje i ukończone kontrakty.
 - [ ] Co tydzień strona z większą liczbą punktów dostaje drobną przewagę w jednej strefie, np. dodatkową kartę w szafce. Przewaga nie zmienia statystyk postaci i mieści się w limitach `balance.yml`.
 - [ ] Na koniec sezonu wszyscy członkowie zwycięskiej frakcji dostają tytuł sezonowy. Stan sezonu pokazywać w tablecie i w lobby.
+
+## Licznik broni zTrack
+
+Kosmetyczny licznik eliminacji w stylu StatTrak, pod własną nazwą. Nie zmienia statystyk broni. Ustawienia w `systems/stattrack.yml`. Ceny i limity są punktem wyjścia do testów.
+
+- [ ] Dodać licznik do sklepu jako produkt dostępny przez tablet, `.sklep` i `.kup`. Zakup i nałożenie przechodzą przez obecne potwierdzenie i `pending.yml`.
+- [ ] Nakładać licznik na trzymaną broń przez tablet lub komendę. Licznik przypisać w profilu do typu broni, jeden licznik na typ. Gracz może mieć liczniki na kilku typach.
+- [ ] W każdej rundzie oznaczyć jako broń gracza pierwszy egzemplarz danego typu, który podniesie lub otrzyma przy odrodzeniu, po numerze seryjnym. Licznik kontynuuje wartość z profilu.
+- [ ] Gdy właściciel trzyma swoją broń, pokazywać w HUD nazwę i liczbę eliminacji.
+- [ ] Nazwa do 24 znaków i opis do 80 znaków ustawiane przez `.tablet wpisz`. Pierwsza nazwa bez opłaty, kolejne zmiany płatne. Filtr zakazanych słów przy zapisie, wpis w audycie i reset nazwy w zakładce Admin.
+- [ ] Po podniesieniu cudzej broni z licznikiem pokazać hint z nazwą, opisem, właścicielem i licznikiem. Eliminacje innych graczy tą bronią nie są liczone.
+- [ ] Liczyć tylko eliminacje wrogów zadane tym egzemplarzem przez właściciela. Pomijać zabójstwa sojuszników, Dummy, rozgrzewkę, arenę obserwatorów, turniej i samouczek. Tę samą ofiarę liczyć najwyżej raz lub dwa razy w rundzie.
+- [ ] Przeniesienie licznika na inny typ broni zeruje go albo wymaga dodatkowej opłaty. Wartość zapisywać w profilu przy zapisie rundy.
+- [ ] Opcjonalnie: dodatkowe moduły licznika, np. eliminacje SCP lub trafienia w głowę, o ile EXILED rozróżnia trafienie w głowę.
+- [ ] Sprawdzić na dwóch klientach przypisanie broni po numerze seryjnym przy upuszczeniu, podniesieniu przez inną osobę, śmierci właściciela i rozłączeniu.
