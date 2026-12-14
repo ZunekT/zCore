@@ -524,3 +524,23 @@ Zachowano numery wybranych punktów. Schematy i bryły można podpinać pod grac
 - [ ] Przygotować pakiety dekoracji z brył, oświetlenia i TextToy na święta, Halloween i rocznicę serwera.
 - [ ] Włączać pakiet automatycznie według dat w YAML. Dodać jedną sezonową zmianę zasad, np. prezenty w losowych pomieszczeniach w grudniu.
 - [ ] Wczytywać dekoracje przy starcie rundy partiami, aby uniknąć spadku TPS, i usuwać je po końcu sezonu.
+
+## Dodatki z dwudziestej szóstej listy propozycji
+
+Zachowano numery wybranych punktów. Oba korzystają z podpinania schematów i brył pod gracza z ustawionym wygładzaniem ruchu. Nie zmieniają statystyk postaci.
+
+### 2. Towarzysze
+
+- [ ] Przygotować około 100 towarzyszy w kategoriach: miniatury SCP, drony i roboty, zwierzęta, kule i kształty świetlne, edycje sezonowe oraz edycje gildii i rankingu.
+- [ ] Nadać towarzyszom rzadkość i źródła zdobycia: sklep, skrzynki, Battle Pass, wydarzenia sezonowe, osiągnięcia i nagrody rankingowe.
+- [ ] Każdy towarzysz ma 20 poziomów rozwoju. Doświadczenie zdobywa w rundach rozegranych z nim jako aktywnym. Co 5 poziomów odblokowuje zmianę wyglądu, np. kolor, rozmiar, dodatkowy element lub poświatę. Poziom 20 daje unikalny efekt i ramkę w profilu.
+- [ ] Gracz wybiera jednego aktywnego towarzysza w tablecie, może nadać mu nazwę (filtr zakazanych słów) i oglądać podgląd przed zakupem.
+- [ ] Budować towarzysza z najwyżej około 6 brył podpiętych pod gracza. Animację (krążenie, unoszenie) ograniczyć do jednego obracanego elementu z niską częstotliwością aktualizacji.
+- [ ] Towarzysz nie może zasłaniać widoku właściciela ani blokować przejść. Usuwać go przy śmierci, zmianie roli, wyjściu i końcu rundy. Sprawdzić wydajność przy pełnym serwerze, na którym każdy ma towarzysza.
+- [ ] Katalog towarzyszy, progi poziomów i wygląd na poziomach zapisać w YAML, aby dodawać nowych bez rekompilacji.
+
+### 3. Aura prestiżu
+
+- [ ] Podpinać pod gracza światło (LightSourceToy) w kolorze jego poziomu prestiżu lub ascencji.
+- [ ] Aurę można wyłączyć w ustawieniach gracza. Jest widoczna dla wszystkich, także w ciemności podczas Blackoutu, co jest świadomym kosztem.
+- [ ] Ograniczyć zasięg i jasność światła w YAML, aby nie oślepiało innych graczy i nie rozjaśniało ciemnych stref.
