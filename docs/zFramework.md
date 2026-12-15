@@ -648,3 +648,131 @@ npc.CreateTask("delivery")
 5. Zmierzyć czas obsługi, liczbę nowych tras, przypadki utknięcia, ruch sieciowy i stan po sprzątaniu dla 1, 5, 10 i 20 NPC w granicach limitu serwera. Zweryfikować widoczność dostawy z dwóch klientów.
 
 **Źródła** — [API SCPSLBot](https://github.com/Michaelihc/SCPSLBot/blob/55ccc13956f109e38247d95300d5eca50cf817c8/docs/plugin-api.md), [BotOrders](https://github.com/Michaelihc/SCPSLBot/blob/55ccc13956f109e38247d95300d5eca50cf817c8/SCPSLBot/AI/BotOrders.cs), [BotManager](https://github.com/Michaelihc/SCPSLBot/blob/55ccc13956f109e38247d95300d5eca50cf817c8/SCPSLBot/AI/BotManager.cs), [nawigacja](https://github.com/Michaelihc/SCPSLBot/blob/55ccc13956f109e38247d95300d5eca50cf817c8/docs/navigation.md), [EXILED Player](https://github.com/ExMod-Team/EXILED/blob/v9.15.3/EXILED/Exiled.API/Features/Player.cs), [EXILED Pickup](https://github.com/ExMod-Team/EXILED/blob/v9.15.3/EXILED/Exiled.API/Features/Pickups/Pickup.cs).
+
+## 101. ZFramework.Replay — nagrywanie rund
+
+- [ ] Rejestrować rundę od rozpoczęcia do zakończenia. W nagłówku zapisać ID serwera i rundy, wersje gry, frameworku i formatu, listę dostawców danych, seed, układ pomieszczeń i lokalne układy współrzędnych.
+- [ ] Nadawać każdemu uczestnikowi osobny identyfikator w nagraniu. Zachować historię nicków, kolorów, ról, wejść i wyjść. Rejestrować pozycję, kierunek patrzenia, ruch, animacje dostępne na serwerze, zdrowie, staminę, efekty, ekwipunek oraz interakcje i umiejętności.
+- [ ] Zapisywać stan drzwi, wind, przedmiotów, ciał, świateł, alarmów i zdarzeń rundy. Przewidzieć opcjonalny moduł do odczytu transformacji i zmian schematów ProjectMER. Interwencje administracji umieszczać w wydzielonym strumieniu z kontrolą dostępu.
+- [ ] Oddzielić zdarzenia odtwarzania dźwięków od komunikacji głosowej. Rejestrację głosu domyślnie wyłączyć. Przed jej uruchomieniem ustalić podstawę przetwarzania, informowanie uczestników, uprawnienia i czas przechowywania. Uwzględnić DNT i minimalizację danych.
+
+**Test odbiorowy** — po wyjściu gracza inna osoba zajmuje ten sam slot. Nagranie zachowuje dwie odrębne historie, w tym zmianę nicku pierwszej osoby. Przy ustawieniach domyślnych plik nie zawiera rozmów.
+
+## 102. Odtwarzanie na osobnym serwerze
+
+- [ ] Dodać polecenia konsoli z kontrolą uprawnień. Obsłużyć `.replay list`, `.replay load 18472`, `.replay play`, `.replay pause`, `.replay speed 0.5`, `.replay seek 08:32` i `.replay stop`.
+- [ ] Zweryfikować zgodność mapy, wersji i zasobów. Odtworzyć stan świata i reprezentacje graczy z nickami, wyglądem, rolami i animacjami. Sterować nimi zegarem powtórki z interpolacją ruchu. Przy zmianie roli lub teleportacji przerwać interpolację.
+- [ ] Udostępnić swobodną kamerę, śledzenie z trzeciej osoby, widok z góry, orbitę, ścieżki filmowe i automatyczny wybór ujęć. Dla widoku pierwszoosobowego sprawdzić ograniczenia klienta SCP:SL i oznaczyć elementy rekonstruowane. Udostępniać tylko tryby potwierdzone w testach klienta.
+- [ ] Odizolować instancję od produkcyjnych baz profili, rankingów i integracji. Przy zatrzymaniu zwolnić zasoby, usunąć obiekty oraz wyczyścić stan odtwarzania.
+
+**Test odbiorowy** — dwóch obserwatorów ogląda tę samą chwilę z różnych kamer. Po pauzie i wznowieniu obaj widzą zgodny stan świata. Wczytanie kolejnej rundy nie pozostawia obiektów poprzedniej.
+
+## 103. Oś czasu i sterowanie
+
+- [ ] Wyświetlić ID rundy, liczbę uczestników, wybraną osobę, jej rolę, zdrowie, pokój, czas, prędkość i tryb kamery. Obsłużyć przeskok o 10 sekund i przejście do sąsiedniego zdarzenia.
+- [ ] Dodać prędkości 0,1×, 0,25×, 0,5×, 1×, 2×, 4×, 8× i 16×. Oddzielić zegar nagrania od liczby renderowanych klatek.
+- [ ] Filtrować znaczniki śmierci, zmian ról, ucieczek, respawnów, dekontaminacji, głowicy i zdarzeń pluginów. Zgłoszenia i działania obsługi pokazywać wyłącznie uprawnionym osobom. Kontrolę czasu współdzielonej sesji przypisać prowadzącemu.
+
+**Test odbiorowy** — przeskok do znacznika otwiera właściwy moment również po zmianie prędkości. Widz bez uprawnień nie otrzymuje danych o zgłoszeniach.
+
+## 104. Pełne stany, zmiany i strumień zdarzeń
+
+- [ ] Co 5 sekund zapisywać pełny stan graczy, przedmiotów, encji, drzwi i świata. Indeksować czas oraz położenie każdego pełnego zapisu w pliku.
+- [ ] Pomiędzy zapisami stosować maskę zmienionych pól i stabilne ID obiektów. Uwzględnić powstanie i usunięcie obiektu, rozłączenie oraz przejście między pomieszczeniami. Zdarzeniom nadać monotoniczny czas i numer kolejny rozstrzygający kolejność w tym samym kroku.
+- [ ] Pozyskiwać dane z eventów EXILED i cyklicznego odczytu ruchu. Przy brakujących danych najpierw sprawdzić Harmony Postfix. Każdy konieczny transpiler objąć kontrolą zgodności IL z rozdziałów 5–6. Brak źródła oznaczyć w metadanych nagrania.
+- [ ] Przy przewijaniu odtworzyć najbliższy wcześniejszy pełny stan i zastosować zmiany do wskazanego czasu. Wyciszyć efekty jednorazowe podczas rekonstrukcji i unieważnić starsze zadania przewijania.
+
+**Test odbiorowy** — porównać stan logiczny przy odtwarzaniu ciągłym oraz po przewijaniu w obu kierunkach do tych samych chwil, także dokładnie na granicy pełnego zapisu.
+
+## 105. Format, wydajność i retencja
+
+- [ ] Przygotować wersjonowany format binarny `.zreplay` z niezależnymi blokami i indeksem. Porównać Zstandard z LZ4. Pliki rund grupować według daty, metadane i powiązania klipów utrzymywać w odbudowywalnym `index.db`.
+- [ ] Rozdzielić moduły nagrywania, odtwarzania, kamer, osi czasu, kompresji, serializacji, zapisu, rozszerzeń, uprawnień, zdarzeń, patchy, komend i konfiguracji. Na głównym wątku kopiować potrzebne wartości z gry. Kompresję i zapis obsłużyć w tle z ograniczoną kolejką.
+- [ ] Zacząć od próbkowania ruchu 15 Hz, retencji 7 dni i limitu 20 GB. W razie przeciążenia ograniczyć częstotliwość próbek i oznaczać luki. Gdy brak miejsca na bezpieczny zapis, powiadomić obsługę. Uwzględnić ochronę nagrań spraw z punktu 115.
+- [ ] Zmierzyć czas głównego wątku, TPS, pamięć, głębokość kolejki, liczbę pominiętych próbek, rozmiar i czas przewijania. Dla 40 osób przez 20 minut przy 15 Hz i 24 bajtach na próbkę sam ruch zajmuje około 17,3 MB przed kompresją. Osobno zmierzyć pozostałe strumienie.
+
+**Test odbiorowy** — porównać tę samą sesję z wyłączonym nagrywaniem i z oboma kodekami. Zasymulować wolny dysk, brak miejsca i przerwany zapis. Zweryfikować odzyskanie pełnych bloków oraz widoczne ostrzeżenie o niekompletności.
+
+## 106. Replay API dla pluginów
+
+- [ ] Udostępnić `Replay.Current.AddMarker`, `Replay.Current.RecordEvent` i `IReplayProvider` z identyfikatorem, wersją schematu oraz metodami `Capture` i `Restore`. Obsłużyć odrębne uprawnienia do odczytu poszczególnych strumieni.
+- [ ] Używać kontraktów z rozdziału 7. Rozdzielić zdarzenia nagrania od zdarzeń właściwej rozgrywki. Odtworzenie zakupu lub odebrania przepustki może zmienić prezentację w powtórce. Wykluczyć ponowne pobranie monet, dodanie XP, wydanie nagrody i wysłanie powiadomienia.
+- [ ] Wprowadzić zdarzenia `ReplayRecordingStarted`, `ReplayRecordingStopped`, `ReplaySnapshotCaptured`, `ReplayMarkerAdded`, `ReplaySaved`, `ReplayLoading`, `ReplayLoaded`, `ReplayStarted`, `ReplayPaused`, `ReplayResumed`, `ReplaySeeking`, `ReplaySeeked`, `ReplaySpeedChanged`, `ReplayFinished` i `ReplayUnloaded`.
+- [ ] Pominąć nieobsługiwany opcjonalny strumień z ostrzeżeniem. Nieznany format wymaganych danych powinien zatrzymać ładowanie z czytelnym komunikatem o wersji.
+
+**Test odbiorowy** — plugin rejestruje zakup i znacznik. Po trzykrotnym przewinięciu przez zakup oryginalne saldo, XP, historia i liczba wysłanych wiadomości pozostają bez zmian.
+
+## 107. Instant Replay — klipy z ostatnich sekund
+
+- [ ] Utrzymywać w RAM bufor cykliczny na 30–120 sekund oraz pełny stan potrzebny do rozpoczęcia odtwarzania od początku wybranego fragmentu.
+- [ ] Dodać `.replay saveclip 60` z kontrolą uprawnień, zakresem czasowym i identyfikatorem rundy. Przy krótszej historii wskazać faktycznie dostępny czas.
+- [ ] Zapisywać klip w tle z zachowaniem spójnego zakresu i ograniczeniem pamięci. Współdzielić bloki pomiędzy nakładającymi się zleceniami.
+
+**Test odbiorowy** — klip zaczynający się między pełnymi zapisami poprawnie pokazuje gracza w jadącej windzie i daje się otworzyć niezależnie od pliku rundy.
+
+## 108. Nagrania powiązane ze zgłoszeniami
+
+- [ ] Po przyjęciu zgłoszenia zabezpieczyć domyślnie 90 sekund historii i kolejne 30 sekund. Przy starcie sprawdzić zgodność bufora z konfiguracją. Jeśli historia jest krótsza, odnotować brakujący zakres.
+- [ ] Przypisać klip do ID sprawy, czasu zgłoszenia, rundy, uczestników, powodu i powiązanych zdarzeń. Oddzielić dane osoby zgłaszającej od widoku dostępnego uczestnikom.
+- [ ] Przy wielu zgłoszeniach współdzielić materiał i zachować osobne uprawnienia do każdej sprawy. Zakończenie rundy zamyka nagranie na ostatniej dostępnej klatce. Poinformować obsługę o wyniku zapisu.
+
+**Test odbiorowy** — dwa zgłoszenia tuż przed końcem rundy otrzymują właściwe znaczniki i informację o skróconym materiale. Kolejna runda nie trafia do klipu.
+
+## 109. Edytor powtórek
+
+- [ ] Zapisywać wybór fragmentów, napisy, ścieżki kamery, tempo, ukrywanie HUD i anonimizację nicków w oddzielnym projekcie powiązanym z wersją źródła.
+- [ ] Sprawdzić możliwość eksportu filmu przez dedykowanego klienta renderującego i FFmpeg. Osobno kontrolować dostęp do obrazu, dźwięku i danych uczestników przy eksporcie.
+- [ ] Przygotować podgląd projektu oraz weryfikację dostępności materiałów przed renderowaniem. Wyłączać prywatne znaczniki z eksportu publicznego.
+
+**Test odbiorowy** — po zapisaniu i ponownym otwarciu projektu wynik zachowuje cięcia, napisy i anonimowe nicki. Suma kontrolna nagrania źródłowego pozostaje identyczna.
+
+## 110. Cinematic Director — automatyczne podsumowanie rundy
+
+- [ ] Wybierać zdarzenia według wag, zachować kontekst przed i po każdym z nich oraz łączyć nakładające się fragmenty. Ograniczyć powtarzanie ujęć tej samej osoby.
+- [ ] Generować projekt z punktu 109 o konfigurowalnej długości, domyślnie 30 sekund, z przejściami, podpisami, statystykami i opcjonalną muzyką z dopuszczonej biblioteki.
+- [ ] Przy braku dogodnego ustawienia kamery wybrać bezpieczne ujęcie zastępcze. Stosować zasady prywatności właściwe dla odbiorcy podsumowania.
+
+**Test odbiorowy** — zarówno krótka, jak i pełna runda tworzą projekt mieszczący się w dostępnej historii. W podsumowaniu dla graczy nie pojawiają się dane zgłoszeń.
+
+## 111. Mapy aktywności
+
+- [ ] Agregować czas przebywania w pomieszczeniach, trasy, zagęszczenie, interakcje z przedmiotami i miejsca potencjalnego utknięcia. Rozróżnić osoby grające, obserwatorów i przerwy w próbkowaniu.
+- [ ] Grupować wyniki według wersji mapy, typu pomieszczenia i lokalnych współrzędnych. Pokazać wielkość próby. Oddzielać niezgodne warianty geometrii.
+- [ ] Umożliwić filtrowanie po zakresie rund, trybie i czasie. Ograniczyć udostępnianie danych z małych grup i indywidualnych tras.
+
+**Test odbiorowy** — odwiedzenie tego samego typu sali w dwóch różnych orientacjach na mapie daje zgodne położenie na zbiorczym rzucie pomieszczenia.
+
+## 112. Web Replay Viewer — przeglądarka powtórek
+
+- [ ] Wykorzystać Remote API z rozdziału 40. W pierwszej wersji wyświetlać rzut 2D, pomieszczenia, pozycje uczestników, ich role, kierunki patrzenia, wybraną osobę i oś czasu.
+- [ ] Pobierać dane w blokach czasowych. Po stronie serwera ograniczać zakres dostępu do rund, danych osobowych, znaczników i strumieni. Ponownie sprawdzać uprawnienia przy kolejnych żądaniach.
+- [ ] Po sprawdzeniu widoku 2D ocenić koszt wariantu 3D w Three.js z własnymi uproszczonymi modelami pomieszczeń.
+
+**Test odbiorowy** — wskazana chwila w przeglądarce i na serwerze powtórek pokazuje zgodne pozycje. Osoba bez uprawnień nie otrzymuje prywatnych danych także w odpowiedzi API.
+
+## 113. Porównywanie rund
+
+- [ ] Zestawiać dwie rundy lub grupy rund według czasu od startu bądź wspólnego zdarzenia. Wyświetlać długości etapów, trasy, statystyki uczestników, specjalizacje, przedmioty, XP i walutę.
+- [ ] Zachować identyfikatory wersji ustawień balansu, trybu, mapy i zCore. Porównywać wskaźniki na minutę aktywności i na uczestnika obok wartości całkowitych.
+- [ ] Wskazywać różnice w liczbie graczy, długości obserwacji i kompletności danych. Oznaczać brak pomiaru oddzielnie od wartości zerowej.
+
+**Test odbiorowy** — dwie rundy o różnej długości przy takim samym tempie zdobywania XP pokazują różne sumy oraz zgodne XP na minutę.
+
+## 114. Biblioteka powtórek
+
+- [ ] Udostępnić listę zakończonych rund przez konsolę i przeglądarkę z punktu 112. Filtrować po dacie, ID rundy, własnej roli i czasie trwania.
+- [ ] Pozwolić graczowi otwierać dostępne rundy, zapisywać zakładki i udostępniać dozwolone fragmenty przez wygasające, odwoływalne odnośniki. Uprawnienia odbiorcy sprawdzać także przy otwarciu.
+- [ ] Oddzielić bibliotekę gracza od materiałów administracyjnych. Zastosować opóźnienie publikacji i reguły anonimizacji. Po wygaśnięciu źródła oznaczyć niedostępne pozycje.
+
+**Test odbiorowy** — uczestnik otwiera swoją zakończoną rundę. Odbiorca linku widzi wyłącznie udostępniony zakres, a po cofnięciu dostępu kolejne żądanie zostaje odrzucone.
+
+## 115. Integralność i ochrona nagrań
+
+- [ ] Obliczać sumy kontrolne bloków oraz podpisywać spis bloków, kolejność, metadane i identyfikator wersji klucza. Weryfikować podpis przy otwarciu i eksporcie. Oznaczać pliki odzyskane po awarii oraz zakres uszkodzeń.
+- [ ] Rejestrować odczyty, eksporty, udostępnienia i zmiany ochrony z identyfikatorem osoby, czasem i powiązaną sprawą. Oddzielić uprawnienia do nicków, głosu, spraw i zarządzania retencją.
+- [ ] Chronić materiały otwartych spraw przed automatycznym czyszczeniem. Zapisać powód i termin przeglądu ochrony. Przy kilku sprawach zwolnić ochronę po ustaniu ostatniego powiązania wymagającego zachowania materiału.
+- [ ] Ustalić osobną retencję komunikacji głosowej i danych identyfikujących. Przygotować niezależne strumienie z własnymi podpisami, aby prawidłowe usunięcie jednego nie unieważniało pozostałych.
+
+**Test odbiorowy** — zmiana lub zamiana kolejności bloków zostaje wykryta. Automatyczne czyszczenie pomija chroniony klip, a planowe wygaśnięcie strumienia głosu pozostawia weryfikowalny zapis świata.
+
+**Kolejność wdrożenia powtórek** — zacząć od krótkiej rundy z dwiema osobami, drzwiami, windą i zmianą roli. Zweryfikować zgodność zapisu i odtwarzania na osobnej instancji, izolację danych oraz koszt nagrywania. Następnie wdrożyć przewijanie, API, kontrolę dostępu, ochronę plików i obsługę zgłoszeń. Po tych testach rozszerzyć narzędzia o bibliotekę, edycję, wizualizacje i analizy.
