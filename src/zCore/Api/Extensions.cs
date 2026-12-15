@@ -8,14 +8,17 @@ namespace zCore.API
 {
     public abstract class Extension
     {
+        internal static bool ValidId(string id) => id != null && Regex.IsMatch(id, @"^[a-z0-9][a-z0-9._-]{1,63}\z");
+
         protected Extension(string id, string name)
         {
-            if (id == null || !Regex.IsMatch(id, @"^[a-z0-9][a-z0-9._-]{1,63}$") || string.IsNullOrWhiteSpace(name))
+            if (!ValidId(id) || string.IsNullOrWhiteSpace(name))
                 throw new ArgumentException("Niepoprawne ID lub nazwa.");
             Id = id;
             Name = name;
         }
 
+        internal string InstanceKey { get; } = Guid.NewGuid().ToString("N");
         public string Id { get; }
         public string Name { get; }
     }
@@ -25,18 +28,21 @@ namespace zCore.API
         private readonly Dictionary<string, T> entries = new();
         private bool closed;
         internal Registry() { }
-        public IReadOnlyList<T> Items => entries.Values.ToArray();
+        private IReadOnlyList<T> snapshot;
+        public IReadOnlyList<T> Items => snapshot ??= Array.AsReadOnly(entries.Values.ToArray());
+        internal T Find(string id) => id != null && entries.TryGetValue(id, out var item) ? item : null;
 
         public IDisposable Register(T extension)
         {
             if (closed) throw new ObjectDisposedException(nameof(Registry<T>));
             if (extension == null) throw new ArgumentNullException(nameof(extension));
             entries.Add(extension.Id, extension);
-            return new Handle(() => entries.Remove(extension.Id));
+            snapshot = null;
+            return new Handle(() => { entries.Remove(extension.Id); snapshot = null; });
         }
 
         internal bool Has(T item) => item != null && entries.TryGetValue(item.Id, out var current) && current == item;
-        internal void Close() { closed = true; entries.Clear(); }
+        internal void Close() { closed = true; entries.Clear(); snapshot = null; }
 
         private sealed class Handle : IDisposable
         {

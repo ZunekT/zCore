@@ -21,8 +21,11 @@ namespace zCore.Features
 
         public ItemType Item { get; set; } = ItemType.None;
 
+        internal API.PassPrize Extension { get; set; }
+
         public string Describe()
         {
+            if (Extension != null) return $"{Ui.Safe(Extension.Name)} • {Coins} zCoin";
             List<string> parts = new List<string>();
 
             if (Coins > 0)
@@ -41,7 +44,7 @@ namespace zCore.Features
         }
 
         /// <summary>Pod tym kluczem profil pamięta odebraną nagrodę.</summary>
-        public string GetKey() => Premium ? $"{Tier}p" : Tier.ToString();
+        public string GetKey() => Extension != null ? "api:" + Extension.Id : Premium ? $"{Tier}p" : Tier.ToString();
     }
 
     /// <summary>Battle pass: XP zdobyte w sezonie odblokowuje kolejne poziomy z nagrodami.</summary>
@@ -66,11 +69,24 @@ namespace zCore.Features
 
         public int GetTier(PlayerProfile profile) => (int)Math.Min(MaxTier, profile.SeasonXp / Math.Max(1, config.PassXpPerTier));
 
+        internal IEnumerable<PassReward> Rewards(PlayerProfile profile)
+        {
+            foreach (var reward in config.BattlePassRewards) yield return reward;
+            var api = profiles.Extensions;
+            if (!profile.IsPersistent || api == null) yield break;
+            var prizes = api.PassPrizes.Items;
+            if (prizes.Count == 0) yield break;
+            int max = MaxTier;
+            foreach (var prize in prizes)
+                if (prize.Tier <= max && api.WithinCap(prize.Coins))
+                    yield return new PassReward { Extension = prize, Coins = prize.Coins, Tier = prize.Tier, Premium = prize.Premium };
+        }
+
         public List<PassReward> GetAvailable(PlayerProfile profile)
         {
             int tier = GetTier(profile);
 
-            return config.BattlePassRewards
+            return Rewards(profile)
                 .Where(r => r.Tier > 0 && r.Tier <= tier && (!r.Premium || profile.HasPremiumPass) && !profile.ClaimedRewards.Contains(r.GetKey()))
                 .OrderBy(r => r.Tier)
                 .ToList();
@@ -124,6 +140,14 @@ namespace zCore.Features
 
             foreach (PassReward reward in GetAvailable(profile))
             {
+                if (reward.Extension != null)
+                {
+                    if (profiles.Extensions?.Claim(profile, reward.Extension, GetTier(profile), profile.Season) == true)
+                        claimed.Add(reward);
+                    else itemProblem = "Nie udało się zatwierdzić nagrody API.";
+                    continue;
+                }
+
                 if (reward.Item != ItemType.None)
                 {
                     if (!Shop.CanUseInRound(player, Audience.Human, config.PassItemsAvailableAfter, out string problem) || !Shop.CanReceiveItem(player, out problem))
@@ -147,7 +171,9 @@ namespace zCore.Features
 
             if (claimed.Count > 0)
             {
-                levels.GiveXp(player, claimed.Sum(r => r.Xp), "battle pass", false);
+                int xp = claimed.Sum(r => r.Xp);
+                if (xp > 0 && !levels.GiveXp(player, xp, "battle pass", false))
+                    itemProblem = "Przyznanie XP zostało anulowane.";
                 profiles.Save(profile);
             }
 
@@ -161,12 +187,16 @@ namespace zCore.Features
                 return;
 
             List<PassReward> rewards = GetAvailable(profile);
-            long coins = wallet.Change(profile, rewards.Sum(r => (long)r.Coins), "Nieodebrane nagrody battle passa");
+            long coins = 0;
+            foreach (var reward in rewards.Where(r => r.Extension != null))
+                if (profiles.Extensions?.Claim(profile, reward.Extension, GetTier(profile), profile.Season) == true)
+                    coins += reward.Coins;
+            coins += wallet.Change(profile, rewards.Where(r => r.Extension == null).Sum(r => (long)r.Coins), "Nieodebrane nagrody battle passa");
             int points = rewards.Sum(r => r.SkillPoints);
             int xp = rewards.Sum(r => r.Xp);
 
             profile.BonusSkillPoints += points;
-            levels.ApplyXp(profile, xp);
+            if (!levels.TryApplyXp(profile, xp, "nieodebrane nagrody battle passa", out _)) xp = 0;
 
             if (coins > 0 || points > 0 || xp > 0)
                 profile.Notices.Add($"Nieodebrane nagrody battle passa z poprzedniego sezonu: {coins} zCoin, {xp} XP, punkty umiejętności: {points}");

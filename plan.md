@@ -120,12 +120,14 @@ Punktem wyjścia jest [zCore 2.0.0](README.md) i [lokalne API w zCore.dll](docs/
 
 ## 11. API 2.0
 
-- [ ] Zachować lokalne API EXILED w jednej bibliotece `zCore.dll`.
-- [ ] Udostępnić innym pluginom rejestrację własnych przedmiotów, podklas i reliktów.
-- [ ] Dodać rejestrację walut, produktów sklepowych i nagród Battle Passa.
-- [ ] Udostępnić rejestrację elementów HUD i zakładek administracyjnych.
-- [ ] Umożliwić dodawanie osiągnięć i minigier.
-- [ ] Dodać zdarzenia, które rozszerzenie może anulować przed wykonaniem operacji, w tym `BuyingProduct`, `GrantingXp`, `JoiningGuild` i `CompletingContract`.
+Wdrożono w 2.1.0-preview.3. [Dokumentacja i przykład](docs/API.md) opisują jedyny interfejs API 2.0. Mechanikę przedmiotów, podklas, reliktów i minigier dostarczają rozszerzenia. Wbudowana zawartość z kolejnych etapów pozostaje osobnym zadaniem.
+
+- [x] Zachować lokalne API EXILED w jednej bibliotece `zCore.dll`.
+- [x] Udostępnić innym pluginom rejestrację własnych przedmiotów, podklas i reliktów.
+- [x] Dodać rejestrację walut, produktów sklepowych i nagród Battle Passa.
+- [x] Udostępnić rejestrację elementów HUD i zakładek administracyjnych.
+- [x] Umożliwić dodawanie osiągnięć i minigier.
+- [x] Dodać zdarzenia, które rozszerzenie może anulować przed wykonaniem operacji, w tym `BuyingProduct`, `GrantingXp`, `JoiningGuild` i `CompletingContract`.
 
 ## 12. Optymalizacja i infrastruktura
 

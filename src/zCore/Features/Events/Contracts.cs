@@ -145,6 +145,12 @@ namespace zCore.Features
         {
             var p = plugin.Profiles.Get(player);
             if (a.Declined || a.Done || p?.IsPersistent != true) return;
+            var external = a.External;
+            int tier = a.Tier;
+            bool swapped = a.Swapped;
+            if (!plugin.Api.CanComplete(p, a.Name, tier, external?.Id) || a.Declined || a.Done ||
+                a != Get(p.UserId) || a.Swapped != swapped || a.Tier != tier || a.External != external ||
+                (external != null && !plugin.Api.Contracts.Has(external))) return;
             a.Done = true;
             p.Career.Contracts++;
             p.IsDirty = true;

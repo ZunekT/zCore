@@ -65,7 +65,7 @@ namespace zCore.Features
             {
                 var tag = service.Invitation(p);
                 if (tag != null) rows.Add(new Entry("join" + tag, "Dołącz do " + tag, "", () =>
-                    service.Join(p) ? "Dołączono" : "Zaproszenie wygasło", true));
+                    service.Join(p) ? "Dołączono" : "Nie udało się dołączyć do gildii", true));
                 string input = panel.Entry ?? "";
                 rows.Add(new Entry("new" + input, "Utwórz gildię", $"{plugin.Config.GuildPrice} zC", () =>
                 {
@@ -100,11 +100,14 @@ namespace zCore.Features
         {
             var rows = new List<Entry>();
             if (!IsAdmin(player)) return rows;
+            if (panel.Page.StartsWith("api/", StringComparison.Ordinal)) return ExtensionAdmin(player, panel.Page);
             switch (panel.Page)
             {
                 case "":
                     foreach (var tab in new[] { "Ekonomia", "Gracze", "Wydarzenia", "Kody", "Wydajność", "Audyt", "Konfiguracja" })
                         rows.Add(Link(panel, tab));
+                    foreach (var extension in plugin.Api.AdminTabs.Items)
+                        rows.Add(Link(panel, extension.Name, "api/" + extension.InstanceKey));
                     break;
                 case "Wydajność":
                     rows.Add(Info("Czasy w ms • wybierz moduł"));

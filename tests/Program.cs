@@ -106,6 +106,7 @@ try
     Version2Checks.Run(Path.Combine(root, "v2"), c, Check);
     PersistenceChecks.Run(Path.Combine(root, "persistence"), Check);
     TabletChecks.Run(Path.Combine(root, "tablet"), Check);
+    ApiChecks.Run(Path.Combine(root, "api"), Check);
     Console.WriteLine($"{passed} checks passed");
 }
 finally { Directory.Delete(root, true); }

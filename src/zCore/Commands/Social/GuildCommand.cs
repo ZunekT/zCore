@@ -49,7 +49,7 @@ namespace zCore.Commands
                     response = "Wysłano zaproszenie.";
                     return true;
                 case "dolacz":
-                    response = "Brak aktualnego zaproszenia lub miejsc.";
+                    response = "Nie udało się dołączyć do gildii. Sprawdź zaproszenie i wolne miejsca.";
                     if (!service.Join(p)) return false;
                     response = "Dołączono do gildii.";
                     return true;

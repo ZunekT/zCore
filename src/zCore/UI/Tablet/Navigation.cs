@@ -289,6 +289,8 @@ namespace zCore.Features
                 return;
             }
             string title = panel.Page.Length == 0 ? panel.Tabs[panel.Tab] : panel.Page.Split('/').Last();
+            if (panel.Tabs[panel.Tab] == "Admin" && panel.Page.StartsWith("api/", StringComparison.Ordinal))
+                title = plugin.Api.AdminTabs.Items.FirstOrDefault(x => x.InstanceKey == title)?.Name ?? "Rozszerzenie";
             if (panel.Tabs[panel.Tab] == "Rozwój" && Enum.TryParse(title, out SkillBranch branch))
                 title = SkillTree.GetName(branch);
             if (title == "Tytul") title = "Tytuł";

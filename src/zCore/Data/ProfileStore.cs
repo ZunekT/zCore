@@ -37,6 +37,7 @@ namespace zCore.Data
             Saved += p => IndexAwards(p.UserId, p.Achievements);
         }
 
+        internal API.CoreApi Extensions { get; set; }
         internal event Action<PlayerProfile> Saved;
         /// <summary>Wywoływane raz po wczytaniu profilu do pamięci.</summary>
         public event Action<PlayerProfile> Loaded;

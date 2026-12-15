@@ -296,7 +296,11 @@ namespace zCore.Commands
                 return false;
             }
 
-            plugin.Levels.GiveXp(target, (int)amount, "od administracji", false);
+            if (!plugin.Levels.GiveXp(target, (int)amount, "od administracji", false))
+            {
+                response = "Przyznanie XP zostało anulowane.";
+                return false;
+            }
             plugin.Achievements.Check(target);
             plugin.Profiles.Save(profile);
 

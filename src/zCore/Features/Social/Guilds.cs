@@ -242,6 +242,8 @@ namespace zCore.Features
             var tag = Invitation(p);
             if (tag == null || !groups.TryGetValue(tag, out var g) || !p.IsPersistent ||
                 Of(p) != null || g.Members.Count >= config.GuildSize) return false;
+            if (profiles.Extensions?.CanJoin(p, tag) == false || Invitation(p) != tag ||
+                !groups.TryGetValue(tag, out var current) || current != g || Of(p) != null) return false;
             var next = g.Copy();
             next.Members.Add(p.UserId);
             next.Log(p.Nickname + " • dołącza");

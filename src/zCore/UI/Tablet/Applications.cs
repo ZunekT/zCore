@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Exiled.API.Features;
-using zCore.API;
 using zCore.Data;
 
 namespace zCore.Features
@@ -108,6 +107,11 @@ namespace zCore.Features
                         else rows.Add(Info(tier.Name, $"{plugin.Achievements.GetProgress(p, path.Stat)}/{tier.Goal}",
                             $"{path.Stat} • nagroda {c.Reward(tier.Reward)} zC"));
                     }
+                    if (p.IsPersistent)
+                        foreach (var entry in plugin.Api.Achievements.Items)
+                            if (plugin.Api.WithinCap(entry.Coins))
+                                rows.Add(Info(entry.Name, p.Career.ExtensionAchievements.Contains("api:" + entry.Id)
+                                    ? "✓" : $"+{entry.Coins} zC"));
                     if (c.SecretsEnabled)
                         foreach (var secret in RoundReport.Secrets)
                             rows.Add(Info(p.Secrets.Contains(secret.Key) ? secret.Value : "Sekret  /  ? ? ?", p.Secrets.Contains(secret.Key) ? "✓" : "—"));
@@ -145,15 +149,7 @@ namespace zCore.Features
                     rows.Add(Info("Motywy • zakładka Wygląd"));
                     break;
                 case "Aplikacje":
-                    foreach (var app in plugin.Api.Tablet.Items.Where(x => CoreApi.Safe(() => x.Available(player), false)))
-                    {
-                        var detail = CoreApi.Safe(() => app.Read(player), "Aplikacja niedostępna");
-                        rows.Add(new Entry(app.Id, app.Name, "›", () =>
-                            plugin.Api.Tablet.Has(app) && CoreApi.Safe(() => app.Available(player), false) && app.Activate != null
-                                ? CoreApi.Safe(() => app.Activate(player), "Błąd aplikacji") : detail, app.Activate != null, detail));
-                    }
-                    if (rows.Count == 0) rows.Add(Info("Brak dodatkowych aplikacji"));
-                    break;
+                    return p.IsPersistent ? ExtensionActions(player, panel) : new() { Info("Wymagany trwały profil") };
                 case "Admin": return AdminEntries(player, panel);
             }
             return rows;
@@ -208,11 +204,14 @@ namespace zCore.Features
                     panel.Editor = new TabletKeyboard("");
                     return null;
                 }));
+                if (p.IsPersistent && (plugin.Api.Currencies.Items.Count > 0 || plugin.Api.Products.Items.Count > 0))
+                    rows.Add(Link(panel, "Dodatki"));
                 rows.Add(Link(panel, "Koszyk", value: $"{panel.Cart.Count}/{Basket.Limit}"));
                 foreach (var category in new[] { "Ekwipunek", "Efekty", "Ulepszenia", "SCP", "Ulubione", "Promocje" })
                     rows.Add(Link(panel, category));
                 return rows;
             }
+            if (panel.Page == "Dodatki") return ExtensionShop(player, p);
             if (panel.Page == "Koszyk") return CartEntries(player, p, panel);
             if (panel.Page == "Szukaj")
                 rows.Add(new Entry("edit-query", "Szukaj • " + (panel.Entry ?? "wszystko"), "Edytuj", () =>

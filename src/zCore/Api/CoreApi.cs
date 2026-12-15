@@ -36,37 +36,16 @@ namespace zCore.API
         public string Guild { get; }
     }
 
-    public sealed class RewardService
-    {
-        private readonly ProfileStore store;
-        private readonly Wallet wallet;
-        private readonly int max;
-        internal bool Closed;
-        internal RewardService(ProfileStore store, Wallet wallet, int max)
-        {
-            this.store = store;
-            this.wallet = wallet;
-            this.max = max;
-        }
-
-        public bool TryGrant(Player player, int coins, string operationId) =>
-            !Closed && player != null && player.IsConnected && Apply(store.Get(player), coins, operationId);
-
-        internal bool Apply(PlayerProfile p, int amount, string key)
-        {
-            if (Closed || p == null || !p.IsPersistent || amount <= 0 || amount > max || key == null) return false;
-            return store.RecordReceipt(p, key, wallet, amount);
-        }
-    }
-
-    public sealed class CoreApi
+    public sealed partial class CoreApi
     {
         public static CoreApi Current => Plugin.Instance?.Api;
-        public int Version => 1;
+        public int Version => 2;
         public Registry<TabletApp> Tablet { get; } = new();
         public Registry<Contract> Contracts { get; } = new();
         public Registry<RoundEvent> Events { get; } = new();
-        public RewardService Rewards { get; }
+        private readonly Wallet wallet;
+        private readonly int cap;
+        private bool closed;
         public event Action<Player, ProfileView> ProfileChanged;
         private readonly ProfileStore store;
         private readonly HashSet<string> changed = new();
@@ -74,14 +53,15 @@ namespace zCore.API
         internal CoreApi(ProfileStore store, Wallet wallet, int cap)
         {
             this.store = store;
-            Rewards = new RewardService(store, wallet, cap);
+            this.wallet = wallet;
+            this.cap = cap;
+            store.Extensions = this;
             store.Saved += Saved;
         }
 
         public ProfileView Read(Player player)
         {
-            if (Rewards.Closed || player == null || !player.IsConnected) return null;
-            var p = store.Get(player);
+            var p = Resolve(player);
             return p?.IsPersistent == true ? new ProfileView(p) : null;
         }
 
@@ -117,7 +97,9 @@ namespace zCore.API
         {
             store.Saved -= Saved;
             ProfileChanged = null;
-            Rewards.Closed = true;
+            closed = true;
+            CloseExtensions();
+            if (store.Extensions == this) store.Extensions = null;
             Tablet.Close();
             Events.Close();
             Contracts.Close();

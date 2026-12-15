@@ -162,6 +162,12 @@ namespace zCore.Features
             if (profile == null)
                 return;
 
+            var api = profiles.Extensions;
+            if (profile.IsPersistent && api != null)
+                foreach (var entry in api.Achievements.Items)
+                    if (api.UnlockAchievement(profile, player, entry))
+                        Ui.Notify(player, Hints.Gold, "OSIĄGNIĘCIE", $"{Ui.Safe(entry.Name)}  +{entry.Coins} zCoin");
+
             foreach (UnlockedAchievement unlocked in Unlock(profile))
             {
                 string title = unlocked.TierNumber > 1 ? "OSIĄGNIĘCIE EWOLUOWAŁO" : "OSIĄGNIĘCIE";

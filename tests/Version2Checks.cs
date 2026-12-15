@@ -23,7 +23,7 @@ internal static class Version2Checks
         var handle = api.Tablet.Register(app);
         bool duplicate = false;
         try { api.Tablet.Register(app); } catch (ArgumentException) { duplicate = true; }
-        check(api.Version == 1 && duplicate && api.Tablet.Items.Count == 1, "unique API registration");
+        check(api.Version == 2 && duplicate && api.Tablet.Items.Count == 1, "unique API registration");
         handle.Dispose();
         using var next = api.Tablet.Register(app);
         handle.Dispose();
@@ -31,10 +31,10 @@ internal static class Version2Checks
         using var scenario = api.Events.Register(new RoundEvent("demo.event", "Event", () => {}, () => {}, 800));
         using var contract = api.Contracts.Register(new Contract("demo.test", "Cel", _ => true, _ => false));
         check(api.Events.Items.Single().Seconds == 600 && api.Contracts.Items.Count == 1, "extension limits");
-        check(!api.Rewards.Apply(dnt, 5, "demo:1") && !api.Rewards.Apply(p, 101, "demo:1") &&
-            !api.Rewards.Apply(p, 0, "demo:1") && !api.Rewards.Apply(p, 5, "bad key"), "API grant validation");
-        check(api.Rewards.Apply(p, 10, "demo:1") && !api.Rewards.Apply(p, 10, "demo:1") &&
-            api.Rewards.Apply(q, 10, "demo:1") && p.Coins == 10, "API grant once per profile");
+        check(!api.GrantCoins(dnt, 5, "demo:1") && !api.GrantCoins(p, 101, "demo:1") &&
+            !api.GrantCoins(p, 0, "demo:1") && !api.GrantCoins(p, 5, "bad key"), "API grant validation");
+        check(api.GrantCoins(p, 10, "demo:1") && !api.GrantCoins(p, 10, "demo:1") &&
+            api.GrantCoins(q, 10, "demo:1") && p.Coins == 10, "API grant once per profile");
         var snapshot = new ProfileView(p);
         check(snapshot.Coins == 10 && snapshot.MasteryPoints == 0 && snapshot.Level == p.Level, "profile snapshot");
         bool reserved = false;
@@ -42,7 +42,7 @@ internal static class Version2Checks
         catch (ArgumentException) { reserved = true; }
         check(reserved, "API event ID cannot shadow a built-in scenario");
         api.Close();
-        check(!api.Rewards.Apply(p, 1, "demo:2") && api.Tablet.Items.Count + api.Events.Items.Count +
+        check(!api.GrantCoins(p, 1, "demo:2") && api.Tablet.Items.Count + api.Events.Items.Count +
             api.Contracts.Items.Count == 0, "API teardown");
 
         var settings = Path.Combine(root, "systems");
@@ -128,7 +128,7 @@ internal static class Version2Checks
         var restoredApi = new CoreApi(restored, wallet, 100);
         var a = restored.Get("alpha", "Alfa", false);
         var b = restored.Get("beta", "Beta", false);
-        check(!restoredApi.Rewards.Apply(a, 10, "demo:1") && a.Coins == 50 && a.Career.Reputation == 1 &&
+        check(!restoredApi.GrantCoins(a, 10, "demo:1") && a.Coins == 50 && a.Career.Reputation == 1 &&
             Mastery.Level(c, a, "straznik") == 50, "API receipts and career after restart");
         check(restoredGuilds.Of(b).Owner == b.UserId && shared.Owned(b) && restoredGuilds.Leave(b) &&
             !restoredGuilds.Top(2).Any(), "guild reload and dissolution");

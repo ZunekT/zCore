@@ -37,7 +37,7 @@ internal static class PersistenceChecks
             }
             store.Unload(id, true);
             var anon = store.Get(id, "PrivateNick", true);
-            check(!anon.IsPersistent && anon != old && !api.Rewards.Apply(anon, 2, "audit:test"),
+            check(!anon.IsPersistent && anon != old && !api.GrantCoins(anon, 2, "audit:test"),
                 id + " exit followed by DNT isolates profile and blocks rewards");
             check(store.Get(id, "PrivateNick", true) == anon && !store.GetRanking(RankingType.Coins).Any(x => x.UserId == id),
                 id + " DNT cache and ranking");
@@ -189,16 +189,16 @@ internal static class PersistenceChecks
         store = new ProfileStore(dir);
         var api = new CoreApi(store, wallet, 100);
         p = store.Get("sample", "Player", false);
-        check(!api.Rewards.Apply(p, 5, "demo:1") && !api.Rewards.Apply(p, 5, "demo:2000") &&
+        check(!api.GrantCoins(p, 5, "demo:1") && !api.GrantCoins(p, 5, "demo:2000") &&
             p.Career.Receipts.Count == 0 && p.Career.ReceiptCount == 2000 &&
             !File.ReadAllText(Path.Combine(dir, "sample.yml")).Contains("demo:1"), "migrate 2000 receipts outside regular saves");
         var block = Path.Combine(root, "pending.yml.tmp");
         Directory.CreateDirectory(block);
-        check(!api.Rewards.Apply(p, 10, "new:1") && p.Coins == 0 && p.Career.ReceiptCount == 2000, "API failed commit rolls back key and balance");
+        check(!api.GrantCoins(p, 10, "new:1") && p.Coins == 0 && p.Career.ReceiptCount == 2000, "API failed commit rolls back key and balance");
         Directory.Delete(block);
-        check(api.Rewards.Apply(p, 10, "new:1") && p.Coins == 10 && !api.Rewards.Apply(p, 10, "new:1"), "API grant retries once");
+        check(api.GrantCoins(p, 10, "new:1") && p.Coins == 10 && !api.GrantCoins(p, 10, "new:1"), "API grant retries once");
         File.Delete(Path.Combine(root, "receipts", "sample.txt"));
-        check(!api.Rewards.Apply(p, 10, "new:1") && p.Coins == 10, "missing receipt ledger fails closed");
+        check(!api.GrantCoins(p, 10, "new:1") && p.Coins == 10, "missing receipt ledger fails closed");
     }
 
     private static void ResetChecks(string root, Action<bool, string> check)

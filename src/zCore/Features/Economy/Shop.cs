@@ -123,6 +123,14 @@ namespace zCore.Features
                 return false;
             }
 
+            var api = profiles.Extensions;
+            if (api?.ObservesPurchases == true && (!api.CanBuy(profile, product.Id, price) ||
+                profile.Coins < price || GetPurchaseCount(profile, product) != count || GetPrice(profile, product) != price))
+            {
+                response = "Zakup anulowany. Nie pobrano zCoinów.";
+                return false;
+            }
+
             // Produkt jest wydawany przed pobraniem zapłaty, więc nieudany zakup nic nie kosztuje.
             bool delivered = product.IsPermanent()
                 ? TryDeliverPermanent(player, profile, product, out response)

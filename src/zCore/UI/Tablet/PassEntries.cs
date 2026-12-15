@@ -20,7 +20,7 @@ namespace zCore.Features
                 rows.Add(Info($"Sezon {p.Season} • {plugin.Seasons.TimeLeftText}", $"{level}/{pass.MaxTier}",
                     $"Postęp sezonu • {p.SeasonXp} XP"));
                 if (ready.Count > 0)
-                    rows.Add(new Entry("pass/" + p.Season + "/" + string.Join(",", ready.Select(x => x.GetKey())),
+                    rows.Add(new Entry("pass/" + p.Season + "/" + string.Join(",", ready.Select(x => x.Extension?.InstanceKey ?? x.GetKey())),
                         "Odbierz nagrody", ready.Count.ToString(), () =>
                         {
                             int claimed = pass.Claim(player, p, out var error).Count;
@@ -36,7 +36,7 @@ namespace zCore.Features
             }
 
             bool premium = panel.Page == "Ścieżka premium";
-            foreach (var reward in c.BattlePassRewards.Where(x => x.Tier > 0 && x.Premium == premium).OrderBy(x => x.Tier))
+            foreach (var reward in pass.Rewards(p).Where(x => x.Tier > 0 && x.Premium == premium).OrderBy(x => x.Tier))
             {
                 string state = p.ClaimedRewards.Contains(reward.GetKey()) ? "Odebrano" :
                     reward.Tier > level ? "Blokada" : premium && !p.HasPremiumPass ? "Premium" : "Gotowe";

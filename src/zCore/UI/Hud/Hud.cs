@@ -116,6 +116,7 @@ namespace zCore.Features
                 if (free > 0) details.Add($"+{free} pkt");
                 int streak = plugin.Streaks.Get(p.UserId);
                 if (streak > 1 && PlayerSettings.Show(player, 4)) details.Add($"Seria  ×{streak}");
+                if (p.IsPersistent) plugin.Api.AppendHud(player, details);
                 if (plugin.Incidents.Name != null) details.Add(Ui.Safe(plugin.Incidents.Status));
                 if (plugin.XpEvent.IsActive) details.Add($"XP ×{plugin.XpEvent.Multiplier:0.##}");
                 if (plugin.RoundEvents.Current != RoundEventType.None) details.Add(RoundEvents.GetName(plugin.RoundEvents.Current));

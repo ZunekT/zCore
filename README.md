@@ -1,4 +1,4 @@
-# zCore 2.1.0-preview.2
+# zCore 2.1.0-preview.3
 
 Plugin do SCP: Secret Laboratory. Kompilacja Release dla .NET Framework 4.8, EXILED 9.15.3, LabAPI 1.1.7 i RueI 3.1.2. Testy automatyczne obejmują logikę poza grą. Przed włączeniem na głównym serwerze sprawdź wygląd i sterowanie z dwoma klientami.
 
@@ -6,7 +6,10 @@ Plugin do SCP: Secret Laboratory. Kompilacja Release dla .NET Framework 4.8, EXI
 
 ## Zakres wersji testowej
 
-Drugi etap wersji 2.1 dodaje klikalny Tablet 3.0 do zmian w zapisie danych, wydajności i kartach graczy. Publiczne API ma nadal wersję 1. Numer kompilacji to 2.1.0.2. Zachowano wersję zestawu .NET 2.0.0.0 dla istniejących rozszerzeń.
+Wersja 2.1.0-preview.3 udostępnia wyłącznie API 2.0. Zainstaluj jedną bibliotekę `zCore.dll` w wersji 2.1.0.3. Rozszerzenia skompiluj ponownie z referencją do nowego zestawu 2.1.0.0. Instrukcję migracji i przykład znajdziesz w [dokumentacji API](docs/API.md).
+
+- **Aplikacje** grupują przedmioty, podklasy, relikty i minigry z zainstalowanych rozszerzeń. **Sklep → Dodatki** pokazuje ich waluty i zakupy na stałe. Pozycje pojawiają się po rejestracji przez inny plugin.
+- Rozszerzenia mogą dodawać nagrody do Battle Passa, osiągnięcia, elementy rozszerzonego HUD i zakładki w panelu Admin. Mogą też anulować zakup, przyznanie XP, przyjęcie zaproszenia do gildii lub ukończenie kontraktu.
 
 - Przy pierwszym starcie plugin przenosi gildie z `guilds.yml` do osobnych plików `guilds/guild-TAG.yml`. Oryginał pozostaje jako kopia sprzed migracji. Od tego momentu źródłem danych jest katalog `guilds/`. Nie usuwaj go, nawet po rozwiązaniu ostatniej gildii.
 - Przy wczytywaniu profilu stare klucze nagród API przechodzą do `receipts/`. Zachowaj katalog razem z profilami. W razie braku wymaganych kluczy plugin wstrzymuje kolejne wypłaty API dla danego gracza.
@@ -154,6 +157,8 @@ Na serwerze testowym otwórz tablet na jednym z dwóch klientów. Sprawdź prywa
 Sprawdź też warunki kontraktu przy zmianie roli, oddanie głosu po rundzie, odebranie uprawnienia administratorowi przy otwartym panelu i przerwanie każdego z incydentów w połowie czasu.
 
 
-### Próby w grze dla preview.2
+### Próby w grze dla preview.3
+
+Podłącz [przykład StarClub](docs/examples/StarClub.cs) z własnego pluginu EXILED. Odbierz powitanie w Aplikacjach. Na poziomie 1 sprawdź odrzucenie zakupu odznaki i zachowanie salda. Na poziomie 2 kup ją w Sklepie i porównaj oba tryby HUD. Po ponownym połączeniu sprawdź własność odznaki. Przy otwartym potwierdzeniu wyłącz rozszerzenie i sprawdź, czy akcja została zablokowana. Sprawdź widoczność zakładek administracyjnych z uprawnieniami i po ich cofnięciu.
 
 Sprawdź na dwóch klientach prywatność obiektów i audio, również po późnym dołączeniu. Porównaj środek, narożniki i krawędzie klawiszy na ekranie. Sprawdź sygnały naciśnięcia i puszczenia F7, wpisywanie z ustawień serwera, wysoki ping, przeszkodę, cofnięcie uprawnień w otwartym panelu i przerwanie zakupu po zużyciu rabatu. Porównaj TPS i ruch Mirror dla 0, 1, 5 i 10 otwartych paneli. Po 100 otwarciach i zamknięciach policz pozostałe obiekty i głośniki.

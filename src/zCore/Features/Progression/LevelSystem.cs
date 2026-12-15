@@ -63,6 +63,20 @@ namespace zCore.Features
         /// <summary>Dodaje XP do profilu i zwraca zCoiny zdobyte na checkpointach. Zero tylko przelicza LVL, np. po zmianie wymagań w configu.</summary>
         public long ApplyXp(PlayerProfile profile, long amount)
         {
+            TryApplyXp(profile, amount, "bezpośrednie XP", out long reward);
+            return reward;
+        }
+
+        internal bool TryApplyXp(PlayerProfile profile, long amount, string reason, out long reward)
+        {
+            reward = 0;
+            if (amount > 0 && profiles.Extensions?.CanGrant(profile, amount, reason) == false) return false;
+            reward = ApplyApprovedXp(profile, amount);
+            return true;
+        }
+
+        private long ApplyApprovedXp(PlayerProfile profile, long amount)
+        {
             if (amount < 0 || IsMaxLevel(profile))
                 return 0;
 
@@ -87,12 +101,12 @@ namespace zCore.Features
             return total;
         }
 
-        public void GiveXp(Player player, int amount, string reason, bool withBonuses = true)
+        public bool GiveXp(Player player, int amount, string reason, bool withBonuses = true)
         {
             PlayerProfile profile = profiles.Get(player);
 
-            if (profile == null || amount <= 0)
-                return;
+            if (profile == null || amount <= 0 || profiles.Extensions?.CanGrant(profile, amount, reason) == false)
+                return false;
 
             long gained = withBonuses ? ApplyBonuses(profile, amount) : amount;
 
@@ -101,11 +115,11 @@ namespace zCore.Features
                 Earned?.Invoke(player, profile, gained);
 
             if (IsMaxLevel(profile))
-                return;
+                return true;
 
             int oldLevel = profile.Level;
             int oldPoints = GetSkillPoints(profile);
-            long reward = ApplyXp(profile, gained);
+            long reward = ApplyApprovedXp(profile, gained);
 
             if (profile.Level > oldLevel)
             {
@@ -127,6 +141,7 @@ namespace zCore.Features
             {
                 Hints.AddFeed(player, Hints.Blue, $"+{gained} XP", reason);
             }
+            return true;
         }
 
         public bool TryPrestige(PlayerProfile profile, out string error)

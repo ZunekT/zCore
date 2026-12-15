@@ -128,6 +128,9 @@ namespace zCore.Data
             c.SpecialtyRounds = new(SpecialtyRounds);
             c.Training = new(Training);
             c.Alternative = new(Alternative);
+            c.ExtensionBalances = new(ExtensionBalances);
+            c.ExtensionProducts = new(ExtensionProducts);
+            c.ExtensionAchievements = new(ExtensionAchievements);
             c.Receipts = new(Receipts);
             c.Favorites = new(Favorites);
             c.Rounds = new(Rounds);

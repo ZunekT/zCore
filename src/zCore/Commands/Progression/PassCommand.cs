@@ -66,7 +66,7 @@ namespace zCore.Commands
 
             if (claimed.Count == 0)
             {
-                response = itemProblem == null ? "Nie masz nic do odebrania." : $"Przedmiotów nie można teraz odebrać: {itemProblem}";
+                response = itemProblem == null ? "Nie masz nic do odebrania." : $"Nie udało się odebrać nagród: {itemProblem}";
                 return false;
             }
 
@@ -74,7 +74,7 @@ namespace zCore.Commands
             lines.AddRange(claimed.Select(r => $"  {Ui.Muted($"Poziom {r.Tier}:")} {Ui.Good(r.Describe())}"));
 
             if (itemProblem != null)
-                lines.Add($"\n{Ui.Bad($"Przedmioty czekają dalej: {itemProblem}")}");
+                lines.Add($"\n{Ui.Bad(itemProblem)}");
 
             response = string.Join("\n", lines);
             return true;
@@ -96,7 +96,7 @@ namespace zCore.Commands
                 Ui.Section(all ? "Wszystkie nagrody" : "Najbliższe nagrody"),
             };
 
-            IEnumerable<IGrouping<int, PassReward>> tiers = plugin.Config.BattlePassRewards.Where(r => r.Tier > 0).GroupBy(r => r.Tier).OrderBy(g => g.Key);
+            IEnumerable<IGrouping<int, PassReward>> tiers = pass.Rewards(profile).Where(r => r.Tier > 0).GroupBy(r => r.Tier).OrderBy(g => g.Key);
 
             if (!all)
                 tiers = tiers.Where(g => g.Key > tier).Take(Preview);

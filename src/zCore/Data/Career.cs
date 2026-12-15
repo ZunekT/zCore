@@ -14,6 +14,9 @@ namespace zCore.Data
     {
         public Dictionary<string, int> Training { get; set; } = new();
         public List<string> Alternative { get; set; } = new();
+        public Dictionary<string, long> ExtensionBalances { get; set; } = new();
+        public HashSet<string> ExtensionProducts { get; set; } = new();
+        public HashSet<string> ExtensionAchievements { get; set; } = new();
         public int ReceiptCount { get; set; }
         public List<string> Receipts { get; set; } = new();
         public List<string> Favorites { get; set; } = new();
@@ -50,6 +53,9 @@ namespace zCore.Data
             Training ??= new();
             Alternative ??= new();
             GuildCredits ??= new();
+            ExtensionBalances ??= new();
+            ExtensionProducts ??= new();
+            ExtensionAchievements ??= new();
             Receipts ??= new();
             Favorites ??= new();
             Rounds ??= new();
