@@ -505,3 +505,65 @@ features:
 - [ ] Rozróżnić ukończenie, wygaśnięcie i reset przez `BattlePassCompleted`, `BattlePassExpired` i `BattlePassReset`. Zachować historię poprzedniej edycji i określić zasady obsługi nieodebranych nagród.
 
 **Test odbiorowy** — gracz ma dwie aktywne przepustki z nagrodą o tym samym ID na poziomie 5. Może odebrać obie po jednej sztuce. Wygaśnięcie przepustki wydarzenia nie zeruje postępu sezonowego.
+
+## 66. Party API — grupy graczy
+
+- [ ] Udostępnić tworzenie grupy, zaproszenia z terminem ważności, limit miejsc, status gotowości, lidera i przekazanie przywództwa. Obsłużyć grupy publiczne, prywatne i dostępne dla znajomych.
+- [ ] Zapewnić wspólne dołączanie do rozgrywki i przekazywanie składu do innych pluginów. Zmiana składu unieważnia potwierdzenia gotowości. Przy odejściu lidera wybrać następcę albo rozwiązać pustą grupę.
+- [ ] Przez Multi-Server API utrzymywać jedno ID grupy i wersję składu. Dla wspólnych zadań i nagród zapisywać listę uprawnionych uczestników w chwili rozliczenia. Zapobiegać ponownej wypłacie po przejściu na inny serwer.
+- [ ] Publikować `PartyCreating`, `PartyCreated`, `PartyInviting`, `PartyJoining`, `PartyJoined`, `PartyMemberLeft`, `PartyReadyChanged`, `PartyLeaderChanged` i `PartyDisbanded`.
+
+**Test odbiorowy** — dwie osoby na różnych serwerach przyjmują zaproszenie na ostatnie miejsce. Dołącza jedna z nich. Po wyjściu lidera pozostaje jeden następca, a gracze ponownie potwierdzają gotowość.
+
+## 67. Friends API — znajomi i prywatność
+
+- [ ] Obsłużyć zaproszenia, akceptację, odrzucenie, wycofanie, usunięcie znajomego, prywatne ulubione i blokowanie użytkowników. Przyjąć jedną relację dla pary kont, niezależnie od kierunku zaproszenia.
+- [ ] Udostępnić status obecności i zaproszenia do wspólnej gry. Wyświetlać aktualny serwer wyłącznie za zgodą gracza. Po zablokowaniu użytkownika natychmiast wstrzymać zaproszenia oraz ujawnianie mu obecności i lokalizacji.
+- [ ] Rejestrować wspólne rundy, poziom znajomości, rocznice oraz osiągnięcia pary. Ustalić minimalny udział w rundzie i liczyć jej ID tylko raz. Respektować DNT oraz zasady przechowywania danych.
+- [ ] Stosować identyczne reguły widoczności w tablecie, Remote API i sieci serwerów. Publikować `FriendRequestSent`, `FriendRequestAccepted`, `FriendRemoved`, `FriendBlocked` i `FriendshipLevelReached` tylko dla uprawnionych odbiorców.
+
+**Test odbiorowy** — po wycofaniu zgody na pokazywanie serwera znajomy nie odczyta lokalizacji ani z tabletu, ani z API. Blokada unieważnia oczekujące zaproszenie również na drugiej instancji.
+
+## 69. Ranked API — rozgrywki rankingowe
+
+- [ ] Rejestrować osobne rankingi dla trybów gry z własnymi progami, algorytmem Elo, Glicko-2 lub implementacją pluginu, liczbą meczów kwalifikacyjnych i zasadami sezonu.
+- [ ] Ustalić obsługę rozłączeń, powrotów, remisów i anulowanych meczów. Zapisać skład, wynik, wersję algorytmu i zmianę punktów każdego gracza pod wspólnym `MatchId`. Zatwierdzać wynik meczu raz dla całej sieci.
+- [ ] Udostępnić historię, awanse, degradacje i klasyfikację końcową przez Statistics API oraz Custom Leaderboards API. Nagrody sezonowe rozliczać na zamkniętej klasyfikacji przez Reward API.
+- [ ] Publikować `PlacementCompleted`, `RatingChanged`, `RankPromoted`, `RankDemoted` i `RankedSeasonClosed`. Oddzielić rangę gracza od miejsca w tabeli.
+
+Przykładowa konfiguracja startowa przewiduje 1000 punktów i pięć meczów kwalifikacyjnych. Progi są konfigurowalne.
+
+| Ranga | Punkty |
+|---|---:|
+| Iron | 0–499 |
+| Bronze | 500–799 |
+| Silver | 800–1099 |
+| Gold | 1100–1399 |
+| Platinum | 1400–1699 |
+| Diamond | 1700–1999 |
+| Master | 2000–2299 |
+| Grandmaster | 2300–2599 |
+| Elite | 2600–2999 |
+| Ascendant | 3000+ |
+
+**Test odbiorowy** — po rozłączeniu i powrocie gracza serwer dwukrotnie przesyła wynik piątego meczu. Kwalifikacja kończy się raz, a historia zawiera jedną zmianę punktów. Anulowany mecz nie zmienia rankingu.
+
+## 70. Tournament API — turnieje
+
+- [ ] Udostępnić turnieje automatyczne i prowadzone przez administratora. Obsłużyć pojedynczą i podwójną eliminację, system każdy z każdym, system szwajcarski oraz ligę punktową.
+- [ ] Rejestrować uczestników indywidualnych i drużyny z Party API. Zapewnić potwierdzenie obecności, zamknięcie składów, rozstawienie, wolne losy, zasady walkowerów i rozstrzyganie remisów.
+- [ ] Generować drabinkę lub pary, przydzielać dostępne instancje serwera i zatwierdzać wyniki pod unikalnym ID meczu. Po awarii odtworzyć ostatni zatwierdzony etap. Korekty administracyjne zapisywać w audycie.
+- [ ] Udostępnić historię i widok wyników w tablecie, na stronie oraz w integracji z Discordem. Rozliczyć pulę nagród raz po zatwierdzeniu końcowej klasyfikacji.
+- [ ] Publikować `TournamentRegistrationOpened`, `TeamCheckedIn`, `BracketGenerated`, `TournamentMatchAssigned`, `TournamentMatchCompleted`, `TeamAdvanced` i `TournamentCompleted`.
+
+**Test odbiorowy** — w turnieju podwójnej eliminacji dla 16 drużyn po pięciu graczy pierwsza porażka przenosi drużynę do dolnej drabinki. Ponowne odebranie tego samego wyniku po restarcie nie powoduje drugiej porażki ani kolejnego awansu przeciwnika.
+
+## 77. Voting API — głosowania
+
+- [ ] Rejestrować pytanie, opcje, czas trwania, zakres, kryteria uczestnictwa, minimalną frekwencję i zasady remisów. Obsłużyć pojedynczy i wielokrotny wybór, tak lub nie, porządkowanie preferencji oraz głosowanie tajne.
+- [ ] Obsłużyć głosowania lokalne, gildyjne i międzyserwerowe. Określić zbiór uprawnionych do obliczania frekwencji, limit wskazań, możliwość zmiany głosu i metodę zliczania preferencji.
+- [ ] W głosowaniu tajnym oddzielić potwierdzenie udziału od treści karty. Nie publikować powiązania głosującego z wyborem w eventach, logach ani Remote API. Wyniki na żywo udostępniać zgodnie z regułami danej ankiety.
+- [ ] Zachować historię wyników. Po osiągnięciu wymaganej frekwencji wywołać zarejestrowaną akcję zwycięskiej opcji raz, po ponownej walidacji jej dostępności. Obsłużyć brak kworum i anulowanie.
+- [ ] Publikować `VoteStarting`, `VoteStarted`, `BallotAccepted`, `VoteEnded`, `VoteCancelled` i `VoteResultApplied`. Głosowanie nad trybem przekazuje wynik do Custom GameMode API.
+
+**Test odbiorowy** — gracz oddaje głos na serwerze A i przechodzi na B. Ponowna próba nie zwiększa liczby kart. Po zamknięciu głosowania wynik jest stosowany raz. Wariant bez kworum pozostawia bieżące ustawienia.
