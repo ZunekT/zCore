@@ -2,11 +2,19 @@ using System.Collections.Generic;
 
 namespace zCore.Data
 {
+    public sealed class GuildCredit
+    {
+        public string Tag { get; set; }
+        public int Season { get; set; }
+        public long LocalTicks { get; set; }
+    }
+
     // Dodatki 2.0 pozostają w jednym dokumencie z saldem i ekwipunkiem gracza.
-    public sealed class Career
+    public sealed partial class Career
     {
         public Dictionary<string, int> Training { get; set; } = new();
         public List<string> Alternative { get; set; } = new();
+        public int ReceiptCount { get; set; }
         public List<string> Receipts { get; set; } = new();
         public List<string> Favorites { get; set; } = new();
         public List<string> Rounds { get; set; } = new();
@@ -24,13 +32,19 @@ namespace zCore.Data
         public bool Compact { get; set; }
         public bool HideHud { get; set; }
         public int HudAnchor { get; set; }
+        public List<GuildCredit> GuildCredits { get; set; } = new();
+        public int FreeResetSeason { get; set; }
         public int Contracts { get; set; }
 
         public void Normalize()
         {
             if (HudAnchor < 0 || HudAnchor > 2) HudAnchor = 0;
+            Showcase ??= new();
+            Roles ??= new();
+            SpecialtyRounds ??= new();
             Training ??= new();
             Alternative ??= new();
+            GuildCredits ??= new();
             Receipts ??= new();
             Favorites ??= new();
             Rounds ??= new();

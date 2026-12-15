@@ -55,6 +55,6 @@ Funkcje wyświetlające dane i sprawdzające warunki mogą być wywoływane wiel
 
 ## Zapis nagród
 
-Klucz operacji ma 3–96 znaków ASCII z zestawu liter, cyfr i `._:-`. Wybierz stabilny identyfikator nagrody i używaj go również przy ponowieniu. Ten sam klucz zadziała osobno dla każdego gracza. Saldo i identyfikator są zatwierdzane razem. Klucze pozostają w profilu, więc unikaj tworzenia nowej operacji przy każdym odświeżeniu widoku. Przywrócenie profilu z kopii cofa też listę odebranych nagród. Po takim przywróceniu porównaj ją z historią transakcji.
+Klucz operacji ma 3–96 znaków ASCII z zestawu liter, cyfr i `._:-`. Wybierz stabilny identyfikator nagrody i używaj go również przy ponowieniu. Ten sam klucz zadziała osobno dla każdego gracza. Saldo i identyfikator są zatwierdzane razem. Od 2.1.0-preview.1 klucze są przechowywane oddzielnie w `receipts/`. Przywrócenie samego profilu z kopii zachowuje późniejsze potwierdzenia. Porównaj saldo z historią transakcji, zanim ręcznie wyrównasz różnicę. Przy przenoszeniu serwera kopiuj cały katalog danych. Używaj jednego klucza na zdarzenie, także po restarcie.
 
 API działa wewnątrz procesu serwera. Limit dotyczy jednej operacji. Zainstalowane pluginy muszą pochodzić z zaufanego źródła.

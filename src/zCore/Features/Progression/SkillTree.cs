@@ -166,22 +166,35 @@ namespace zCore.Features
             return true;
         }
 
+        public int ResetPrice(PlayerProfile profile) =>
+            profile.Season > 0 && profile.Career.FreeResetSeason != profile.Season ? 0 : config.SkillResetPrice;
+
         public bool TryReset(PlayerProfile profile, out string error)
         {
             error = null;
-
+            int price = ResetPrice(profile);
             if (GetSpent(profile) == 0)
                 error = "Nie masz wydanych punktów.";
-            else if (profile.Coins < config.SkillResetPrice)
-                error = $"Reset kosztuje {config.SkillResetPrice} zCoin, a masz {profile.Coins}.";
+            else if (profile.Coins < price)
+                error = $"Reset kosztuje {price} zCoin, a masz {profile.Coins}.";
+            if (error != null) return false;
 
-            if (error != null)
-                return false;
+            var previous = profile.Skills;
+            int lastReset = profile.Career.FreeResetSeason;
+            profile.Skills = new();
+            profile.Career.FreeResetSeason = profile.Season;
+            if (!profile.IsPersistent)
+            {
+                wallet.Change(profile, -price, "Reset umiejętności");
+                return true;
+            }
+            if (price == 0 ? profiles.Commit(new[] { profile })
+                : wallet.Settle(profiles, "Reset umiejętności", null, null, (profile, -price))) return true;
 
-            profile.Skills.Clear();
-            wallet.Change(profile, -config.SkillResetPrice, "Reset umiejętności");
-            profiles.Save(profile);
-            return true;
+            profile.Skills = previous;
+            profile.Career.FreeResetSeason = lastReset;
+            error = "Błąd zapisu. Punkty i saldo pozostają bez zmian.";
+            return false;
         }
 
         public bool TrySaveSet(PlayerProfile profile, int slot, string name, out string error)

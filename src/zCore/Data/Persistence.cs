@@ -12,17 +12,41 @@ namespace zCore.Data
         private string Root => Path.GetDirectoryName(directory);
         private string Journal => Path.Combine(Root, "pending.yml");
 
+        internal static string GuildFile(string tag)
+        {
+            if (string.IsNullOrEmpty(tag) || tag.Length < 2 || tag.Length > 5 ||
+                tag.Any(c => !(c >= 'A' && c <= 'Z' || c >= '0' && c <= '9')))
+                throw new InvalidDataException("Nieprawidłowy tag gildii.");
+            return "guild-" + tag + ".yml";
+        }
+
         // Operacje obejmujące kilka plików. Powtórzenie tych samych obrazów po restarcie jest bezpieczne.
-        private void Recover()
+        internal void Recover()
         {
             if (!File.Exists(Journal)) return;
             var files = deserializer.Deserialize<Dictionary<string, string>>(File.ReadAllText(Journal));
             foreach (var file in files)
             {
-                if (file.Key != "guilds.yml" && file.Key != "codes.yml" && file.Key != "lottery.yml" && !file.Key.StartsWith("player:", StringComparison.Ordinal))
-                    throw new InvalidDataException("Nieznany wpis w pending.yml.");
-                string path = file.Key == "guilds.yml" || file.Key == "codes.yml" || file.Key == "lottery.yml"
-                    ? Path.Combine(Root, file.Key) : GetPath(file.Key.Substring("player:".Length));
+                string path;
+                if (file.Key is "guilds.yml" or "codes.yml" or "lottery.yml" or "season.yml")
+                    path = Path.Combine(Root, file.Key);
+                else if (file.Key.StartsWith("guild:", StringComparison.Ordinal))
+                {
+                    path = Path.Combine(Root, "guilds", GuildFile(file.Key.Substring(6)));
+                    if (file.Value == string.Empty)
+                    {
+                        File.Delete(path);
+                        continue;
+                    }
+                }
+                else if (file.Key.StartsWith("receipts:", StringComparison.Ordinal))
+                {
+                    path = ReceiptPath(file.Key.Substring("receipts:".Length));
+                    Directory.CreateDirectory(Path.GetDirectoryName(path));
+                }
+                else if (file.Key.StartsWith("player:", StringComparison.Ordinal))
+                    path = GetPath(file.Key.Substring("player:".Length));
+                else throw new InvalidDataException("Nieznany wpis w pending.yml.");
                 AtomicFile.Write(path, file.Value);
             }
             File.Delete(Journal);
@@ -31,6 +55,7 @@ namespace zCore.Data
         internal bool Commit(PlayerProfile[] players, string stateName = null, string state = null)
         {
             if (players.Any(p => !p.IsPersistent)) return false;
+            foreach (var p in players) FinishWrite(p.UserId);
             try
             {
                 Recover();
@@ -60,6 +85,7 @@ namespace zCore.Data
         public void Backup(int days, DateTime today)
         {
             if (days <= 0 || lastBackup == today.Date) return;
+            FinishWrite();
             try
             {
                 Recover();
@@ -92,7 +118,7 @@ namespace zCore.Data
             if (args.Length != 3 || args[2] != "tak" || !DateTime.TryParseExact(args[0], "yyyy-MM-dd",
                 CultureInfo.InvariantCulture, DateTimeStyles.None, out _)) return false;
             string id = args[1];
-            if (IsLoaded(id) || Player.List.Any(p => p.UserId == id)) return false;
+            if (IsLoaded(id) || deferred.ContainsKey(id) || Player.List.Any(p => p.UserId == id)) return false;
             try
             {
                 Recover();
@@ -103,6 +129,7 @@ namespace zCore.Data
                 if (File.Exists(target)) File.Copy(target, target + "." + DateTime.UtcNow.Ticks + ".bak");
                 AtomicFile.Write(target, File.ReadAllText(source));
                 ranking[id] = new RankingEntry(p, config);
+                IndexAwards(id, p.Achievements);
                 response = $"Przywrócono profil {id} z {args[0]}.";
                 Log.Info(response);
                 return true;

@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Text.RegularExpressions;
 using Exiled.API.Features;
 using zCore.Data;
 using zCore.Features;
@@ -55,12 +54,8 @@ namespace zCore.API
 
         internal bool Apply(PlayerProfile p, int amount, string key)
         {
-            if (Closed || p == null || !p.IsPersistent || amount <= 0 || amount > max || key == null ||
-                !Regex.IsMatch(key, @"^[a-zA-Z0-9._:-]{3,96}$") || p.Career.Receipts.Contains(key)) return false;
-            p.Career.Receipts.Add(key);
-            if (wallet.Settle(store, "API • " + key, null, null, (p, amount))) return true;
-            p.Career.Receipts.Remove(key);
-            return false;
+            if (Closed || p == null || !p.IsPersistent || amount <= 0 || amount > max || key == null) return false;
+            return store.RecordReceipt(p, key, wallet, amount);
         }
     }
 

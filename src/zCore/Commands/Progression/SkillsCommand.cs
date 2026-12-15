@@ -96,7 +96,7 @@ namespace zCore.Commands
 
             if (args.Length < 2 || !string.Equals(args[1], "tak", StringComparison.OrdinalIgnoreCase))
             {
-                response = $"Reset odda Ci wszystkie punkty ({plugin.Skills.GetSpent(profile)}) i kosztuje {Ui.Coins(plugin.Config.SkillResetPrice)}. Potwierdzenie: {Ui.Highlight(".umiejetnosci reset tak")}";
+                response = $"Reset odda Ci wszystkie punkty ({plugin.Skills.GetSpent(profile)}) i kosztuje {Ui.Coins(plugin.Skills.ResetPrice(profile))}. Potwierdzenie: {Ui.Highlight(".umiejetnosci reset tak")}";
                 return true;
             }
 
@@ -169,7 +169,7 @@ namespace zCore.Commands
             lines.Add(Ui.Command(".umiejetnosci lista", "wszystkie umiejętności"));
             lines.Add(Ui.Command(".umiejetnosci zapisz [1-3] [nazwa]", "zapisuje obecny układ punktów"));
             lines.Add(Ui.Command(".umiejetnosci zestaw [1-3]", "wczytuje zapisany układ za darmo"));
-            lines.Add(Ui.Command(".umiejetnosci reset", $"oddaje punkty za {plugin.Config.SkillResetPrice} zCoin"));
+            lines.Add(Ui.Command(".umiejetnosci reset", $"oddaje punkty za {plugin.Skills.ResetPrice(profile)} zCoin"));
             lines.Add(Ui.Command(".ulti", $"umiejętność ostateczna (teraz: {ultimate})"));
             return string.Join("\n", lines);
         }

@@ -19,7 +19,9 @@ namespace zCore.Features
         private readonly ProfileStore profiles;
         private readonly Wallet wallet;
         private readonly BattlePass pass;
+        private readonly ISerializer writer = new SerializerBuilder().Build();
         private State state;
+        public int PendingCount => state.Pending.Count;
 
         public Seasons(Config config, string path, ProfileStore profiles, Wallet wallet, BattlePass pass)
         {
@@ -32,6 +34,7 @@ namespace zCore.Features
             Load();
             profiles.Season = Number;
             profiles.Loaded += Sync;
+            Resume();
         }
 
         public int Number => state.Number;
@@ -55,32 +58,49 @@ namespace zCore.Features
         /// <summary>Wywoływane między rundami, żeby sezon nie zmienił się graczom w trakcie gry.</summary>
         public void CheckEnd()
         {
-            if (HasEnd && TimeLeft <= TimeSpan.Zero)
-                End();
+            Resume();
+            if (PendingCount == 0 && HasEnd && TimeLeft <= TimeSpan.Zero)
+                TryEnd();
         }
 
         /// <summary>Kończy sezon, nagradza najlepszych i zaczyna następny.</summary>
-        public void End()
+        public void End() => TryEnd();
+
+        public bool TryEnd()
         {
-            List<RankingEntry> ranking = profiles.GetRanking(RankingType.Season);
+            if (PendingCount > 0) return false;
+            var ranking = profiles.GetRanking(RankingType.Season);
             int finished = Number;
-
-            // Nowy sezon jest zapisywany przed nagrodami, żeby awaria w trakcie nie wypłaciła ich drugi raz.
-            state = new State { Number = finished + 1, StartedAtUtcTicks = DateTime.UtcNow.Ticks };
-            Save();
-            profiles.Season = Number;
-
+            var next = new State { Number = checked(finished + 1), StartedAtUtcTicks = DateTime.UtcNow.Ticks };
             for (int i = 0; i < ranking.Count; i++)
             {
-                if (config.SeasonRewards.TryGetValue(i + 1, out int reward))
-                    Reward(ranking[i], finished, i + 1, config.Reward(reward));
+                if (!config.SeasonRewards.TryGetValue(i + 1, out int reward) || config.Reward(reward) <= 0) continue;
+                next.Pending.Add(new Award
+                {
+                    UserId = ranking[i].UserId, Nickname = ranking[i].Nickname,
+                    Place = i + 1, Coins = config.Reward(reward)
+                });
             }
 
-            foreach (PlayerProfile profile in profiles.LoadedProfiles)
-                Sync(profile);
+            // Poprzedni dziennik może zawierać jeszcze sezon. Zakończ go przed zapisem nowego.
+            try
+            {
+                profiles.Recover();
+                AtomicFile.Write(path, writer.Serialize(next));
+            }
+            catch (Exception e)
+            {
+                Log.Error($"Nie zmieniono sezonu. Błąd zapisu listy wypłat: {e.Message}");
+                return false;
+            }
 
+            state = next;
+            profiles.Season = Number;
+            foreach (var profile in profiles.LoadedProfiles) Sync(profile);
+            Resume();
             profiles.SaveAll();
-            Log.Info($"Sezon {finished} zakończony. Zaczyna się sezon {Number}.");
+            Log.Info($"Sezon {finished} zakończony. Zaczyna się sezon {Number}. Oczekujące wypłaty: {PendingCount}.");
+            return true;
         }
 
         /// <summary>Przenosi profil do obecnego sezonu, jeśli pochodzi z wcześniejszego.</summary>
@@ -99,61 +119,68 @@ namespace zCore.Features
             profile.IsDirty = true;
         }
 
-        private void Reward(RankingEntry entry, int season, int place, int reward)
+        // Saldo, komunikat i usunięcie wypłaty z listy są w tej samej transakcji.
+        internal void Resume()
         {
-            bool wasLoaded = profiles.IsLoaded(entry.UserId);
-            PlayerProfile profile = profiles.Get(entry.UserId, entry.Nickname, false);
-
-            if (profile.IsPersistent)
+            if (PendingCount == 0) return;
+            foreach (var award in state.Pending.ToArray())
             {
-                wallet.Change(profile, reward, $"Sezon {season}, miejsce {place}");
-                profile.Notices.Add($"Sezon {season} zakończony! Miejsce {place} daje Ci {reward} zCoin.");
-                profiles.Save(profile);
+                var cached = profiles.Cached(award.UserId);
+                if (cached != null && !cached.IsPersistent) continue;
+                var profile = cached ?? profiles.Get(award.UserId, award.Nickname, false);
+                try
+                {
+                    if (!profile.IsPersistent) continue;
+                    string reason = $"Sezon {Number - 1}, miejsce {award.Place}";
+                    var next = new State
+                    {
+                        Number = Number, StartedAtUtcTicks = state.StartedAtUtcTicks,
+                        Pending = state.Pending.Where(x => x != award).ToList()
+                    };
+                    string yaml = writer.Serialize(next);
+                    profile.Notices.Add($"{reason} • przyznano {award.Coins} zCoin.");
+                    if (!wallet.Settle(profiles, reason, "season.yml", yaml, (profile, award.Coins)))
+                    {
+                        profile.Notices.RemoveAt(profile.Notices.Count - 1);
+                        continue;
+                    }
+                    state = next;
+                }
+                finally
+                {
+                    if (cached == null) profiles.Unload(award.UserId);
+                }
             }
-
-            if (!wasLoaded)
-                profiles.Unload(entry.UserId);
         }
 
         private void Load()
         {
             if (File.Exists(path))
             {
-                try
-                {
-                    state = new DeserializerBuilder().Build().Deserialize<State>(File.ReadAllText(path));
-                }
-                catch (Exception e)
-                {
-                    Log.Error($"Nie udało się odczytać sezonu z {path}: {e.Message}");
-                }
-            }
-
-            if (state != null && state.Number > 0)
+                state = new DeserializerBuilder().Build().Deserialize<State>(File.ReadAllText(path));
+                if (state == null || state.Number < 1 || state.Pending == null ||
+                    state.Pending.Any(x => x == null || string.IsNullOrEmpty(x.UserId) || x.Place < 1 || x.Coins < 0) ||
+                    state.Pending.GroupBy(x => x.UserId).Any(g => g.Count() > 1))
+                    throw new InvalidDataException("Nieprawidłowy stan sezonu. Zachowano plik " + path);
                 return;
-
-            // Numer z profili, żeby zgubiony plik nie wyzerował graczom trwającego sezonu.
+            }
             state = new State { Number = Math.Max(1, profiles.GetHighestSeason()), StartedAtUtcTicks = DateTime.UtcNow.Ticks };
-            Save();
+            AtomicFile.Write(path, writer.Serialize(state));
         }
 
-        private void Save()
+        public class Award
         {
-            try
-            {
-                AtomicFile.Write(path, new SerializerBuilder().Build().Serialize(state));
-            }
-            catch (Exception e)
-            {
-                Log.Error($"Nie udało się zapisać sezonu: {e.Message}");
-            }
+            public string UserId { get; set; }
+            public string Nickname { get; set; }
+            public int Place { get; set; }
+            public int Coins { get; set; }
         }
 
         public class State
         {
             public int Number { get; set; }
-
             public long StartedAtUtcTicks { get; set; }
+            public List<Award> Pending { get; set; } = new();
         }
     }
 }

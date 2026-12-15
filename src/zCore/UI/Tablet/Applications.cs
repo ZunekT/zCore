@@ -115,12 +115,7 @@ namespace zCore.Features
                 case "Styl":
                     return Styles(p, panel);
                 case "Statystyki":
-                    rows.Add(Info("Zabójstwa / śmierci", $"{p.Kills}/{p.Deaths}"));
-                    rows.Add(Info("Rundy / zwycięstwa", $"{p.RoundsPlayed}/{p.Wins}"));
-                    rows.Add(Info("Kontrakty", p.Career.Contracts.ToString()));
-                    rows.Add(Info("Czas gry", $"{p.PlayMinutes} min"));
-                    rows.AddRange(p.Career.Rounds.Select(x => Info(x)));
-                    break;
+                    return Cards(player, p, panel);
                 case "Honor":
                 case "Gildia":
                     return Social(player, p, panel);
@@ -132,6 +127,8 @@ namespace zCore.Features
                             plugin.Profiles.Save(p);
                             return "Zapisano ustawienia";
                         }));
+                    if (p.IsPersistent) Option("private", "Karta profilu", p.Career.HideCard ? "Prywatna" : "Publiczna",
+                        () => p.Career.HideCard = !p.Career.HideCard);
                     Option("beep", "Dźwięki tabletu", p.Career.Quiet ? "Wył." : "Wł.", () => p.Career.Quiet = !p.Career.Quiet);
                     Option("hud", "Widoczność HUD", p.Career.HideHud ? "Ukryty" : "Z gry", () => p.Career.HideHud = !p.Career.HideHud);
                     Option("mode", "Układ HUD", p.Career.Compact ? "Mini" : "Z gry", () => p.Career.Compact = !p.Career.Compact);

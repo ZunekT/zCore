@@ -147,10 +147,12 @@ namespace zCore.Features
             if (a.Declined || a.Done || p?.IsPersistent != true) return;
             a.Done = true;
             p.Career.Contracts++;
+            p.IsDirty = true;
+            plugin.Guilds.QueueCredit(p, plugin.Profiles.Season);
             plugin.Wallet.Change(p, plugin.Config.ContractReward * a.Tier, "Kontrakt rundy");
             plugin.Levels.GiveXp(player, plugin.Config.ContractXp * a.Tier, "kontrakt");
-            plugin.Guilds.Advance(p, plugin.Profiles.Season);
-            plugin.Profiles.Save(p);
+            plugin.Guilds.FlushCredits(p);
+            if (p.IsDirty) plugin.Profiles.Save(p);
             Ui.Notify(player, Hints.Green, "KONTRAKT WYKONANY", Ui.Safe(Describe(player.UserId)));
         }
     }

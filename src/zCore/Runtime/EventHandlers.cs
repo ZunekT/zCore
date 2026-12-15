@@ -1,4 +1,5 @@
 using System;
+using Stopwatch = System.Diagnostics.Stopwatch;
 using System.Collections.Generic;
 using System.Linq;
 using Exiled.API.Enums;
@@ -379,6 +380,7 @@ namespace zCore
             if (victim != null)
             {
                 victim.Deaths++;
+                victim.Career.Role(ev.TargetOldRole.ToString()).Deaths++;
                 plugin.Report.Get(victim.UserId).Deaths++;
                 victim.IsDirty = true;
                 plugin.Achievements.Check(ev.Player);
@@ -396,6 +398,7 @@ namespace zCore
             bool isScp = RoleExtensions.GetTeam(ev.TargetOldRole) == Team.SCPs && ev.TargetOldRole != RoleTypeId.Scp0492;
 
             killer.Kills++;
+            killer.Career.Role(ev.Attacker.Role.Type.ToString()).Kills++;
             killer.IsDirty = true;
 
             if (isScp) killer.ScpKills++;
@@ -426,6 +429,7 @@ namespace zCore
                 return;
 
             profile.Escapes++;
+            profile.Career.Role(ev.OldRole.Type.ToString()).Escapes++;
             plugin.Report.Get(profile.UserId).Escapes++;
             profile.IsDirty = true;
             plugin.Levels.GiveXp(ev.Player, plugin.Skills.AddPercent(profile, SkillEffect.EscapeXp, plugin.Config.XpPerEscape), "ucieczka");
@@ -443,6 +447,7 @@ namespace zCore
 
         private void OnRoundEnded(RoundEndedEventArgs ev)
         {
+            long roundStamp = Stopwatch.GetTimestamp();
             ResetWorld();
             foreach (Player player in Player.List.Where(p => plugin.Activity.HasPlayed(p.UserId)).ToList())
             {
@@ -482,6 +487,7 @@ namespace zCore
 
             if (plugin.Config.ShowTopOnRoundEnd)
                 AnnounceTop();
+            plugin.Admin.Sample("Koniec rundy", roundStamp);
         }
 
         private void AnnounceTop()
@@ -513,6 +519,7 @@ namespace zCore
         private void OnWaitingForPlayers()
         {
             plugin.Profiles.UnloadAll();
+            plugin.Profiles.Backup(plugin.Config.BackupDays, DateTime.Today);
             plugin.Report.Reset();
             plugin.Contracts.Reset();
             plugin.Seasons.CheckEnd();
@@ -548,15 +555,22 @@ namespace zCore
                 yield return Timing.WaitForSeconds(0.06f);
                 try
                 {
-                    long stamp = System.Diagnostics.Stopwatch.GetTimestamp();
+                    long stamp = Stopwatch.GetTimestamp();
                     double now = Mirror.NetworkTime.time;
                     if (IsRoundInProgress)
                     {
                         plugin.Hacking.UpdateFacility(now);
                         plugin.Hacking.Mines.Tick(now);
+                        long tabletStamp = Stopwatch.GetTimestamp();
                         plugin.Tablet.Tick(now);
+                        plugin.Admin.Sample("Tablet", tabletStamp);
                     }
+                    long hudStamp = Stopwatch.GetTimestamp();
                     plugin.Hud.Tick(now);
+                    plugin.Admin.Sample("HUD", hudStamp);
+                    long saveStamp = Stopwatch.GetTimestamp();
+                    plugin.Profiles.Pump();
+                    plugin.Admin.Sample("Kolejka", saveStamp);
                     plugin.Admin.Sample(stamp);
                 }
                 catch (Exception e)
@@ -577,6 +591,7 @@ namespace zCore
             while (true)
             {
                 yield return Timing.WaitForSeconds(TickSeconds);
+                long stamp = Stopwatch.GetTimestamp();
 
                 try
                 {
@@ -606,13 +621,21 @@ namespace zCore
                         continue;
 
                     seconds = 0;
+                    long flushStamp = Stopwatch.GetTimestamp();
+                    foreach (var profile in plugin.Profiles.LoadedProfiles)
+                        if (profile.Career.GuildCredits.Count > 0) plugin.Guilds.FlushCredits(profile);
+                    plugin.Seasons.Resume();
                     plugin.Economy.Flush();
-                    plugin.Profiles.SaveAll();
-                    plugin.Profiles.Backup(plugin.Config.BackupDays, DateTime.Today);
+                    plugin.Profiles.ScheduleSaves();
+                    plugin.Admin.Sample("Zapis okresowy", flushStamp);
                 }
                 catch (Exception e)
                 {
                     Log.Error($"Błąd w pętli zCore: {e}");
+                }
+                finally
+                {
+                    plugin.Admin.Sample("Logika", stamp);
                 }
             }
         }
@@ -627,6 +650,7 @@ namespace zCore
 
             plugin.Report.Get(profile.UserId).Minutes++;
             profile.PlayMinutes++;
+            profile.Career.Role(player.Role.Type.ToString()).Minutes++;
             profile.IsDirty = true;
             plugin.Levels.GiveXp(player, plugin.Config.XpPerMinute, "czas gry");
             plugin.Missions.Add(player, MissionStat.PlayMinutes);

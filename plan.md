@@ -103,11 +103,11 @@ Punktem wyjścia jest [zCore 2.0.0](README.md) i [lokalne API w zCore.dll](docs/
 
 ## 9. Profil gracza 2.0
 
-- [ ] Zaprojektować kartę identyfikacyjną pracownika placówki z numerem, wybranym symbolem lub emblematem oraz animowaną ramką.
-- [ ] Pokazywać ulubioną specjalizację i statystyki każdej roli.
-- [ ] Rozszerzyć historię z 10 do 30 ostatnich rund.
-- [ ] Wyróżnić najrzadsze osiągnięcia i dodać gablotkę na pięć wybranych odznak.
-- [ ] Umożliwić podgląd profilu innego gracza.
+- [x] Zaprojektować kartę identyfikacyjną pracownika placówki z numerem, wybranym symbolem lub emblematem oraz animowaną ramką.
+- [x] Pokazywać ulubioną specjalizację i statystyki każdej roli.
+- [x] Rozszerzyć historię z 10 do 30 ostatnich rund.
+- [x] Wyróżnić najrzadsze osiągnięcia i dodać gablotkę na pięć wybranych odznak.
+- [x] Umożliwić podgląd profilu innego gracza.
 
 ## 10. Nagrody za aktywność
 
@@ -129,10 +129,11 @@ Punktem wyjścia jest [zCore 2.0.0](README.md) i [lokalne API w zCore.dll](docs/
 ## 12. Optymalizacja i infrastruktura
 
 - [ ] Dodać opcjonalną obsługę SQLite lub MySQL oraz automatyczną migrację profili YAML.
-- [ ] Wprowadzić asynchroniczny zapis danych i pamięć podręczną rankingów.
+- [x] Przenieść okresowy zapis zmienionych profili do kolejki z kopiami danych. Zachować synchroniczne zatwierdzanie transakcji.
+- [ ] Rozbudować pamięć podręczną rankingów.
 - [ ] Ograniczyć ruch sieciowy generowany przez tablet.
 - [ ] Umożliwić przeładowywanie konfiguracji bez restartu i automatycznie wykrywać błędy ustawień.
-- [ ] Rozbudować pomiary wydajności o wbudowany profiler.
+- [x] Rozbudować pomiary wydajności o wbudowany profiler.
 - [ ] Wydzielić tłumaczenia polskie i angielskie do osobnych plików.
 - [ ] Automatycznie kompilować DLL w GitHub Actions.
 
@@ -668,8 +669,8 @@ Zachowano numery wybranych punktów.
 
 ### 4. Drzewko umiejętności: zapisane buildy
 
-- [ ] Umożliwić zapis kilku zestawów drzewka umiejętności i przełączanie ich w lobby lub jako obserwator.
-- [ ] Przyznawać jeden darmowy reset drzewka w sezonie. Kolejne resety płatne.
+- [x] Umożliwić zapis kilku zestawów drzewka umiejętności i przełączanie ich w lobby lub jako obserwator.
+- [x] Przyznawać jeden darmowy reset drzewka w sezonie. Kolejne resety płatne.
 
 ## Dodatki z piątej listy propozycji
 
@@ -688,3 +689,16 @@ Zachowano numery wybranych punktów.
 | Księga Zapomnianych | 10 |
 | Złota Moneta Fundacji | 25 |
 | Fragment Pustki | 50 |
+
+## Audyt danych i wydajności • 2.1.0-preview.1
+
+Zaznaczenie oznacza obecność zmiany w kodzie. Próby wymagające klientów gry wymieniono osobno.
+
+- [x] Oddzielić profil DNT od nieudanego zapisu wcześniejszej sesji i przetestować powrót z DNT po awarii.
+- [x] Indeksować członkostwo i zapisywać tylko zmienioną gildię. Zachować migrację z guilds.yml.
+- [x] Wznawiać naliczanie punktów gildii po przerwanym rozliczeniu kontraktu.
+- [x] Utrwalić listę wypłat sezonowych. Łączyć zmianę salda i wykreślenie nagrody w jednej transakcji.
+- [x] Przenieść potwierdzenia API do osobnych plików i zachować jednokrotny odbiór.
+- [x] Przenieść kopię dobową poza aktywną rundę. Pominąć zbędne aktualizacje nieruchomego tabletu.
+- [ ] Zweryfikować karty, ramkę, prywatność, ustawienia, HUD i ruch Mirror na dwóch klientach.
+- [ ] Zmierzyć TPS i pamięć przy 0, 1, 5 i 10 otwartych tabletach i po 100 cyklach otwarcia.

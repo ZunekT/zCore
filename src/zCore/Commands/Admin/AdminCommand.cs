@@ -227,8 +227,12 @@ namespace zCore.Commands
                 return true;
             }
 
-            plugin.Seasons.End();
-            response = $"Zaczął się sezon {plugin.Seasons.Number}.";
+            if (!plugin.Seasons.TryEnd())
+            {
+                response = $"Nie zmieniono sezonu. Oczekujące wypłaty: {plugin.Seasons.PendingCount}. Sprawdź log serwera.";
+                return false;
+            }
+            response = $"Zaczął się sezon {plugin.Seasons.Number}. Oczekujące wypłaty: {plugin.Seasons.PendingCount}.";
             return true;
         }
 

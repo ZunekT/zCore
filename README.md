@@ -1,8 +1,18 @@
-# zCore 2.0.0
+# zCore 2.1.0-preview.1
 
 Plugin do SCP: Secret Laboratory. Kompilacja Release dla .NET Framework 4.8, EXILED 9.15.3, LabAPI 1.1.7 i RueI 3.1.2. Testy automatyczne obejmują logikę poza grą. Przed włączeniem na głównym serwerze sprawdź wygląd i sterowanie z dwoma klientami.
 
 [API dla autorów pluginów](docs/API.md) jest częścią `zCore.dll`. Kod pluginu znajdziesz w `src/zCore`. Folder `Api` zawiera interfejs rozszerzeń, `Commands` komendy, `Configuration` ustawienia, `Data` zapis, `Features` systemy gry, `Runtime` obsługę zdarzeń i `UI` interfejsy. Testy są w `tests`, stare plany w `docs/archive`.
+
+## Zakres wersji testowej
+
+Pierwszy etap wersji 2.1 obejmuje stabilność danych, wydajność i karty graczy. Tablet korzysta z dotychczasowych klawiszy, a publiczne API ma nadal wersję 1. Numer kompilacji to 2.1.0.1. Zachowano wersję zestawu .NET 2.0.0.0 dla istniejących rozszerzeń.
+
+- Przy pierwszym starcie plugin przenosi gildie z `guilds.yml` do osobnych plików `guilds/guild-TAG.yml`. Oryginał pozostaje jako kopia sprzed migracji. Od tego momentu źródłem danych jest katalog `guilds/`. Nie usuwaj go, nawet po rozwiązaniu ostatniej gildii.
+- Przy wczytywaniu profilu stare klucze nagród API przechodzą do `receipts/`. Zachowaj katalog razem z profilami. W razie braku wymaganych kluczy plugin wstrzymuje kolejne wypłaty API dla danego gracza.
+- `season.yml` w katalogu danych zawiera też pozostałe wypłaty. Po restarcie plugin wznawia kolejkę. Kwota wynika z ustawień z chwili zakończenia sezonu. Kolejny sezon można zakończyć po rozliczeniu poprzedniego.
+- Co minutę aktywnej rundy plugin kolejkuje zmienione profile. Każdy przebieg pętli świata rozpoczyna najwyżej jeden nowy zapis w tle. Transakcje, wyjście, koniec rundy i wyłączenie pluginu synchronizują potrzebne zapisy. Oddzielny profil DNT pozostaje tymczasowy także po błędzie zapisu poprzedniej sesji.
+- W **Admin → Wydajność** wybierz moduł, aby zobaczyć P95, P99 oraz maksimum z ostatnich 600 próbek w milisekundach. Pomiary kolejki pokazują czas zajęcia głównego wątku. Nie obejmują pracy dysku w tle ani ruchu sieciowego.
 
 ## Wdrożenie i aktualizacja
 
@@ -28,13 +38,17 @@ Jako żywa postać podczas rundy wpisz w konsoli gracza `.tablet`. Ponowne wpisa
 | Dodanie lub usunięcie produktu z ulubionych | F6 | `.tablet ulubione` |
 | Wypełnienie pola, np. nazwy gildii | | `.tablet wpisz TAG Nazwa gildii` |
 
-Pulpit pokazuje profil, zCoiny, postęp poziomu, specjalizację i incydent. Pozwala odebrać nagrodę dzienną. Kolejne aplikacje zawierają sklep z promocjami, rozwój z interaktywnym drzewkiem, kontrakty i misje, osiągnięcia, styl, statystyki z historią 10 rund, gildię, honor, ustawienia oraz ekrany innych pluginów. Administratorzy mają dodatkową zakładkę **Admin**. Ustawienia gracza obejmują dźwięk nawigacji oraz widoczność, pozycję i układ HUD. Wybierz „Z gry”, aby korzystać z ustawień serwerowych gracza.
+Pulpit pokazuje profil, zCoiny, postęp poziomu, specjalizację i incydent. Pozwala odebrać nagrodę dzienną. Kolejne aplikacje zawierają sklep z promocjami, rozwój z interaktywnym drzewkiem, kontrakty i misje, osiągnięcia, styl, statystyki z historią 30 rund, gildię, honor, ustawienia oraz ekrany innych pluginów. Administratorzy mają dodatkową zakładkę **Admin**. Ustawienia gracza obejmują dźwięk nawigacji oraz widoczność, pozycję i układ HUD. Wybierz „Z gry”, aby korzystać z ustawień serwerowych gracza.
 
 Zakup, wydanie punktów i operacje administracyjne zatwierdź drugi raz w ciągu 5 s. Zmiana wybranej pozycji lub ceny wymaga nowego potwierdzenia. Panel z brył bez kolizji i TextToy podąża za kamerą. Otwórz go w wolnej przestrzeni, bo ściana może zasłonić obiekt 3D. Zmiana roli, śmierć, wyjście i koniec rundy usuwają panel.
 
 W ustawieniach serwera dostępna jest też osobna lista produktów z cenami bazowymi i przyciskiem wyceny. Potwierdź zakup w ciągu 8 s. Cena końcowa uwzględnia rabaty, ulepszenia i darmowy zakup. Wszystkie drogi korzystają ze wspólnego sklepu, również `.sklep` i `.kup [id]`.
 
 ## Profil i rozgrywka
+
+- W tablecie wybierz **Statystyki → Moja karta** lub **Gracze online**. W konsoli wpisz `.profil` albo `.profil [ID gracza online]`. Karta trwałego profilu jest domyślnie publiczna. Ukryjesz ją w **Ustawienia → Karta profilu**. Gracze z DNT nie pojawiają się w katalogu. Saldo i prywatna historia rund są dostępne tylko we własnym widoku.
+- **Statystyki → Gablotka** pozwala przypiąć maksymalnie pięć posiadanych odznak. Karta pokazuje trzy najrzadsze zdobyte osiągnięcia według liczby profili w indeksie. Wybierz rolę na karcie, aby zobaczyć szczegóły. Statystyki ról i najczęściej wybieranej specjalizacji zbierane są od aktualizacji.
+- `.umiejetnosci reset` pokazuje aktualny koszt. Pierwszy pełny reset w sezonie jest darmowy, kolejne kosztują tyle, ile wynosi `skill_reset_price`. Wczytywanie zapisanych zestawów pozostaje bezpłatne.
 
 - `.spec` wyświetla 25 specjalizacji. W lobby albo jako obserwator wybierz jedną przez `.spec [id]`. Przykładowo `.spec ratownik` daje aurę leczenia. `.spec brak` wyłącza specjalizację.
 - `.styl` pokazuje kolekcję. Użyj `.styl kup mieta`, aby kupić i założyć kolor, `.styl [id]`, aby zmienić wybrany element, albo `.styl reset`, aby zdjąć wszystkie. Tytuły, kolory i odznaki widać w profilu, rankingu i raporcie rundy. Rangi administracji pozostają bez zmian.
@@ -79,7 +93,7 @@ Losowanie rozpoczyna się po 120 s rundy i powtarza co 300 s, gdy nie trwa inny 
 
 Zakładka **Admin** wymaga `zcore.admin`. Pozwala sprawdzać i zmieniać salda i XP graczy online, obsługiwać wydarzenia i kody, czytać audyt oraz przeglądać wydajność pętli UI i mapy. Przy profilu wpisz `.tablet wpisz 25`, a przy tworzeniu promocji np. `.tablet wpisz START 15 100 7`. Wybierz akcję i potwierdź. Przełączniki incydentów, raportu, powiadomień XP i rankingu w panelu działają do restartu. Trwałe ustawienia zmieniaj w YAML.
 
-Raport ekonomii obejmuje ostatnich siedem dni, emisję, wycofane środki, podatki, aktywnych graczy i udział najczęściej kupowanych produktów. Mediana dotyczy bieżących sald wszystkich zapisanych profili. Transfery i pojedynki zmieniają podaż tylko o podatek. Dane zbiorcze trafiają do `economy-stats.yml`, gildie do `guilds.yml`, operacje administracji do `admin.log`.
+Raport ekonomii obejmuje ostatnich siedem dni, emisję, wycofane środki, podatki, aktywnych graczy i udział najczęściej kupowanych produktów. Mediana dotyczy bieżących sald wszystkich zapisanych profili. Transfery i pojedynki zmieniają podaż tylko o podatek. Dane zbiorcze trafiają do `economy-stats.yml`, gildie do `guilds/`, operacje administracji do `admin.log`.
 
 ## Ustawienia administratora
 
@@ -110,7 +124,7 @@ zcore kod usun START
 zcore przywroc 2026-01-04 123456789@steam tak
 ```
 
-Przykład kodu przyznaje 15 zCoin, maksymalnie 100 użyć przez 7 dni. Kopie obejmują profile, domyślnie z ostatnich 7 dni. Tworzą się przy pierwszym starcie danego dnia albo podczas zapisu w rundzie. Przywracanie działa tylko dla gracza offline i zachowuje wcześniejszy plik jako `.bak`. Przywraca też saldo z dnia kopii. Oddzielne pliki gildii, kodów, sezonów i losowań zachowują aktualny stan, więc przed operacją sprawdź historię transakcji.
+Przykład kodu przyznaje 15 zCoin, maksymalnie 100 użyć przez 7 dni. Kopie obejmują profile, domyślnie z ostatnich 7 dni. Tworzą się przy pierwszym starcie danego dnia albo między rundami. Przywracanie działa tylko dla gracza offline i zachowuje wcześniejszy plik jako `.bak`. Przywraca też saldo z dnia kopii. Oddzielne pliki gildii, potwierdzeń API, kodów, sezonów i losowań zachowują aktualny stan, więc przed operacją sprawdź historię transakcji.
 
 ## Kompilacja i testy
 

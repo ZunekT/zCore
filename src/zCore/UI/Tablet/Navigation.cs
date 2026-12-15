@@ -70,8 +70,8 @@ namespace zCore.Features
             var p = plugin.Profiles.Get(player);
             if (p == null || !Round.InProgress || !player.IsAlive || now < panel.NextInput) return false;
             panel.NextInput = now + .16;
-            var rows = Entries(player, p, panel);
-            var entry = rows.ElementAtOrDefault(panel.Row);
+            var rows = action is "lewo" or "prawo" or "wstecz" ? null : Entries(player, p, panel);
+            var entry = rows?.ElementAtOrDefault(panel.Row);
             panel.MessageUntil = 0;
             string message = null;
             switch (action)
@@ -109,7 +109,7 @@ namespace zCore.Features
                         panel.Pending = entry.Key;
                         panel.ConfirmUntil = panel.MessageUntil = now + 5;
                         panel.Message = response = $"Potwierdź • {entry.Label}  {entry.Value}";
-                        Render(player, panel);
+                        Render(player, panel, rows);
                         return true;
                     }
                     panel.Pending = null;
@@ -124,7 +124,7 @@ namespace zCore.Features
                 panel.MessageUntil = now + 3;
             }
             if (!p.Career.Quiet) player.PlayBeepSound();
-            Render(player, panel);
+            Render(player, panel, action is "gora" or "dol" ? rows : null);
             return true;
         }
 
@@ -140,12 +140,12 @@ namespace zCore.Features
             return true;
         }
 
-        private void Render(Player player, Panel panel)
+        private void Render(Player player, Panel panel, List<Entry> rows = null)
         {
             panel.NextRender = NetworkTime.time + .6;
             var p = plugin.Profiles.Get(player);
             if (p == null) { Close(player); return; }
-            var rows = Entries(player, p, panel);
+            rows ??= Entries(player, p, panel);
             panel.Row = Math.Max(0, Math.Min(rows.Count - 1, panel.Row));
             var selected = rows.ElementAtOrDefault(panel.Row);
             panel.LastKey = selected?.Key;

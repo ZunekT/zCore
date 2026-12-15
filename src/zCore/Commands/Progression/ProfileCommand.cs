@@ -20,9 +20,35 @@ namespace zCore.Commands
         protected override bool Run(Plugin plugin, Player player, PlayerProfile profile, ArraySegment<string> arguments, out string response)
         {
             Config config = plugin.Config;
+            if (arguments.Count > 0)
+            {
+                response = "Karta niedostępna. Użycie .profil [ID gracza online]";
+                if (arguments.Count != 1 || !int.TryParse(arguments.First(), out int id)) return false;
+                var target = Player.List.FirstOrDefault(x => x.Id == id && x.IsConnected && !x.IsHost &&
+                    !x.IsNPC && !x.DoNotTrack && !string.IsNullOrEmpty(x.UserId));
+                if (target == null) return false;
+                var other = plugin.Profiles.Cached(target.UserId);
+                if (!Career.Visible(other)) return false;
+                var card = new List<string>
+                {
+                    Ui.Title("KARTA " + other.Career.CardNumber),
+                    Cosmetic.Signature(config, other),
+                    Ui.Row("LVL", other.Level.ToString()),
+                    Ui.Row("Ulubiona specjalizacja", other.Career.Favorite(config)),
+                    Ui.Row("Gablotka", other.Career.Badges(config, other)),
+                    Ui.Row("Reputacja", other.Career.Reputation.ToString())
+                };
+                foreach (var award in plugin.Profiles.Rarest(other, config))
+                    card.Add(Ui.Row(award.Name, $"{award.Owners} os."));
+                response = string.Join("\n", card);
+                return true;
+            }
             List<string> lines = new List<string>
             {
                 Ui.Title("PROFIL"),
+                Ui.Row("Karta", profile.Career.CardNumber ?? "sesja prywatna"),
+                Ui.Row("Gablotka", profile.Career.Badges(config, profile)),
+                Ui.Row("Ulubiona specjalizacja", profile.Career.Favorite(config)),
                 Ui.Row("Nick", $"<b>{Cosmetic.Signature(config, profile)}</b> {Ui.Muted($"(ID {player.Id})")}"),
                 Ui.Row("Honor", profile.Career.Reputation.ToString()),
                 Ui.Row("Gildia", plugin.Guilds.Of(profile)?.Label ?? "Brak • .gildia"),

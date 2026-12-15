@@ -34,6 +34,23 @@ namespace zCore.Features
             public readonly Stack<(string Page, int Row)> Back = new();
             public string Pending, LastKey, Entry;
             public double Opened, Closing;
+            private Vector3 lastPosition;
+            private Quaternion lastRotation;
+            private float lastTravel = -1;
+
+            public void Follow(Transform eye, float travel)
+            {
+                var position = eye.position;
+                var rotation = eye.rotation;
+                if (travel == lastTravel && position == lastPosition && rotation == lastRotation) return;
+                lastPosition = position;
+                lastRotation = rotation;
+                lastTravel = travel;
+                var origin = position + rotation * (Vector3.down * (.54f * travel));
+                var tilt = rotation * Quaternion.Euler(0, 0, -6 * travel);
+                foreach (var part in Parts)
+                    part.Toy.Transform.SetPositionAndRotation(origin + rotation * part.Offset, tilt);
+            }
             public string Navigate(string page)
             {
                 Back.Push((Page, Row));
@@ -130,8 +147,7 @@ namespace zCore.Features
                     float progress = Mathf.Clamp01((float)((now - (panel.Closing > 0 ? panel.Closing : panel.Opened)) / .32));
                     if (panel.Closing > 0 && progress >= 1) { Close(player); continue; }
                     float travel = Mathf.SmoothStep(0, 1, panel.Closing > 0 ? progress : 1 - progress);
-                    foreach (var part in panel.Parts)
-                        Panel.Move(part.Toy, player.CameraTransform, part.Offset, travel);
+                    panel.Follow(player.CameraTransform, travel);
                     if (now >= pair.Value.NextRender) Render(player, pair.Value);
                 }
                 catch (Exception e)

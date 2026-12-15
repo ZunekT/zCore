@@ -104,6 +104,7 @@ try
     Check(!File.Exists(pending) && reloaded.Get("p@steam", "P", false).Coins == p.Coins, "journal replay after partial write");
     Check(!File.Exists(Path.Combine(path, "private.yml")), "no persistent DNT profile");
     Version2Checks.Run(Path.Combine(root, "v2"), c, Check);
+    PersistenceChecks.Run(Path.Combine(root, "persistence"), Check);
     Console.WriteLine($"{passed} checks passed");
 }
 finally { Directory.Delete(root, true); }

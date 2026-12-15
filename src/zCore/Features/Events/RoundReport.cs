@@ -137,8 +137,7 @@ namespace zCore.Features
                     int level = Mastery.Level(plugin.Config, p, s.Specialty);
                     if (level > old) Wardrobe.Animate(plugin.Config, p, player, $"{s.Specialty} • M{level}");
                     if (gain > 0) Ui.Print(player, $"Mistrzostwo {s.Specialty} +{gain} • M{level}");
-                    p.Career.Rounds.Insert(0, $"{DateTime.Now:dd.MM HH:mm} {(s.Won ? "W" : "–")} +{s.Xp} XP {s.Coins - s.Spent:+0;-0;0} zC • {s.Kills}/{s.Deaths}/{s.Assists}");
-                    if (p.Career.Rounds.Count > 10) p.Career.Rounds.RemoveRange(10, p.Career.Rounds.Count - 10);
+                    p.Career.RecordRound($"{DateTime.Now:dd.MM HH:mm} {(s.Won ? "W" : "–")} +{s.Xp} XP {s.Coins - s.Spent:+0;-0;0} zC • {s.Kills}/{s.Deaths}/{s.Assists}", s.Specialty);
                     p.IsDirty = true;
                     if (plugin.Activity.HasPlayed(player.UserId))
                         Ui.Print(player, "Wyróżnij gracza przez .honor [ID] [1–5] lub w tablecie.");

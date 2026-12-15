@@ -4,7 +4,7 @@ using zCore.Features;
 
 namespace zCore.Data
 {
-    public class PlayerProfile
+    public partial class PlayerProfile
     {
         public Career Career { get; set; } = new();
 

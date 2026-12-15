@@ -14,6 +14,8 @@ namespace zCore.Data
         private readonly string directory;
         private readonly Config config;
         private readonly Dictionary<string, PlayerProfile> loaded = new Dictionary<string, PlayerProfile>();
+        // Stan poprzedniej sesji, którego nie wolno połączyć z aktywnym profilem DNT.
+        private readonly Dictionary<string, PlayerProfile> deferred = new();
         private readonly Dictionary<string, RankingEntry> ranking = new Dictionary<string, RankingEntry>();
 
         private readonly ISerializer serializer = new SerializerBuilder()
@@ -32,6 +34,7 @@ namespace zCore.Data
             Directory.CreateDirectory(directory);
             Recover();
             LoadRanking();
+            Saved += p => IndexAwards(p.UserId, p.Achievements);
         }
 
         internal event Action<PlayerProfile> Saved;
@@ -42,6 +45,8 @@ namespace zCore.Data
         public int Season { get; set; }
 
         public List<PlayerProfile> LoadedProfiles => loaded.Values.ToList();
+
+        internal PlayerProfile Cached(string id) => loaded.TryGetValue(id, out var p) ? p : null;
 
         public bool IsLoaded(string userId) => loaded.ContainsKey(userId);
 
@@ -58,17 +63,35 @@ namespace zCore.Data
 
         public PlayerProfile Get(string userId, string nickname, bool doNotTrack)
         {
-            if (!loaded.TryGetValue(userId, out PlayerProfile profile))
+            loaded.TryGetValue(userId, out PlayerProfile profile);
+            if (doNotTrack && profile?.IsPersistent == true)
+            {
+                FinishWrite(userId);
+                if (profile.IsDirty) deferred[userId] = profile;
+                profile = null;
+            }
+            if (profile == null)
             {
                 // Danych graczy z włączonym Do Not Track nie wolno trwale zapisywać.
-                profile = doNotTrack ? new PlayerProfile { IsPersistent = false } : Load(userId);
+                if (doNotTrack) profile = new PlayerProfile { IsPersistent = false };
+                else if (deferred.TryGetValue(userId, out profile)) deferred.Remove(userId);
+                else profile = Load(userId);
                 profile.UserId = userId;
                 profile.Nickname = nickname;
                 loaded[userId] = profile;
 
                 if (doNotTrack)
+                {
                     ranking.Remove(userId);
+                    IndexAwards(userId, null);
+                }
+                else if (profile.IsPersistent && string.IsNullOrEmpty(profile.Career.CardNumber))
+                {
+                    profile.Career.CardNumber = Guid.NewGuid().ToString("N").Substring(0, 10).ToUpperInvariant();
+                    profile.IsDirty = true;
+                }
 
+                if (profile.IsPersistent && profile.Career.Receipts.Count > 0) RecordReceipt(profile);
                 Loaded?.Invoke(profile);
             }
 
@@ -84,21 +107,18 @@ namespace zCore.Data
                 return;
             }
 
-            string path = GetPath(profile.UserId);
-            string temp = path + ".tmp";
+            FinishWrite(profile.UserId);
 
             try
             {
                 Recover();
-                // Zapis przez plik tymczasowy, żeby crash w trakcie nie uszkodził profilu.
-                File.WriteAllText(temp, serializer.Serialize(profile));
-
-                if (File.Exists(path))
-                    File.Replace(temp, path, null);
-                else
-                    File.Move(temp, path);
-
+                AtomicFile.Write(GetPath(profile.UserId), serializer.Serialize(profile));
                 profile.IsDirty = false;
+                if (deferred.TryGetValue(profile.UserId, out var previous) && previous == profile)
+                {
+                    deferred.Remove(profile.UserId);
+                    return;
+                }
                 ranking[profile.UserId] = new RankingEntry(profile, config);
                 Saved?.Invoke(profile);
             }
@@ -111,6 +131,8 @@ namespace zCore.Data
 
         public void SaveAll()
         {
+            StopQueue();
+            RetryDeferred();
             foreach (PlayerProfile profile in loaded.Values.Where(p => p.IsDirty).ToList())
                 Save(profile);
         }
@@ -121,6 +143,7 @@ namespace zCore.Data
             if (userId == null || !loaded.TryGetValue(userId, out PlayerProfile profile))
                 return;
 
+            FinishWrite(userId);
             if (leaving && profile.IsPersistent)
             {
                 profile.LastSeenUtc = DateTime.UtcNow.Ticks;
@@ -133,8 +156,15 @@ namespace zCore.Data
                 loaded.Remove(userId);
         }
 
+        private void RetryDeferred()
+        {
+            foreach (var old in deferred.Values.ToArray()) Save(old);
+        }
+
         public void UnloadAll()
         {
+            StopQueue();
+            RetryDeferred();
             foreach (string userId in loaded.Keys.ToList())
                 Unload(userId);
         }
@@ -167,7 +197,10 @@ namespace zCore.Data
                     PlayerProfile profile = Read(path);
 
                     if (!string.IsNullOrEmpty(profile.UserId))
+                    {
                         ranking[profile.UserId] = new RankingEntry(profile, config);
+                        IndexAwards(profile.UserId, profile.Achievements);
+                    }
                 }
                 catch (Exception e)
                 {
@@ -180,12 +213,10 @@ namespace zCore.Data
         {
             string path = GetPath(userId);
 
-            if (!File.Exists(path))
-                return new PlayerProfile();
-
             try
             {
-                return Read(path);
+                Recover();
+                return File.Exists(path) ? Read(path) : new PlayerProfile();
             }
             catch (Exception e)
             {

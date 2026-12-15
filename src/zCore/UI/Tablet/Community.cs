@@ -107,7 +107,10 @@ namespace zCore.Features
                         rows.Add(Link(panel, tab));
                     break;
                 case "Wydajność":
-                    rows.Add(Info(plugin.Admin.Performance));
+                    rows.Add(Info("Czasy w ms • wybierz moduł"));
+                    foreach (var metric in plugin.Admin.Measurements())
+                        rows.Add(new Entry("time:" + metric.Label, metric.Label, hint: metric.Text));
+                    rows.Add(Info("Kolejka profili", plugin.Profiles.PendingSaves.ToString()));
                     rows.Add(Info("Otwarte tablety", panels.Count.ToString()));
                     rows.Add(Info("Profile w pamięci", plugin.Profiles.LoadedProfiles.Count.ToString()));
                     rows.Add(Info("Pamięć zarządzana", $"{GC.GetTotalMemory(false) / 1048576} MB"));
