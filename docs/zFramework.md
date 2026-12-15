@@ -391,3 +391,117 @@ features:
 ```
 
 **Test odbiorowy** — po ponownym połączeniu gracz zachowuje wariant tabletu. Po wyłączeniu flagi następne otwarcie używa wersji domyślnej. Zmiana wariantu podczas potwierdzania zakupu nie może spowodować drugiego obciążenia.
+
+## 46. Custom GameMode API — własne tryby gry
+
+- [ ] Udostępnić klasę `GameMode`, rejestrację przez `[GameMode("id")]`, nazwę, minimalną liczbę graczy i wywołania `OnStarted` oraz `OnEnded`. Sprawdzić wymagania przed głosowaniem i ponownie przed startem.
+- [ ] Obsłużyć wybór przez głosowanie, losowanie lub decyzję administratora. Przy remisie lub utracie wymaganej liczby graczy skorzystać z ustalonego wariantu rezerwowego.
+- [ ] Pozwolić trybowi określić podział drużyn, zasady odradzania, dostępność przedmiotów, warunki zwycięstwa, HUD i statystyki. Po zakończeniu lub błędzie inicjalizacji zwolnić zasoby trybu i przywrócić poprzednie ustawienia.
+- [ ] Publikować `GameModeSelecting`, `GameModeSelected`, `GameModeStarting`, `GameModeStarted`, `GameModeEnding` i `GameModeEnded`. Przekazywać ID trybu i rundy oraz powód zakończenia.
+
+**Test odbiorowy** — wygrywa tryb wymagający ośmiu osób. Po wyjściu ósmej osoby przed startem serwer uruchamia tryb rezerwowy. Poprzedni HUD i reguły nie zostają w kolejnej rundzie.
+
+## 48. Inventory Framework — wirtualne ekwipunki
+
+- [ ] Obsłużyć plecak, magazyn osobisty i gildyjny, skrzynkę odbiorczą, depozyt oraz kolekcje sezonowe, kosmetyczne i reliktów. Określić właściciela, prawa dostępu, pojemność i zasady łączenia stosów.
+- [ ] Renderować wirtualny ekwipunek w tablecie. Udostępnić sortowanie, dzielenie stosów i przenoszenie. Przy każdej operacji sprawdzać uprawnienia, wersję zawartości i dostępne miejsce na serwerze.
+- [ ] Zachować ID egzemplarza z rozdziału 14 podczas zmiany właściciela lub reprezentacji. Zapisywać historię transferów. Zarezerwowany przedmiot wykluczyć z kolejnego transferu.
+- [ ] Publikować `InventoryOpening`, `InventoryOpened`, `MovingItem`, `ItemMoved`, `InventoryFull` i `InventoryClosed`.
+
+**Test odbiorowy** — dwie osoby próbują pobrać ten sam egzemplarz z magazynu gildii. Po odświeżeniu obu widoków i restarcie ma on dokładnie jednego właściciela.
+
+## 49. Trading API — wymiana między graczami
+
+- [ ] Pozwolić pluginom rejestrować wymienialne przedmioty, waluty i kosmetyki wraz z regułami sprawdzania własności, rezerwacji, rozliczania i zwalniania zasobów.
+- [ ] Pokazać obu stronom oferty, podatki i wynik netto. Akceptacja dotyczy konkretnej wersji oferty. Każda zmiana zawartości lub opłat unieważnia obie zgody.
+- [ ] Po obustronnej zgodzie ponownie sprawdzić zasoby i miejsce docelowe. Zatwierdzić obie strony wymiany w jednej transakcji. Przy przerwaniu przed zatwierdzeniem zwolnić rezerwacje, a po zatwierdzeniu odtworzyć wynik z potwierdzenia.
+- [ ] Powiązać historię z `TradeId`. Publikować `TradeOffered`, `TradeChanged`, `TradeAccepted`, `CompletingTrade`, `TradeCompleted` i `TradeCancelled`.
+
+**Test odbiorowy** — po pierwszej akceptacji druga osoba zmienia kwotę i traci połączenie. Żaden zasób nie zmienia właściciela i żadna blokada nie pozostaje aktywna.
+
+## 50. Marketplace API — rynek graczy
+
+- [ ] Udostępnić oferty sprzedaży, kupna, zakup natychmiastowy i aukcje. Każda oferta określa zasób, walutę, cenę, opłaty, termin wygaśnięcia i zasięg lokalny lub sieciowy.
+- [ ] Zarezerwować wystawiony egzemplarz lub środki kupującego. Przy przebiciu oferty zwolnić poprzednią rezerwację. Obsłużyć wygaśnięcie, anulowanie i rozliczenie przy nieobecności jednej ze stron.
+- [ ] Udostępnić obserwowanie ofert, powiadomienia, historię i średnią cenę zakończonych sprzedaży dla porównywalnych przedmiotów w tej samej walucie.
+- [ ] Dla rynku sieciowego wykorzystać rozdział 41. Publikować `ListingCreated`, `BidPlaced`, `BidOutbid`, `ListingSold`, `ListingExpired` i `ListingCancelled` z ID oferty.
+
+**Test odbiorowy** — dwaj gracze na różnych serwerach jednocześnie kupują ten sam przedmiot. Tylko jedna transakcja dochodzi do skutku, a środki drugiego gracza pozostają dostępne.
+
+## 51. Mailbox API — poczta i załączniki
+
+- [ ] Przygotować szablony wiadomości systemowych, prywatnych, gildyjnych i międzyserwerowych. Obsłużyć odbiorców offline, termin ważności i potwierdzenia odczytu.
+- [ ] Udostępnić załączniki walutowe, przedmiotowe i kosmetyczne przez Reward API. Każdy załącznik ma własne potwierdzenie. Otwarcie wiadomości nie oznacza odebrania nagrody.
+- [ ] Ustalić sposób zwrotu niewydanych zasobów po wygaśnięciu. Nie usuwać nierozliczonych załączników przy porządkowaniu skrzynki. Chronić treść prywatnych wiadomości w logach i uwzględniać DNT.
+- [ ] Publikować `MailSending`, `MailReceived`, `MailOpened`, `AttachmentClaiming`, `AttachmentClaimed` i `MailExpired`.
+
+**Test odbiorowy** — gracz offline otrzymuje wiadomość z dwiema nagrodami. Pierwszą odbiera przed rozłączeniem. Po powrocie może odebrać wyłącznie drugą.
+
+## 52. Notification Center API — centrum powiadomień
+
+- [ ] Zapewnić wspólny interfejs dla tytułu, treści, kategorii, priorytetu, czasu wyświetlania, dźwięku i odbiorców. Obsłużyć komunikaty informacyjne, ekonomiczne, społeczne, administracyjne, fabularne, krytyczne i dotyczące osiągnięć.
+- [ ] Łączyć podobne komunikaty według odbiorcy, źródła, typu i krótkiego okna czasowego. Ograniczyć liczbę jednoczesnych wpisów. Respektować wyciszenie, ustawienia HUD i preferencje dostępności.
+- [ ] Udostępnić historię w tablecie. Rozdzielić `NotificationQueued`, `NotificationMerged`, `NotificationShown` i `NotificationDismissed`. Łączenie komunikatów dotyczy wyłącznie prezentacji.
+
+**Test odbiorowy** — pięć wypłat po 10 XP daje jeden komunikat o 50 XP i pięć potwierdzeń w historii operacji. Ważny komunikat administracyjny zachowuje odrębny wpis.
+
+## 57. Custom Progression API — ścieżki rozwoju
+
+- [ ] Udostępnić rejestr niezależnych ścieżek z ID, właścicielem, limitem poziomów, krzywą XP, progami, prestiżem, nagrodami i rankingiem. Obsłużyć konto, gildię, rolę, specjalizację, reputację, kolekcję, handel i sezon.
+- [ ] Przypisać postęp do gracza lub grupy oraz określić zasady zmiany sezonu. Walidować dodatnie, rosnące progi i obsłużyć awans przez kilka poziomów jedną wypłatą.
+- [ ] Używać `GrantingXp`, `XpGranted` i `XpGrantFailed` z rozdziału 7 z polem `TrackId`. Dodać `LevelChanging`, `LevelChanged`, `MaxLevelReached` i `PrestigeCompleted`. Wypłaty kolejnych progów przekazywać do Reward API.
+
+**Test odbiorowy** — jedna operacja awansuje gracza o trzy poziomy mistrzostwa. Każdy przekroczony próg wydaje nagrodę raz, a poziom konta pozostaje bez zmian.
+
+## 58. Reward API — wspólne wydawanie nagród
+
+- [ ] Pozwolić pluginom rejestrować składniki nagród obejmujące waluty, XP, przedmioty, osiągnięcia, kosmetyki, odznaki, tytuły, dostępy, punkty rozwoju i przepustki.
+- [ ] Przyjąć stabilny `OperationId` całego pakietu i osobne ID składników. Zwracać wynik każdego składnika oraz zbiorczy stan pakietu. Powtórzenie operacji z inną zawartością pod tym samym ID musi zgłosić konflikt.
+- [ ] Potwierdzać trwałe wypłaty razem ze zmianą danych. Dla wydania w świecie gry zachować stan oczekujący do potwierdzenia. Przy braku miejsca przekazać uprawnienie do odbioru do poczty bez tworzenia drugiej nagrody.
+- [ ] Publikować `GrantingReward`, `RewardComponentGranted`, `RewardPending`, `RewardGranted` i `RewardGrantFailed`. Zdarzenie pełnego sukcesu wymaga potwierdzenia wszystkich składników.
+
+**Test odbiorowy** — pakiet zawiera 50 zCoin i przedmiot. Przy pełnym ekwipunku gracz otrzymuje środki oraz jeden załącznik. Ponowienie operacji po restarcie nie dodaje środków ani drugiej wiadomości.
+
+## 59. Loot Table API — tabele losowania
+
+- [ ] Rejestrować wersjonowane pule z wagami, dziesięcioma rzadkościami z rozdziału 14, warunkami, gwarancjami i ochroną przed duplikatami. Obsłużyć zagnieżdżone pule oraz licznik zwiększający szansę po serii nieudanych prób.
+- [ ] Wykrywać cykle, ujemne i niepoprawne wagi oraz brak możliwego wyniku po filtracji. Pokazać efektywne prawdopodobieństwa po zastosowaniu warunków i gwarancji.
+- [ ] Zapisać wynik losowania i zmianę licznika przed wydaniem nagrody przez Reward API. Przy ponowieniu użyć zapisanego wyniku. Publikować `LootRolling`, `LootRolled` i `LootRollFailed`.
+- [ ] Dodać `zf loot simulate <id> <liczba>` z opcjonalnym ziarnem i raportem rozkładu. Symulacja miliona prób ma działać poza wątkiem gry na kopii definicji, bez wypłat i zmian rzeczywistych liczników.
+
+**Test odbiorowy** — ta sama wersja puli, stan wejściowy i ziarno dają powtarzalną symulację. Przerwane wydanie nagrody po wznowieniu zachowuje wcześniej wylosowany egzemplarz.
+
+## 60. Statistics API — statystyki pluginów
+
+- [ ] Rejestrować typowane liczniki, sumy, wartości bieżące i rekordy osobiste. Każda definicja zawiera jednostkę, właściciela, zakres danych, widoczność i sposób agregacji.
+- [ ] Obsłużyć okresy dzienne, tygodniowe, miesięczne, sezonowe i całkowite. Określić strefę czasową oraz zasady przypisywania spóźnionych zdarzeń. Rozpoznawać ponowienia po `EventId`.
+- [ ] Udostępniać historię, porównania, dane dla rankingów i dozwolone agregaty w Remote API. Respektować prywatność i DNT. Publikować `StatisticChanged`, `PersonalBestReached` i `StatisticsPeriodClosed`.
+
+**Test odbiorowy** — zdarzenie sprzed północy dociera dwa razy po zmianie dnia. Wlicza się raz do właściwego dnia i raz do wyniku całkowitego.
+
+## 61. Custom Leaderboards API — własne rankingi
+
+- [ ] Udostępnić rejestr rankingów graczy i grup. Definicja wskazuje źródło danych, kierunek sortowania, zasady remisów, limit miejsc, okres, zakres serwerów i prywatność.
+- [ ] Korzystać ze wspólnej migawki wyników dla tabletu, HUD, hologramów, konsoli, Discorda, strony i administracji. Zachować indeks pozycji oraz historię liderów.
+- [ ] Publikować `RankChanged`, `LeaderboardLeaderChanged` i `LeaderboardFinalized`. Przy zamknięciu okresu zapisać ostateczną klasyfikację przed przyznaniem nagród przez Reward API.
+
+**Test odbiorowy** — przy remisie wszystkie widoki pokazują identyczną kolejność. Ponowne uruchomienie rozliczenia po awarii nie wypłaca drugi raz nagrody za to samo miejsce.
+
+## 62. Custom Shop API — niezależne sklepy
+
+- [ ] Udostępnić sklepy z własnym ID, walutą, kategoriami, motywem, ofertami sezonowymi i indywidualnymi. Obsłużyć pakiety, limity, historię, rotację, ceny dynamiczne, rabaty, kody, koszyk i zwroty.
+- [ ] Powiązać wycenę z wersją oferty, ceną końcową, walutą, podatkiem, rabatem, graczem i terminem ważności. Zmiana warunków wymaga nowego potwierdzenia. Zapewnić spójne zasady dla komend, tabletu i menu serwera.
+- [ ] Udostępnić `ShopOpening`, `ShopOpened`, `ProductViewing`, `ProductViewed`, `CalculatingPrice`, `PriceCalculated`, `ApplyingDiscount`, `DiscountApplied`, `AddingToCart`, `RemovingFromCart` i `ShopClosed`.
+- [ ] Zachować jedną ścieżkę `BuyingProduct` → `ProductBought` albo `ProductPurchaseFailed` z rozdziału 7. Dodać `RefundingProduct` i `ProductRefunded` powiązane z pierwotnym potwierdzeniem. Ustalić możliwość zwrotu wykorzystanych składników pakietu.
+
+**Test odbiorowy** — po otwarciu koszyka wygasa rabat. Gracz widzi nową cenę i musi ją ponownie zaakceptować. Jedna pozycja generuje jeden zakup, a dwukrotna prośba o jej pełny zwrot prowadzi do jednej wypłaty.
+
+## 63. Battle Pass Framework — wiele przepustek
+
+- [ ] Rejestrować przepustki sezonowe, wydarzeń, gildii, nowych graczy, specjalizacji i rocznicowe. Każda ma własne ID, okres aktywności, wymagania, ścieżki darmową i premium, poziomy, postęp i nagrody.
+- [ ] Oprzeć postęp na rozdziale 57, a wypłaty na rozdziale 58. Klucz odbioru zawiera odbiorcę, ID przepustki, edycję, ścieżkę i ID nagrody. Obsłużyć dostęp wsteczny do osiągniętych progów po zakupie premium.
+- [ ] Zachować `ReceivingBattlePass`, `BattlePassReceived` i `BattlePassReceiveFailed` dla aktywacji dostępu. Dodać `BattlePassXpGranting`, `BattlePassXpGranted` i `BattlePassTierReached` z ID przepustki. Każda zmiana XP ma jeden zapis i jedno ID operacji.
+- [ ] Dla pojedynczej nagrody użyć `ReceivingBattlePassReward`, `BattlePassRewardReceived` i `BattlePassRewardFailed`. Odbiór zbiorczy kończyć przez `BattlePassRewardsClaimed`. Osiągnięcia z rozdziału 37 liczą tylko indywidualne potwierdzenia.
+- [ ] Rozróżnić ukończenie, wygaśnięcie i reset przez `BattlePassCompleted`, `BattlePassExpired` i `BattlePassReset`. Zachować historię poprzedniej edycji i określić zasady obsługi nieodebranych nagród.
+
+**Test odbiorowy** — gracz ma dwie aktywne przepustki z nagrodą o tym samym ID na poziomie 5. Może odebrać obie po jednej sztuce. Wygaśnięcie przepustki wydarzenia nie zeruje postępu sezonowego.
