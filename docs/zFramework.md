@@ -567,3 +567,84 @@ Przykładowa konfiguracja startowa przewiduje 1000 punktów i pięć meczów kwa
 - [ ] Publikować `VoteStarting`, `VoteStarted`, `BallotAccepted`, `VoteEnded`, `VoteCancelled` i `VoteResultApplied`. Głosowanie nad trybem przekazuje wynik do Custom GameMode API.
 
 **Test odbiorowy** — gracz oddaje głos na serwerze A i przechodzi na B. Ponowna próba nie zwiększa liczby kart. Po zamknięciu głosowania wynik jest stosowany raz. Wariant bez kworum pozostawia bieżące ustawienia.
+
+## 86. ZFramework.NPC — towarzysze i wieloetapowe polecenia
+
+**Decyzja projektowa** — rozwinąć obsługę encji z rozdziału 13 przez opcjonalny adapter publicznego API [Michaelihc/SCPSLBot](https://github.com/Michaelihc/SCPSLBot). Zacząć od pokojowego asystenta, który podąża za właścicielem, dostarcza przedmiot w konkretne miejsce i wraca. Zewnętrzne pluginy wydają polecenia przez zFramework. Na pierwszy prototyp nie planujemy forka SCPSLBot ani własnych patchy ruchu.
+
+### 86.1. Granice integracji
+
+| Warstwa | Zakres |
+|---|---|
+| SCPSLBot na LabAPI | Natywne dummy, nawigacja, ruch, drzwi i windy na dostępnej trasie, status polecenia |
+| `INpcProvider` i `ScpSlBotProvider` | Tworzenie, identyfikacja, ruch do punktu lub pokoju, zatrzymanie, odczyt stanu i usuwanie NPC |
+| EXILED | Dostęp do postaci przez `ReferenceHub`, sprawdzenie ekwipunku i upuszczenie konkretnego egzemplarza |
+| `ZFramework.NPC` | Właściciel, zachowanie, kolejka zadań, weryfikacja celu, interakcje, zdarzenia, diagnostyka, komendy i tablet |
+| Pluginy serwera | Definicje postaci, dialogi, cele, uprawnienia, ograniczenia i nagrody |
+
+- [ ] Oprzeć adapter na `BotOrders.SpawnBot`, `MoveTo`, `MoveToRoom`, `Stop`, `TryGetStatus` i `DespawnBot`. Odróżniać NPC zarządzane przez SCPSLBot od innych dummy oraz od graczy. Kontrolować tylko instancje przypisane do danego modułu.
+- [ ] Po udanym utworzeniu pokojowego NPC w tym samym cyklu gry wywołać `Stop` lub zlecić pierwszy ruch. Jeśli przejęcie sterowania zawiedzie, usunąć własnego NPC i zgłosić błąd inicjalizacji. Sprawdzić gotowość postaci i nawigacji przed rozpoczęciem zadania.
+- [ ] Obsłużyć osobno przyjęcie polecenia, dotarcie i błąd. `MoveToRoom` przyjmuje typ pokoju i może zakończyć ruch po drugiej stronie niedostępnego przejścia względem celu dostawy. Dla konkretnej instancji pokoju wyznaczyć osiągalny punkt i po dotarciu zweryfikować instancję, piętro oraz odległość.
+- [ ] Udostępnić listę możliwości dostawcy. Jeśli brakuje SCPSLBot lub danej akcji, pokazać przyczynę niedostępności i pozostawić niezależne usługi zFramework aktywne.
+
+### 86.2. Podążanie i zachowania
+
+- [ ] Przechowywać ID postaci, właściciela, bieżące polecenie, pozycję domową i poprzednie zachowanie. Rozróżnić `Idle`, `Following`, `Moving`, `Waiting`, `Interacting`, `Collecting`, `Delivering`, `Returning`, `Talking`, `Recovering` i `Disabled`.
+- [ ] Wybierać osiągalny punkt lekko za graczem i z boku. Przy zakrętach korzystać z ostatnich dostępnych pozycji właściciela. Nie wyznaczać nowej trasy co klatkę. Każde nowe `MoveTo` zastępuje stan poprzedniego polecenia w SCPSLBot.
+- [ ] Parametry startowe do testów to odstęp 2,5 m, wznowienie podążania od 3,5 m, kontrola co 0,25 s i zmiana celu o co najmniej 1,5 m. Rozłożyć sprawdzanie różnych NPC w czasie. Dystans mierzyć z uwzględnieniem piętra i przeszkód.
+- [ ] Po 3 s bez postępu sprawdzić stan drzwi, windy i trasy. Wykonać najwyżej trzy próby odzyskania ruchu. Rozróżniać oczekiwanie na windę, `FailedOffMesh` i `FailedNoPath`. Po wyczerpaniu prób zatrzymać postać i powiadomić właściciela.
+- [ ] Obsłużyć podążanie, oczekiwanie na gracza, powrót do właściciela lub pozycji domowej, prowadzenie do celu, odwiedzanie punktów, wskazywanie celu, komunikaty, dialogi oraz audio. Zweryfikować dostępność każdej akcji na standardowym kliencie.
+- [ ] Przewidzieć zachowania dla asystenta, kuriera, przewodnika, instruktora, handlarza, kolekcjonera, magazyniera, recepcjonisty, naukowca, technika, listonosza, organizatora turnieju, bankiera, mistrza gildii i towarzysza kosmetycznego.
+
+### 86.3. Task Builder i dostawa przedmiotu
+
+Proponowany interfejs zFramework dla pluginu zlecającego dostawę. `itemId` wskazuje egzemplarz, a `roomInstance` konkretny pokój bieżącej rundy.
+
+```csharp
+npc.CreateTask("delivery")
+    .MoveToRoom(roomInstance)
+    .MoveTo(dropPoint)
+    .DropItemAt(itemId, dropPoint)
+    .Say("Przesyłka dostarczona.")
+    .ReturnToOwner()
+    .OnCompleted(OnReturned)
+    .OnFailed(OnTaskFailed)
+    .Start();
+```
+
+- [ ] Każde zadanie ma ID, priorytet, warunki rozpoczęcia i zakończenia, limit czasu, liczbę ponowień i obsługę przerwania. Statusy to `Pending`, `Running`, `Paused`, `Completed`, `Failed`, `Cancelled` i `TimedOut`. Tylko jeden krok steruje ruchem danego NPC w danej chwili.
+- [ ] Sprawdzić właściciela, uprawnienia i dostępność egzemplarza. Zarezerwować go na czas dostawy. Podczas podróży monitorować `IsActive`, `CurrentOrder`, `HasPath`, `DistanceRemaining`, `SecondsSinceProgress`, `StallCount` oraz `FailureReason`.
+- [ ] Przed wydaniem ponownie sprawdzić obecność właściwego przedmiotu przez `Player.TryGetItem`, dostępność punktu, podłoże, odległość i brak przeszkody między NPC a celem. Przedmiot pozostaje przy NPC, jeśli dotarcie lub walidacja miejsca się nie powiedzie.
+- [ ] Użyć `Player.DropItem(Item)` i sprawdzić zwrócony `Pickup`. Ewentualną korektę pozycji ograniczyć do bezpośredniego otoczenia postaci. Zweryfikować pozycję po zadziałaniu fizyki. Przy niepewnym wyniku sprawdzić ekwipunek i istniejący obiekt przed ponowieniem.
+- [ ] Oddzielić potwierdzenie dostawy od powrotu NPC. Błąd drogi powrotnej nie może wywołać ponownego wydania. Po anulowaniu rozliczyć rezerwację i wznowić dozwolone poprzednie zachowanie.
+- [ ] Kolejne akcje do weryfikacji obejmują podnoszenie przedmiotów, przekazywanie graczowi, odkładanie do magazynu, obsługę terminali i przycisków. Stosować prawa dostępu i reguły interakcji serwera.
+
+### 86.4. Sterowanie i wydarzenia
+
+- [ ] Dodać aplikację „Towarzysze” z listą własnych NPC, stanem, odległością, zadaniami, ekwipunkiem, historią i ustawieniami. Udostępnić polecenia `.npc follow`, `.npc wait`, `.npc return`, `.npc goto <pokój>`, `.npc deliver <przedmiot> <pokój>`, `.npc inventory`, `.npc tasks` i `.npc cancel`.
+- [ ] Przy kilku pasujących pokojach lub egzemplarzach pokazać wybór. Tablet i konsola przekazują zlecenia do tej samej usługi. Ponownie sprawdzać uprawnienia przy wykonaniu.
+- [ ] Stosować kontrakty z rozdziału 7. W zdarzeniach przekazywać ID NPC, zadania, kroku i powód zakończenia. Zdarzenia przed operacją mogą ją anulować. Zdarzenia sukcesu wymagają potwierdzonego wyniku.
+
+| Obszar | Proponowane zdarzenia |
+|---|---|
+| Cykl życia | `NpcSpawning`, `NpcSpawned`, `NpcDespawning`, `NpcDespawned`, `NpcOwnerChanged`, `NpcStateChanged` |
+| Ruch | `NpcMovementStarting`, `NpcMovementStarted`, `NpcDestinationReached`, `NpcPathFailed`, `NpcStuck`, `NpcRecovered`, `NpcFollowingPlayer`, `NpcStoppedFollowing` |
+| Zadania | `NpcTaskCreating`, `NpcTaskStarted`, `NpcTaskCompleted`, `NpcTaskFailed`, `NpcTaskCancelled`, `NpcTaskPaused`, `NpcTaskResumed`, `NpcTaskTimedOut` |
+| Przedmioty i interakcje | `NpcPickingUpItem`, `NpcPickedUpItem`, `NpcDroppingItem`, `NpcDroppedItem`, `NpcDeliveringItem`, `NpcItemDelivered`, `NpcInteracting`, `NpcInteractionCompleted` |
+
+### 86.5. Zgodność i wdrożenie
+
+- [ ] Najpierw sprawdzić wspólny start LabAPI, EXILED i SCPSLBot. [EXILED 9.15.3](https://github.com/ExMod-Team/EXILED/blob/v9.15.3/EXILED/EXILED.props) deklaruje Harmony 2.2.2, a [sprawdzona wersja SCPSLBot](https://github.com/Michaelihc/SCPSLBot/blob/55ccc13956f109e38247d95300d5eca50cf817c8/SCPSLBot/SCPSLBot.csproj) deklaruje 2.3.6. Sprawdzić faktycznie załadowaną bibliotekę i status patchy obu projektów.
+- [ ] Pierwszy test wykonać na wbudowanej nawigacji `Authored`. Porównać z `Runtime` na odrębnym serwerze testowym. Zgodnie z dokumentacją tryb `Runtime` wymaga przygotowania zasobów serwera po aktualizacji gry.
+- [ ] Najpierw wykorzystać publiczne API. Jeżeli zabraknie konkretnej funkcji, opisać ograniczenie i rozważyć rozszerzenie u autora. Przed kopiowaniem lub dystrybucją zmodyfikowanego kodu wyjaśnić prawa do SCPSLBot i projektu bazowego. W sprawdzonych drzewach repozytoriów nie znaleziono licencji obejmującej całość kodu.
+- [ ] Kolejność prototypu obejmuje zgodność, adapter, utworzenie pasywnej postaci, podążanie, ruch do pokoju, dostawę, kolejkę zadań, eventy oraz tablet. Po rozłączeniu właściciela, zmianie roli, zakończeniu rundy lub wyłączeniu modułu rozliczyć przedmioty i usunąć zasoby powiązane z sesją.
+
+**Testy odbiorowe**
+
+1. Asystent podąża za graczem przez zakręt, drzwi i windę. Po zatrzymaniu właściciela utrzymuje odstęp bez ciągłego ponawiania poleceń.
+2. Kurier dostarcza wskazaną latarkę do jednej z dwóch podobnych sal. Na miejscu znajduje się jeden właściwy egzemplarz. Zdarzenie `NpcItemDelivered` występuje raz, nawet gdy powrót się nie powiedzie.
+3. Przy niedostępnym pokoju lub celu poza siatką nawigacji NPC zgłasza konkretną przyczynę i zachowuje przedmiot. Anulowanie przez inny plugin zatrzymuje wydanie.
+4. Obcy gracz nie może wydać polecenia ani odczytać prywatnego ekwipunku. Po rozłączeniu właściciela nie zostaje aktywne zadanie ani nierozliczona rezerwacja.
+5. Zmierzyć czas obsługi, liczbę nowych tras, przypadki utknięcia, ruch sieciowy i stan po sprzątaniu dla 1, 5, 10 i 20 NPC w granicach limitu serwera. Zweryfikować widoczność dostawy z dwóch klientów.
+
+**Źródła** — [API SCPSLBot](https://github.com/Michaelihc/SCPSLBot/blob/55ccc13956f109e38247d95300d5eca50cf817c8/docs/plugin-api.md), [BotOrders](https://github.com/Michaelihc/SCPSLBot/blob/55ccc13956f109e38247d95300d5eca50cf817c8/SCPSLBot/AI/BotOrders.cs), [BotManager](https://github.com/Michaelihc/SCPSLBot/blob/55ccc13956f109e38247d95300d5eca50cf817c8/SCPSLBot/AI/BotManager.cs), [nawigacja](https://github.com/Michaelihc/SCPSLBot/blob/55ccc13956f109e38247d95300d5eca50cf817c8/docs/navigation.md), [EXILED Player](https://github.com/ExMod-Team/EXILED/blob/v9.15.3/EXILED/Exiled.API/Features/Player.cs), [EXILED Pickup](https://github.com/ExMod-Team/EXILED/blob/v9.15.3/EXILED/Exiled.API/Features/Pickups/Pickup.cs).
