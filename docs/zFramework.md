@@ -1,0 +1,300 @@
+# zFramework — plan własnego forka EXILED
+
+**Status** · Projekt architektury i API do wdrożenia. Nazwa robocza to zFramework. Przykłady pokazują proponowane kontrakty. Nie są częścią wydanej biblioteki zCore.
+
+Podstawą jest [ExMod-Team/EXILED v9.15.3](https://github.com/ExMod-Team/EXILED/tree/v9.15.3), commit `4b59d10a1fd5d491e9ded4866431cb72512f7b0a`. Zachowano numerację raportu. Zgodnie z decyzją właściciela pominięto punkty 12 i 19. Numery rozdziałów [planu zCore](../plan.md) mają osobne znaczenie.
+
+## 1. Cel
+
+Udostępnić pluginom wspólne usługi techniczne. Przykładowo autor sklepu definiuje towary i ceny, a framework zapewnia obsługę przycisków, transakcji i zdarzeń. Drugi plugin może zareagować na zakup bez odwoływania się do prywatnych klas sklepu.
+
+## 2. Punkt wyjścia
+
+- [ ] Zachować istniejące projekty `Exiled.API`, `Exiled.Events`, `Exiled.Loader`, `Exiled.CustomItems`, `Exiled.CustomRoles`, `Exiled.Permissions`, instalator i przykłady.
+- [ ] Odtworzyć kompilację oryginału przed zmianami. [EXILED.props](https://github.com/ExMod-Team/EXILED/blob/v9.15.3/EXILED/EXILED.props) wskazuje .NET Framework 4.8, C# 13 i Harmony 2.2.2.
+- [ ] Spisać wersje gry, LabAPI i bibliotek referencyjnych dla każdej kompilacji. Uwzględnić zdarzenia przekazywane przez LabAPI, aby uniknąć podwójnej obsługi.
+
+## 3. Struktura projektu
+
+| Warstwa | Projekty i odpowiedzialność |
+|---|---|
+| EXILED | Oryginalne biblioteki, przestrzenie nazw i publiczne sygnatury potrzebne pluginom społeczności |
+| Framework | `API`, `Runtime`, `Events`, `Patching`, `Networking`, `Storage`, `Configuration`, `Diagnostics`, `Localization` |
+| Moduły | `UI`, `Audio`, `Entities`, `Items`, `Roles`, `Abilities`, `Interactions`, `Administration` |
+| Integracje | Współpraca z LabAPI i opcjonalnym RueI |
+| Narzędzia | Instalator, przykłady pluginów, testy i dokumentacja publicznych kontraktów |
+
+- [ ] Rozdzielić interfejsy od implementacji. Zacząć od niewielkiej liczby bibliotek i jednego pakietu instalacyjnego.
+- [ ] Uruchamiać jedną dystrybucję EXILED na serwerze. Testować pluginy skompilowane dla oryginalnego EXILED również bez rekompilacji.
+- [ ] Zachować decyzję o jednym API zCore 2.0. Zgodność z pluginami EXILED jest osobnym zagadnieniem.
+
+## 4. Podział odpowiedzialności z zCore
+
+| Co wydzielić | Co pozostaje po stronie pluginów rozgrywki |
+|---|---|
+| Profile, kolejka zapisu, migracje, kopie, transakcje, potwierdzenia | Schemat danych kariery, reguły sezonu, progi i nagrody |
+| Rejestry, zdarzenia, konfiguracja, walidacja, tłumaczenia | Definicje produktów, 25 specjalizacji, osiągnięcia, misje i kontrakty |
+| Renderowanie HUD i tabletu, klawiatura, obsługa kliknięć, powiadomienia | Układ aplikacji zCore, treść sklepu, podsumowania rundy i rankingi |
+| Audio, prywatne obiekty, interakcje, NPC i hologramy | Wybrane nagrania, dialogi, nagrody i zasady prezentowania najlepszych graczy |
+| Mechanizmy walut, umiejętności, odnowienia i modyfikatorów | zCoiny, XP, ceny, balans, relikty, konkretne efekty i zasady gildii |
+| Diagnostyka, statystyki techniczne i audyt | Raporty ekonomii i decyzje administracyjne |
+
+- [ ] Przenosić usługi pojedynczo przez adaptery. Dla każdego salda i profilu wyznaczyć jednego właściciela zapisu. Porównywać odczyty przed przełączeniem.
+
+## 5. Harmony i transpilery
+
+- [ ] Najpierw sprawdzić dostępność właściwego zdarzenia LabAPI lub EXILED. Własne operacje pluginów publikują zdarzenia bezpośrednio w kodzie.
+- [ ] Używać `Prefix` do warunków wstępnych, `Postfix` do odczytu wyniku, `Finalizer` do obsługi wyjątków i sprzątania. Samo wywołanie `Postfix` nie dowodzi sukcesu operacji.
+- [ ] Użyć `Transpiler` tylko wtedy, gdy potrzebne miejsce znajduje się wewnątrz cudzej metody. Transpiler przekształca IL podczas tworzenia zmodyfikowanej metody. Wstawione wywołanie może następnie działać przy każdym jej wykonaniu.
+- [ ] Rozważyć `Reverse Patch` przy konieczności uzyskania dostępu do konkretnej implementacji. Opisać zachowanie wobec innych patchy i wersji Harmony.
+- [ ] Dla każdego transpilera określić sygnaturę celu i oczekiwaną liczbę dopasowań. Dopasowywać sekwencje po metodach, polach i typach za pomocą `CodeMatcher` lub odpowiednika dostępnego w używanej wersji.
+- [ ] Zweryfikować bilans stosu IL na każdej ścieżce, etykiety, cele skoków i granice bloków wyjątków. W razie niejednoznaczności zachować wejściowe instrukcje i zgłosić niezgodność. Sprawdzić ponowne składanie patchy po zmianie listy właścicieli.
+
+Źródła techniczne — [transpilery Harmony](https://harmony.pardeike.net/articles/patching-transpiler.html), [CodeInstruction](https://harmony.pardeike.net/articles/patching-transpiler-codes.html), [przykład w EXILED](https://github.com/ExMod-Team/EXILED/blob/v9.15.3/EXILED/Exiled.Events/Patches/Events/Player/ChangingNickname.cs).
+
+## 6. Patch Manager
+
+W [Patcher.cs](https://github.com/ExMod-Team/EXILED/blob/v9.15.3/EXILED/Exiled.Events/Features/Patcher.cs) metoda `Patch(IExiledEvent)` łapie wyjątek i zapisuje błąd. W [Event.cs](https://github.com/ExMod-Team/EXILED/blob/v9.15.3/EXILED/Exiled.Events/Features/Event.cs) i [Event<T>](https://github.com/ExMod-Team/EXILED/blob/v9.15.3/EXILED/Exiled.Events/Features/Event%7BT%7D.cs) po powrocie ustawiane jest `Patched = true`. W efekcie nieudana instalacja może zostać oznaczona jako zakończona.
+
+- [ ] Dodać `PatchDescriptor`, `PatchRegistry`, `PatchValidator`, `PatchDependencies`, `PatchResult` i diagnostykę. Każdy wpis opisuje ID, autora, właściciela Harmony, moduł, wersje gry, metodę, typ, priorytet, zależności, czas instalacji i ostatni błąd.
+- [ ] Obsłużyć stany `Pending`, `Validating`, `Applied`, `Disabled`, `Incompatible`, `Conflict`, `Failed`, `Removed`. Potwierdzić obecność wymaganych patchy właściwego właściciela oraz wynik walidacji każdego transpilera.
+- [ ] Zachować dynamiczne ładowanie. Zależny event zgłasza gotowość po powodzeniu wszystkich wymaganych patchy. Awaria pojedynczej funkcji nie powinna wyłączać niezależnych modułów.
+- [ ] Wykrywać duplikaty, kolejność `Before` i `After` oraz nakładające się modyfikacje. Wycofywać wyłącznie własne zmiany. Zachować patche współdzielone przez inne aktywne funkcje.
+- [ ] Udostępnić panel i komendy `zf patches list`, `failed`, `conflicts`, `info <id>`, `owners <id>`, `validate`, `report`.
+- [ ] Testować brak metody, zmienione przeciążenie, zero lub dwa dopasowania IL, wyjątek przy częściowej instalacji, drugi plugin modyfikujący tę samą metodę i ponowne włączenie modułu.
+
+## 7. Własne eventy tworzone przez pluginy
+
+**Każdy plugin może zdefiniować, zarejestrować i publikować własny typ zdarzenia.** Framework dostarcza rejestr i reguły wywołań. Zdarzenia sklepu należą do sklepu, a zdarzenia przepustki do modułu Battle Passa. Dodanie wydarzenia gildii lub minigry nie wymaga kolejnego wydania forka.
+
+### 7.1. Kontrakt i cykl życia
+
+- [ ] Udostępnić `Define<T>`, `Subscribe<T>` i publikowanie przez uchwyt właściciela. Identyfikator ma format `plugin.obszar.zdarzenie.v1`. Zgodność sprawdzać po ID, wersji i typie kontraktu. Konflikt zgłosić przy rejestracji.
+- [ ] Dzielić publiczne typy argumentów między nadawcą i odbiorcą przez wspólny kontrakt załadowany raz. Nie wymagać referencji do implementacji pluginu. Opisać, które pola są opcjonalne i kiedy zwiększyć wersję kontraktu.
+- [ ] Powiązać definicje i subskrypcje z właścicielem. Zwracać `IDisposable`, zwalniać zasoby przy wyłączeniu, odrzucać publikację starym uchwytem i blokować podwójną rejestrację. Obsłużyć brak opcjonalnego dostawcy.
+- [ ] Zapewnić priorytety `Lowest → Low → Normal → High → Highest → Monitor` i stałą kolejność przy remisach. Monitor widzi wynik i nie może zmieniać decyzji. Dopuścić rejestrację atrybutem `[Subscribe]` oraz jawnie z kodu.
+- [ ] Oddzielić zdarzenia anulowalne od powiadomień o wyniku. Pierwsze anulowanie jest ostateczne. Wejściowe kwoty oraz ID są tylko do odczytu. Zmianę ceny, jeżeli zostanie dopuszczona, trzeba ponownie potwierdzić przed zakupem.
+- [ ] Decyzje przed transakcją wykonywać synchronicznie na wątku gry. Błąd obowiązkowego walidatora blokuje transakcję. Wyjątek obserwatora po sukcesie odnotować i kontynuować pozostałe subskrypcje.
+- [ ] Wykrywać rekurencję, mierzyć czas handlerów, udostępnić filtry gracza i roli oraz ślad decyzji. Argumenty dla profili DNT nie mogą powodować trwałego zapisu danych identyfikujących.
+- [ ] Rozróżnić `OperationId` operacji, `EventId` powiadomienia i `CorrelationId` łączący zdarzenia. Ponowienie tej samej operacji ma zwracać dotychczasowy wynik bez kolejnej wypłaty.
+
+### 7.2. Przykłady użycia proponowanego API
+
+Przykład autorskiego wydarzenia klubu. Obydwa pluginy korzystają z tej samej definicji `ClubJoined`. Kod ilustruje projekt publicznego API.
+
+```csharp
+// Kontrakt publiczny
+public sealed class ClubJoined
+{
+    public ClubJoined(string playerId, string clubId)
+    {
+        PlayerId = playerId;
+        ClubId = clubId;
+    }
+
+    public string PlayerId { get; }
+    public string ClubId { get; }
+}
+
+// W pluginie klubu, podczas rejestracji
+var joined = Events.Define<ClubJoined>("club.members.joined.v1");
+
+// Po zatwierdzeniu członkostwa
+joined.Publish(new ClubJoined(playerId, clubId), operationId);
+
+// W osobnym pluginie z zadaniami
+var subscription = Events.Subscribe<ClubJoined>(
+    "club.members.joined.v1",
+    e => Missions.Record(e.PlayerId, "join_club", e.ClubId));
+```
+
+Przykład walidatora zakupów i reakcji na odbiór nagrody. Identyfikator odbioru pozwala rozliczyć osiągnięcie tylko raz.
+
+```csharp
+var guard = Events.Subscribe<BuyingProduct>("shop.product.buying.v1", e =>
+{
+    if (e.ProductId == "club.badge" && e.Profile.Level < 2)
+        e.Cancel("Wymagany jest poziom 2.");
+});
+
+var rewards = Events.Subscribe<BattlePassRewardReceived>(
+    "pass.reward.received.v1",
+    e => Achievements.RecordOnce(e.PlayerId, "pass_collector", e.ReceiptId));
+```
+
+### 7.3. Katalog startowy
+
+| Przed operacją, z możliwością anulowania | Po sukcesie | Po niepowodzeniu |
+|---|---|---|
+| `BuyingProduct` | `ProductBought` | `ProductPurchaseFailed` |
+| `ReceivingBattlePass` | `BattlePassReceived` | `BattlePassReceiveFailed` |
+| `ReceivingBattlePassReward` | `BattlePassRewardReceived` | `BattlePassRewardFailed` |
+| `GrantingXp` | `XpGranted` | `XpGrantFailed` |
+| `JoiningGuild` | `GuildJoined` | `GuildJoinFailed` |
+| `CompletingContract` | `ContractCompleted` | `ContractCompletionFailed` |
+| `UnlockingAchievement` | `AchievementUnlocked` | `AchievementUnlockFailed` |
+| `EquippingRelic` | `RelicEquipped` | `RelicEquipFailed` |
+| `SelectingSubclass` | `SubclassSelected` | `SubclassSelectionFailed` |
+| `OpeningTablet` | `TabletOpened` | `TabletOpenFailed` |
+
+Odrzucenie operacji przez regułę biznesową otrzymuje powód `Cancelled`. Odbiorcy muszą móc odróżnić tę decyzję od braku środków, błędu zapisu, zmiany ceny i utraty połączenia.
+
+### 7.4. Zakupy i Battle Pass w zCore
+
+- [ ] Przenieść obecne zdarzenia z [API 2.0](API.md) do wspólnego mechanizmu. Jedna operacja ma jedno miejsce podejmowania decyzji, niezależnie od komendy, tabletu, koszyka i ustawień serwera.
+- [ ] `BuyingProduct` przekazuje produkt, walutę, cenę końcową, źródło zakupu i migawkę profilu. Po walidacji ponownie sprawdzić cenę, dostępność i saldo. `ProductBought` potwierdza wydanie i rozliczenie. Każdy element koszyka ma własne ID operacji.
+- [ ] `BattlePassReceived` oznacza aktywację przepustki dla konkretnego gracza, sezonu i ścieżki. Przekazać źródło aktywacji, np. zakup, prezent albo administrację. Ponowne logowanie gracza nie oznacza nowej aktywacji.
+- [ ] `BattlePassRewardReceived` oznacza odbiór jednej nagrody. Przekazać sezon, próg, ścieżkę, ID nagrody, potwierdzenie, źródło odbioru i faktycznie wydane składniki. Nie zgłaszać anulowanych XP jako wypłaconych.
+- [ ] `BattlePassRewardsClaimed` podsumowuje zbiorczy odbiór. Osobno zwraca elementy wydane, oczekujące, anulowane i nieudane. Bonusy naliczać na podstawie indywidualnych potwierdzeń. Uwzględnić odbiór ręczny i rozliczenie końca sezonu.
+- [ ] Przed wdrożeniem zdarzeń sukcesu poprawić ścieżki w `Shop.TryBuy`, `BattlePass.TryBuyPremium`, `Claim` i `GiveLeftovers`. Obecne `ProfileStore.Save` ma wynik `void` i może pozostawić profil oczekujący na ponowny zapis. Sam powrót z tej metody nie potwierdza trwałego rozliczenia.
+- [ ] Dla trwałych nagród powiązać potwierdzenie z zapisem operacji. Dla efektów w świecie gry opisać odrębną procedurę odzyskiwania po przerwaniu wydania. Transakcja bazy nie wycofuje automatycznie zmian w Unity.
+
+### 7.5. Testy odbiorowe eventów
+
+1. Plugin A rejestruje nowe zdarzenie, plugin B odbiera je bez zmian w kodzie frameworka. Po przeładowaniu B reakcja zachodzi raz.
+2. Walidator blokuje zakup. Nie zmieniają się saldo, limity i stan produktu. Obserwator otrzymuje przyczynę.
+3. W koszyku dwie pozycje przechodzą, trzecia zostaje odrzucona. Dokładnie dwa zdarzenia sukcesu mają różne ID operacji.
+4. Gracz aktywuje premium i odbiera trzy nagrody, jedna oczekuje na miejsce w ekwipunku. Wynik obejmuje jedną aktywację, dwa odbiory i jedno podsumowanie.
+5. Po restarcie ponowienie zgłoszenia z tym samym potwierdzeniem nie przyznaje drugiego bonusu. Brak miejsca na dysku nie generuje fałszywego sukcesu.
+6. Wyjątek w obserwatorze po zakupie nie cofa poprawnego rozliczenia ani nie blokuje kolejnego obserwatora. Monitor nie może odwołać wcześniejszego weta.
+
+## 8. Player API
+
+- [ ] Udostępnić kontekst gracza z profilem, sesją, danymi, ustawieniami, uprawnieniami, statystykami i powiadomieniami. Moduły mogą dostarczać UI, HUD, audio, interakcje, ekwipunek, kosmetyki, umiejętności, efekty i odnowienia.
+- [ ] Rozróżnić zakres danych `Life`, `Round`, `Session`, `Season` i `Persistent`. Czyścić stan po odpowiedniej zmianie roli, końcu rundy, rozłączeniu lub zmianie sezonu.
+- [ ] Udostępniać bezpieczne migawki profilu, sprawdzać ważność sesji po powrocie z operacji asynchronicznej i udokumentować zachowanie dla NPC, hosta i DNT.
+
+## 9. Interfejsy użytkownika
+
+- [ ] Zbudować komponenty panelu, przycisku, etykiety, paska postępu, przełącznika, suwaka, listy wyboru, przewijania, pola tekstowego, siatki, zakładek, okna potwierdzenia, podpowiedzi i klawiatury.
+- [ ] Uzupełnić zestaw o powiadomienia, ranking, slot ekwipunku, odliczanie, wskaźnik ładowania i obsługiwane przez klienta symbole graficzne.
+- [ ] Obsłużyć HUD, tablet, terminale, panele w świecie gry, pływające napisy, dialogi, widoki administracji i interfejs lobby.
+- [ ] Wydzielić z zCore układ elementów, tekst TextToy, obudowę z brył, obsługę wejścia, animacje, widoczność, odświeżanie zmienionej zawartości i usuwanie obiektów.
+- [ ] Weryfikować zgodność ze standardowym klientem. Zachować obsługę klawiaturą i komendami, jeśli wskazywanie celownikiem jest niedostępne.
+
+## 10. Networking API
+
+- [ ] Udostępnić widoczność obiektu dla właściciela, drużyny, listy graczy, wszystkich lub wszystkich poza wskazanym graczem. Testować późne dołączenie i ponowne połączenie.
+- [ ] Wykorzystać prywatne obiekty do hologramów, znaczników zadań, podpowiedzi i paneli. Osobno sprawdzać prawo do interakcji i zachowanie kolizji.
+- [ ] Grupować zmiany, pomijać identyczne wartości, kontrolować częstotliwość odświeżania, odległość, priorytet i budżet komunikatów. Mierzyć liczbę i rozmiar komunikatów dla każdego modułu.
+
+## 11. Audio API
+
+- [ ] Oprzeć przesyłanie audio na [SpeakerToy i obsłudze odbiorców w EXILED](https://github.com/ExMod-Team/EXILED/blob/v9.15.3/EXILED/Exiled.API/Features/Toys/Speaker.cs).
+- [ ] Obsłużyć prywatne i przestrzenne źródła, muzykę, otoczenie, interfejs, narratora, ogłoszenia, efekty i tutorial. Zapewnić osobne poziomy głośności i wyciszenie.
+- [ ] Dodać buforowanie nagrań, ich kolejność, pauzę, pętle, płynne przejścia i synchronizację napisów. Udokumentować kodowanie, czas transmisji i własność identyfikatorów kontrolerów.
+- [ ] Testować odbiorców na dwóch klientach, przerwanie nagrania i zwolnienie głośnika. Dla prywatnego dźwięku pusta lista nie może skutkować wysyłką do wszystkich.
+
+## 13. Encje, NPC i hologramy
+
+- [ ] Wspólny uchwyt encji opisuje ID, właściciela, transformację, widoczność, komponenty, ważność i sprzątanie zasobów. Obsłużyć postacie, NPC, hologramy, bryły, tekst, głośniki, światła i terminale.
+- [ ] Udostępnić hologram z rolą, nazwą, podpisem, animacją unoszenia i możliwością personalizacji przez uprawnionego gracza. Przykładem jest podium najlepszych graczy.
+- [ ] Zweryfikować przezroczystość modeli na zwykłym kliencie. Przy ograniczeniach klienta zapewnić czytelny wariant z podpisem i obsługiwanym efektem wizualnym.
+
+## 14. CustomItems
+
+- [ ] Rozszerzyć [Exiled.CustomItems](https://github.com/ExMod-Team/EXILED/tree/v9.15.3/EXILED/Exiled.CustomItems) o komponenty, odrębne ID definicji i egzemplarza, właściciela, datę zdobycia, poziom, trwałość, metadane, historię zmian właściciela, wygląd i zdarzenia.
+- [ ] Zachować tożsamość egzemplarza podczas zmian reprezentacji. Testować rozłączenie, ponowne wczytanie i usunięcie dodatku definiującego przedmiot.
+- [ ] Udostępnić dziesięć poziomów rzadkości. Poniższa przykładowa pula należy do konfiguracji rozgrywki. Suma wynosi 100%.
+
+| Rzadkość | Szansa |
+|---|---:|
+| Common | 45% |
+| Uncommon | 25% |
+| Rare | 15% |
+| Epic | 8% |
+| Legendary | 4% |
+| Mythic | 2% |
+| Exotic | 0,8% |
+| Ancient | 0,17% |
+| Divine | 0,029% |
+| Singular | 0,001% |
+
+## 15. CustomRoles, podklasy i modyfikatory
+
+- [ ] Rozszerzyć [Exiled.CustomRoles](https://github.com/ExMod-Team/EXILED/tree/v9.15.3/EXILED/Exiled.CustomRoles). Rozdzielić rolę, podklasę, specjalizację, umiejętność, cechę, relikt, zestaw wyposażenia, frakcję, modyfikator i efekt.
+- [ ] Dla każdej właściwości opisać wartość bazową, kolejność bonusów stałych i procentowych, limity, źródło, zasady łączenia, wygaśnięcie i usunięcie wpływu jednego pluginu.
+- [ ] Testować kilka źródeł tego samego bonusu i wyłączenie jednego z nich w trakcie rundy.
+
+## 16. Storage API
+
+- [ ] Rejestrować typowane dane pluginu w odrębnej przestrzeni nazw, np. `ztutorial.progress`. Wersjonować schematy i testować migracje na kopii.
+- [ ] Zapewnić YAML i opcjonalne SQLite, kolejkę zapisów, spójne transakcje, potwierdzenia, kopie, cache, import, eksport i odzyskiwanie po przerwaniu zapisu. W dalszym etapie ocenić MySQL lub PostgreSQL dla kilku serwerów.
+- [ ] Uwzględnić DNT, jednoczesne logowanie, nieważne sesje i brak dostępu do bazy. Zmiany stanu Unity pozostają na wątku gry.
+
+## 17. Ekonomia jako usługa
+
+- [ ] Zdefiniować publiczne kontrakty rejestracji walut, portfeli graczy i gildii, przelewów, depozytów, rezerwacji, podatków, limitów i historii transakcji.
+- [ ] Zapobiegać podwójnym wypłatom przez trwały klucz operacji. Powiązać zdarzenia końcowe z potwierdzeniem transakcji.
+- [ ] Udostępnić dane o źródłach emisji i wycofaniu waluty. Ceny dynamiczne i reguły ekonomiczne ustala plugin serwera.
+
+## 18. Usługi i wstrzykiwanie zależności
+
+- [ ] Rejestrować interfejsy i implementacje, dostarczać zależności przez konstruktor, wykrywać cykle oraz rozróżniać wymagane i opcjonalne usługi.
+- [ ] Wykryć brak zgodnej wersji przed uruchomieniem modułu. Podawać czytelny łańcuch zależności i wyłączać moduły w odwrotnej kolejności.
+- [ ] Przypisać usłudze właściciela. Wyrejestrować jej zdarzenia i zasoby przy wyłączeniu pluginu.
+
+## 20. Profiler
+
+- [ ] Mierzyć czas handlerów, operacji zapisu, obsługi UI i logiki modułów. Zbierać P50, P95, P99, maksimum, liczbę błędów oraz długość kolejki zapisu.
+- [ ] Rejestrować liczbę aktywnych encji i coroutine, ruch sieciowy oraz alokacje tam, gdzie środowisko udostępnia wiarygodne pomiary.
+- [ ] Udostępnić lekki tryb stały i szczegółowe profilowanie na żądanie. Osobno zmierzyć narzut profilera i pokazać, których kosztów nie można przypisać do konkretnego pluginu.
+
+## 21. Plugin Loader
+
+- [ ] Rozwinąć [Exiled.Loader](https://github.com/ExMod-Team/EXILED/blob/v9.15.3/EXILED/Exiled.Loader/Loader.cs) o zależności, kontrolę wersji, wykrywanie duplikatów, izolację błędów uruchamiania, raport czasu ładowania, sumy kontrolne i start minimalny.
+- [ ] Dodać `zf plugins list`, `info`, `dependencies`, `enable`, `disable`, `reload`, `errors`. Ograniczyć komendy zmieniające stan do uprawnionych administratorów i rejestrować wynik.
+- [ ] Rozróżnić odświeżanie konfiguracji, ponowną inicjalizację modułu i wymianę DLL. W środowisku .NET Framework wyłączenie pluginu nie gwarantuje zwolnienia zestawu z pamięci.
+
+## 22. Docelowy podział zCore
+
+| Obszar | Kandydaci na moduły |
+|---|---|
+| Koordynacja, administracja, statystyki | zCore, zAdministration, zStatistics |
+| Progresja i kolekcja | zProgression, zSkills, zAchievements, zPass, zContracts, zCosmetics |
+| Ekonomia i społeczność | zEconomy, zShop, zGuilds, zSocial |
+| Doświadczenie gracza | zTablet, zLobby, zTutorial, zMinigames, zEvents |
+| Zawartość | zRelics, zItems |
+
+- [ ] Zacząć od kilku granic wewnątrz projektu. Wydzielać osobne pluginy wtedy, gdy zyskują niezależny cykl wydawniczy lub są używane na różnych serwerach. Zachować prostą instalację.
+
+## 23. Ryzyka i aktualizacje
+
+| Ryzyko | Plan ograniczenia |
+|---|---|
+| Zmiana gry, LabAPI lub IL | Przypięte wersje, analiza różnic, walidacja sygnatur, test uruchomienia |
+| Konflikty Harmony | Raport właścicieli i kolejności, test ze współdzielonym celem |
+| Niezgodność z pluginami społeczności | Zestaw testów binarnych i scenariusze z popularnymi pluginami |
+| Wycieki pamięci lub spadek wydajności | Wielokrotne cykle włączania i wyłączania, profilowanie i pomiary na serwerze |
+| Utrata danych | Kopie, próbna migracja, porównanie sald i przećwiczony powrót do poprzedniej wersji |
+| Koszt utrzymania forka | Małe zmiany w oryginalnych projektach, własne moduły i dokumentowane różnice |
+
+- [ ] Prowadzić aktualizacje przez `upstream-sync → compatibility-tests → development → stable`. Po aktualizacji gry sprawdzić referencje, kompilację, metody, IL, start serwera, zdarzenia, pluginy i rozgrywkę. Dopiero po tych testach opublikować wydanie.
+
+## 24. Licencja
+
+- [ ] Zachować [licencję EXILED v9.15.3](https://github.com/ExMod-Team/EXILED/blob/v9.15.3/LICENSE) CC BY-SA 3.0, informacje o autorach, odnośnik do oryginału i opis zmian. Przed dystrybucją zweryfikować obowiązki ShareAlike dla adaptacji.
+- [ ] Sprawdzić oddzielnie licencje zależności i zasady Northwood dla bibliotek gry. Własne pluginy utrzymywać w osobnych repozytoriach i ocenić warunki ich dystrybucji.
+
+## 25. Kolejność wydań
+
+| Wersja | Zakres | Kryterium przejścia |
+|---|---|---|
+| 0.1 | Fork, kompilacja, wersjonowanie, CI, rejestr usług | Serwer uruchamia dotychczasowe pluginy testowe |
+| 0.2 | Patche, transpilery i własne eventy | Test dwóch niezależnych pluginów, zakupów i Battle Passa oraz błędu częściowego patchowania |
+| 0.3 | Profile, migracja, konfiguracja, tłumaczenia | Odtworzenie kopii i odrzucenie błędnej konfiguracji bez częściowego zastosowania |
+| 0.4 | HUD, tablet, wejście, widoczność i sieć | Test na dwóch klientach i pomiar ruchu przy kilku otwartych panelach |
+| 0.5 | Audio, encje, hologramy, NPC, interakcje i dialogi | Prywatny odbiór audio i pełne sprzątanie po rundzie |
+| 0.6 | Przedmioty, podklasy, relikty, umiejętności i modyfikatory | Test współpracy kilku dodatków i ponownego połączenia |
+| 0.7 | Migracja modułów zCore | Zgodność sald, uprawnień, postępu i potwierdzeń |
+| 1.0 | Stabilizacja, dokumentacja, instalator, aktualizacje | Test obciążeniowy, test aktualizacji i odtworzenia poprzedniego wydania |
+
+## 26. Orientacyjna skala
+
+Pierwotny raport szacował pełny wariant na 32–67,5 tys. nowych linii, bez kodu EXILED, testów i pluginów rozgrywki. Zakres od tego czasu się zmienił. Przeliczyć go po prototypach 0.1 i 0.2, uwzględniając kod ponownie użyty z zCore. Podstawą oceny postępu są kryteria z tabeli wydań.
+
+## 27. Pierwsza demonstracja
+
+Na osobnym serwerze testowym uruchomić wersję bazową EXILED oraz dwa małe pluginy. Pierwszy publikuje zdarzenie zakupu. Drugi blokuje zakup poniżej wymaganego poziomu i reaguje na odebranie nagrody Battle Passa. Pokazać w diagnostyce właściciela eventu, kolejność handlerów, przyczynę odmowy i numer potwierdzenia. Po wyłączeniu drugiego pluginu sprawdzić, że rejestr nie przechowuje jego procedur.
+
+Po tej demonstracji porównać koszt utrzymania forka z kosztem oddzielnych modułów. Zostawić w samym forku wyłącznie zmiany, które wymagają dostępu do wnętrza EXILED.

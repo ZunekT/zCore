@@ -2,6 +2,8 @@
 
 Punktem wyjścia jest [zCore 2.0.0](README.md) i [lokalne API w zCore.dll](docs/API.md). Poniższe zadania są propozycjami do realizacji. Podane wartości bonusów i nagród są punktem wyjścia do testów balansu.
 
+Osobny [plan zFramework](docs/zFramework.md) opisuje fork ExMod-Team/EXILED, patchowanie, transpilery, własne zdarzenia pluginów i proponowany podział odpowiedzialności z zCore.
+
 | Wersja | Zakres | Punkty planu |
 | --- | --- | --- |
 | 2.1 | Tablet 3.0, profil gracza, API 2.0 i optymalizacja | 1, 9, 11, 12 |
