@@ -298,3 +298,96 @@ Pierwotny raport szacował pełny wariant na 32–67,5 tys. nowych linii, bez ko
 Na osobnym serwerze testowym uruchomić wersję bazową EXILED oraz dwa małe pluginy. Pierwszy publikuje zdarzenie zakupu. Drugi blokuje zakup poniżej wymaganego poziomu i reaguje na odebranie nagrody Battle Passa. Pokazać w diagnostyce właściciela eventu, kolejność handlerów, przyczynę odmowy i numer potwierdzenia. Po wyłączeniu drugiego pluginu sprawdzić, że rejestr nie przechowuje jego procedur.
 
 Po tej demonstracji porównać koszt utrzymania forka z kosztem oddzielnych modułów. Zostawić w samym forku wyłącznie zmiany, które wymagają dostępu do wnętrza EXILED.
+
+## 35. Zaawansowany system uprawnień
+
+- [ ] Rozszerzyć `Exiled.Permissions` o dziedziczenie grup, uprawnienia czasowe oraz warunki zależne od fazy rundy, poziomu, roli i reputacji. Wykrywać cykle dziedziczenia podczas walidacji.
+- [ ] Udostępnić pluginom wspólną metodę sprawdzania uprawnień do komendy, przycisku, operacji API lub konkretnego zasobu. Wynik powinien zawierać decyzję, przyczynę oraz regułę, która przesądziła o wyniku.
+- [ ] Ustalić jednoznaczną kolejność reguł. Jawna odmowa ma pierwszeństwo przed odziedziczoną zgodą. Brak danych wymaganych przez regułę blokuje chronioną operację. Ponowić sprawdzenie przy potwierdzeniu zakupu lub akcji administracyjnej.
+- [ ] Dodać limity działań administracyjnych, historię zmian i komendę `zf permission explain <gracz> <uprawnienie>`. Szczegóły cudzych uprawnień udostępniać wyłącznie uprawnionym administratorom.
+- [ ] Publikować `PermissionGranted`, `PermissionRevoked` i `PermissionExpired`. Usuwać nieaktualne decyzje z pamięci podręcznej po zmianie warunków.
+
+Przykład reguły dla dostępu do oferty premium. Wszystkie trzy warunki muszą być spełnione.
+
+```yaml
+permissions:
+  economy.premium_shop:
+    minimum_level: 20
+    required_group: vip
+    minimum_reputation: 100
+```
+
+**Test odbiorowy** — gracz otwiera ofertę, a przed potwierdzeniem wygasa jego członkostwo VIP. Zakup zostaje odrzucony bez pobrania środków. Administrator może sprawdzić przyczynę odmowy.
+
+## 37. Achievement Builder — kreator osiągnięć
+
+- [ ] Udostępnić definicje osiągnięć z trwałym ID, wersją, tłumaczeniami, ikoną, opisem, progami i nagrodami. Generować widok postępu w tablecie na podstawie definicji.
+- [ ] Obsłużyć osiągnięcia progresywne, sekretne, sezonowe i grupowe. Pozwolić łączyć warunki operacjami „wszystkie” i „dowolny” oraz liczyć unikalne wystąpienia.
+- [ ] Pozwolić pluginom wskazywać własne zdarzenia z rozdziału 7. Postęp naliczać po potwierdzeniu operacji. Przykładowo `ProductBought` liczy zakup, a `BuyingProduct` pozwala go dopiero zatwierdzić.
+- [ ] Rozdzielić postęp i odbiór nagrody. Nadawać nagrodę raz na właściciela, osiągnięcie, próg i ewentualny sezon. Uwzględnić ponowienia po restarcie oraz zdarzenia z innych serwerów.
+- [ ] Publikować `AchievementProgressChanged`, `UnlockingAchievement`, `AchievementUnlocked` i `AchievementRewardClaimed`. Obliczać rzadkość jako udział uprawnionych profili posiadających osiągnięcie. Dla pustej grupy pokazać brak danych. Uwzględnić DNT i ukrycie sekretów.
+
+Przykładowa definicja w proponowanym API liczy dziesięć różnych potwierdzeń odbioru nagrody Battle Passa w jednym sezonie.
+
+```csharp
+Achievements.Create("club.collector")
+    .Name("Kolekcjoner sezonu")
+    .Seasonal()
+    .CountDistinct<BattlePassRewardReceived>(
+        e => e.PlayerId, e => e.Season, e => e.ReceiptId)
+    .Goal(10)
+    .RewardTitle("kolekcjoner")
+    .Register();
+```
+
+**Test odbiorowy** — po dziewięciu odbiorach ponowna dostawa tego samego eventu nie zmienia postępu. Dziesiąte unikalne potwierdzenie odblokowuje tytuł raz. Zbiorczy event odbioru nie zwiększa licznika ponownie.
+
+## 40. Remote API — integracje zewnętrzne
+
+- [ ] Dodać opcjonalny moduł HTTP, domyślnie wyłączony. Pierwszy zakres obejmuje odczyt danych dla strony serwera, Discorda, panelu gracza i administracji.
+- [ ] Wersjonować kontrakty, określić format odpowiedzi i błędów, filtrowanie, paginację i limity żądań. Stosować uwierzytelnienie, zakresy dostępu, szyfrowanie połączeń zewnętrznych i audyt bez sekretów.
+- [ ] Zwracać wyłącznie pola dopuszczone dla danego odbiorcy. Wykluczyć dane DNT i respektować prywatność profili. Statystyki publiczne oddzielić od danych administracyjnych.
+- [ ] Odczytywać gotowe migawki danych z czasem ich utworzenia. Wątek HTTP nie może bezpośrednio operować na obiektach Unity. Ograniczyć czas oczekiwania na odpowiedź.
+
+| Proponowany endpoint | Zawartość | Odbiorca |
+|---|---|---|
+| `GET /api/v1/server/status` | Dostępność, stan rundy, liczba graczy | Monitor serwera |
+| `GET /api/v1/players` | Dozwolone pola widocznych profili | Uprawniony panel |
+| `GET /api/v1/statistics` | Zbiorcze statystyki | Strona serwera |
+| `GET /api/v1/economy` | Emisja, wycofane środki i agregaty | Panel ekonomii |
+| `GET /api/v1/leaderboards` | Stronicowane rankingi | Strona i Discord |
+| `GET /api/v1/plugins` | Wersje i status modułów | Administracja |
+
+**Test odbiorowy** — wyłączony moduł nie otwiera portu. Integracja uprawniona tylko do rankingów nie odczyta listy pluginów. Niedostępność panelu zewnętrznego nie zatrzymuje rundy.
+
+## 41. Multi-Server API — sieć serwerów
+
+- [ ] Udostępnić wspólne profile, portfele, gildie, znajomych, pocztę, rankingi, wydarzenia, powiadomienia i osiągnięcia. Dla każdego typu danych określić zakres lokalny lub globalny.
+- [ ] Użyć wspólnej bazy serwerowej z rozdziału 16 dla globalnych operacji. Ustalić właściciela zapisu, kontrolę wersji profilu i sposób rozstrzygania równoległych logowań. Lokalne SQLite pozostawić do obsługi pojedynczych instancji.
+- [ ] Rozszerzyć rejestr eventów o jawnie udostępnione kontrakty sieciowe. Przesyłać dane, wersję, `ServerId`, `EventId`, `OperationId` i `CorrelationId`. Nie wysyłać referencji do obiektów gry.
+- [ ] Zapisać zdarzenie wychodzące wraz z transakcją. Po odzyskaniu połączenia ponowić dostawę. Odbiorca rozpoznaje duplikaty i ignoruje przestarzałe wersje stanu. Wymagać uwierzytelnienia instancji i listy dozwolonych nadawców dla danego typu zdarzenia.
+- [ ] Zdarzenia anulowalne obsługiwać u właściciela operacji, a między serwerami rozsyłać potwierdzony wynik. Przy utracie dostępu do wspólnego salda wstrzymać zależne zakupy. Zachować działanie niezależnych funkcji lokalnych.
+
+Przykładowo `SeasonStarted` aktualizuje numer sezonu na wszystkich instancjach, a `BattlePassReceived` odświeża status premium gracza po zmianie serwera.
+
+**Test odbiorowy** — gracz aktywuje premium na serwerze A i przechodzi na B. Po przerwie w łączności B otrzymuje dwie kopie tego samego zdarzenia. Gracz zachowuje jeden zakup, jeden dostęp i jedną nagrodę.
+
+## 42. Feature Flags — kontrolowane udostępnianie funkcji
+
+- [ ] Rejestrować flagi z unikalną nazwą, właścicielem, wartością domyślną, opisem i terminem przeglądu. Obsłużyć grupy, wskazane serwery oraz procent graczy.
+- [ ] Przypisywać profil do grupy testowej stabilnie na podstawie identyfikatora flagi i profilu. Zwiększenie udziału z 20% do 40% zachowuje dotychczasowych testerów. Użytkownikom DNT udostępnić wariant domyślny bez trwałego przypisania.
+- [ ] Oddzielić dostęp testowy od uprawnień z rozdziału 35. Flaga nie przyznaje uprawnień administracyjnych ani płatnych korzyści.
+- [ ] Umożliwić wyłączenie funkcji bez wymiany DLL, rejestrować zmiany i publikować `FeatureFlagChanged`. Ustalić bezpieczny moment zmiany wariantu dla otwartych ekranów i trwających operacji.
+- [ ] Porównywać liczbę błędów, czas obsługi i wykorzystanie funkcji między wariantami. Stosować zbiorcze pomiary z rozdziału 20.
+
+```yaml
+features:
+  new_tablet:
+    enabled: true
+    rollout_percent: 20
+  experimental_inventory:
+    enabled: true
+    groups: [tester, developer]
+```
+
+**Test odbiorowy** — po ponownym połączeniu gracz zachowuje wariant tabletu. Po wyłączeniu flagi następne otwarcie używa wersji domyślnej. Zmiana wariantu podczas potwierdzania zakupu nie może spowodować drugiego obciążenia.
