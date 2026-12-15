@@ -12,13 +12,14 @@ Punktem wyjścia jest [zCore 2.0.0](README.md) i [lokalne API w zCore.dll](docs/
 
 ## 1. Tablet 3.0
 
-- [ ] Dodać ekran blokady z godziną, nickiem i herbem gildii.
-- [ ] Animować przejścia między aplikacjami i pozwolić graczowi ustawić ich kolejność.
-- [ ] Dodać centrum powiadomień oraz skrzynkę wiadomości od administracji.
-- [ ] Rozbudować sklep o wyszukiwarkę produktów i koszyk.
-- [ ] Umożliwić podgląd kosmetyków przed zakupem.
+- [x] Dodać ekran blokady z godziną, nickiem i herbem gildii.
+- [x] Pozwolić graczowi ustawić kolejność aplikacji.
+- [ ] Animować przejścia między aplikacjami.
+- [x] Dodać centrum powiadomień oraz skrzynkę wiadomości od administracji.
+- [x] Rozbudować sklep o wyszukiwarkę produktów i koszyk.
+- [x] Umożliwić podgląd kosmetyków przed zakupem.
 - [ ] Dodać interaktywną mapę placówki, na której gracz odkrywa kolejne pomieszczenia.
-- [ ] Przebudować obsługę tabletu na klikalny interfejs w grze, opisany w sekcji „Klikalny tablet”.
+- [x] Przebudować obsługę tabletu na klikalny interfejs w grze, opisany w sekcji „Klikalny tablet”.
 
 ## 2. Własne przedmioty
 
@@ -626,35 +627,38 @@ Projekt korzysta z obecnej budowy tabletu: rama i tło z brył, boczny pasek apl
 
 ## Klikalny tablet
 
+W preview.2 zaznaczenia dotyczą implementacji. Kliknięcia, proporcje obrazu, prywatność i audio czekają na weryfikację w grze. Pole SSS można wypełnić po ręcznym otwarciu ustawień serwera. Dostępne są bieżące ścieżki Battle Passa i podgląd tekstowy kosmetyków. Rozszerzenia z kolejnych wersji pozostają do realizacji.
+
 Cała obsługa tabletu ma być możliwa w grze: klikanie przycisków, przełączanie ustawień, edycja tabel i wpisywanie tekstu. Konsola gracza i Remote Admin zostają tylko jako zapas. Obecne klawisze nawigacji nadal działają.
 
 ### Wskazywanie i klikanie
 
-- [ ] Po otwarciu zakotwiczyć tablet w świecie przed graczem, na wysokości oczu. Panel nie obraca się razem z kamerą, więc gracz wskazuje elementy celownikiem jak na prawdziwym ekranie.
-- [ ] Gdy gracz odejdzie dalej niż około 1,5 m lub odwróci się o więcej niż około 100°, płynnie przenieść panel z powrotem przed niego. Jeżeli przed graczem stoi ściana, ustawić panel bliżej albo zamknąć go z komunikatem.
-- [ ] Klikać klawiszem z ustawień serwera (SSS), np. „Tablet: kliknij”, który gracz przypisuje w menu ustawień. Po naciśnięciu serwer liczy promień z kamery do płaszczyzny panelu i uruchamia element pod kursorem. Puszczenie klawisza też jest przesyłane, więc przytrzymanie może oznaczać inną akcję, np. szybkie zwiększanie wartości.
-- [ ] Opisywać każdą stronę jako listę prostokątów elementów w układzie panelu. Wyszukiwanie elementu pod kursorem wydzielić do logiki testowanej w `tests/`. Przyciski nie potrzebują osobnych obiektów w świecie.
-- [ ] Przyjmować kliknięcia tylko od właściciela otwartego tabletu i tylko wtedy, gdy kursor trafia w panel. Ograniczyć częstotliwość kliknięć, aby przytrzymanie nie zalewało serwera.
-- [ ] Co tick liczyć promień z kamery właściciela do płaszczyzny panelu i podświetlać wskazywany element zmianą koloru tła. W miejscu trafienia pokazywać mały kursor.
-- [ ] Odtwarzać krótki dźwięk kliknięcia przez SpeakerToy tylko dla właściciela, z wyłączeniem w ustawieniach gracza.
+- [x] Po otwarciu zakotwiczyć tablet w świecie przed graczem, na wysokości oczu. Panel nie obraca się razem z kamerą, więc gracz wskazuje elementy celownikiem jak na prawdziwym ekranie.
+- [x] Gdy gracz odejdzie dalej niż około 1,5 m lub odwróci się o więcej niż około 100°, płynnie przenieść panel z powrotem przed niego. Jeżeli przed graczem stoi ściana, ustawić panel bliżej albo zamknąć go z komunikatem.
+- [x] Klikać klawiszem z ustawień serwera (SSS), np. „Tablet: kliknij”, który gracz przypisuje w menu ustawień. Po naciśnięciu serwer liczy promień z kamery do płaszczyzny panelu i uruchamia element pod kursorem. Puszczenie klawisza też jest przesyłane, więc przytrzymanie może oznaczać inną akcję, np. szybkie zwiększanie wartości.
+- [x] Opisywać każdą stronę jako listę prostokątów elementów w układzie panelu. Wyszukiwanie elementu pod kursorem wydzielić do logiki testowanej w `tests/`. Przyciski nie potrzebują osobnych obiektów w świecie.
+- [x] Przyjmować kliknięcia tylko od właściciela otwartego tabletu i tylko wtedy, gdy kursor trafia w panel. Ograniczyć częstotliwość kliknięć, aby przytrzymanie nie zalewało serwera.
+- [x] Co tick liczyć promień z kamery właściciela do płaszczyzny panelu i podświetlać wskazywany element zmianą koloru tła. W miejscu trafienia pokazywać mały kursor.
+- [x] Odtwarzać krótki dźwięk kliknięcia przez SpeakerToy tylko dla właściciela, z wyłączeniem w ustawieniach gracza.
 
 ### Kontrolki
 
 - [ ] Przyciski, przełączniki wł./wył., pola wyboru, listy rozwijane, suwaki z przyciskami − i + oraz zakładki.
-- [ ] Przewijanie długich list strzałkami na krawędzi panelu i paskiem przewijania, w który można kliknąć.
+- [x] Przewijanie długich list strzałkami na krawędzi panelu i paskiem przewijania, w który można kliknąć.
 - [ ] Tabele z klikalnymi wierszami i komórkami. Kliknięcie komórki zaznacza ją, a obok pojawia się edytor zależny od typu: liczba (− i + oraz klawiatura numeryczna), przełącznik, lista wartości, kolor (paleta) albo tekst.
-- [ ] Okno potwierdzenia z przyciskami „Potwierdź” i „Anuluj” zastępuje obecne powtórne potwierdzenie w ciągu 5 s przy zakupach i operacjach administracyjnych.
+- [x] Okno potwierdzenia z przyciskami „Potwierdź” i „Anuluj” zastępuje obecne powtórne potwierdzenie w ciągu 5 s przy zakupach i operacjach administracyjnych.
 
 ### Wpisywanie tekstu
 
-- [ ] Klawiatura ekranowa w tablecie z polskimi znakami, cyframi, spacją, kasowaniem i podglądem wpisywanego tekstu. Służy do nazw gildii, nazw i opisów broni zTrack, imion towarzyszy i kodów.
+- [x] Klawiatura ekranowa z polskimi znakami, cyframi, spacją, kasowaniem i podglądem tekstu dla wyszukiwania, gildii, kodów, wiadomości i kwot.
+- [ ] Podłączyć klawiaturę do nazw i opisów zTrack oraz imion towarzyszy po wdrożeniu tych systemów.
 - [ ] Do dłuższych tekstów pole tekstowe w ustawieniach serwera (SSS), otwierane z tabletu z informacją, co jest edytowane. Po zatwierdzeniu wartość wraca do tabletu.
 - [ ] Wszystkie wpisy przechodzą przez te same limity długości i filtr zakazanych słów co obecne komendy.
 
 ### Zakres
 
 - [ ] Przenieść na klikalny interfejs wszystkie aplikacje: sklep (z koszykiem i wyszukiwarką), rozwój, kontrakty, osiągnięcia, styl i aplikację „Wygląd”, statystyki, gildię, honor, ustawienia, Battle Pass oraz zakładkę Admin.
-- [ ] W zakładce Admin umożliwić w grze edycję sald i XP, tworzenie kodów, uruchamianie incydentów i wydarzeń oraz zmianę wybranych wartości konfiguracji w tabelach. Zmiany zapisywać w audycie, a trwałe ustawienia w YAML.
+- [x] W zakładce Admin umożliwić w grze edycję sald i XP, tworzenie kodów, uruchamianie incydentów i wydarzeń oraz zmianę wybranych wartości konfiguracji w tabelach. Zmiany zapisywać w audycie, a trwałe ustawienia w YAML.
 - [ ] Ograniczyć liczbę brył na stronę. Zmierzyć ruch sieciowy i TPS przy kilku otwartych tabletach.
 - [ ] Sprawdzić w EXILED 9.15.3 i LabAPI 1.1.7, czy klawisz SSS przesyła naciśnięcie i puszczenie oraz czy pola tekstowe SSS są dostępne. Przetestować na dwóch klientach opóźnienie kliknięcia, trafianie w małe przyciski, prywatność panelu przy dołączeniu drugiej osoby oraz zamykanie przy zmianie roli i śmierci.
 

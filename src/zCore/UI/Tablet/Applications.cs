@@ -28,7 +28,7 @@ namespace zCore.Features
             var c = plugin.Config;
             var rows = new List<Entry>();
             string page = panel.Page;
-            switch (Sections[panel.Tab])
+            switch (panel.Tabs[panel.Tab])
             {
                 case "Pulpit":
                     rows.Add(Info(Cosmetic.Signature(c, p), "P" + p.Prestige));
@@ -112,14 +112,19 @@ namespace zCore.Features
                         foreach (var secret in RoundReport.Secrets)
                             rows.Add(Info(p.Secrets.Contains(secret.Key) ? secret.Value : "Sekret  /  ? ? ?", p.Secrets.Contains(secret.Key) ? "✓" : "—"));
                     break;
-                case "Styl":
+                case "Battle Pass":
+                    return PassEntries(player, p, panel);
+                case "Wygląd":
                     return Styles(p, panel);
                 case "Statystyki":
                     return Cards(player, p, panel);
                 case "Honor":
                 case "Gildia":
                     return Social(player, p, panel);
+                case "Skrzynka":
+                    return MailEntries(player, p, panel);
                 case "Ustawienia":
+                    if (page == "Kolejność") return OrderEntries(p, panel);
                     void Option(string key, string name, string value, Action change) =>
                         rows.Add(new Entry(key, name, value, () =>
                         {
@@ -127,6 +132,9 @@ namespace zCore.Features
                             plugin.Profiles.Save(p);
                             return "Zapisano ustawienia";
                         }));
+                    rows.Add(Link(panel, "Kolejność aplikacji", "Kolejność"));
+                    Option("lock", "Ekran blokady", p.Career.SkipLockScreen ? "Wył." : "Wł.",
+                        () => p.Career.SkipLockScreen = !p.Career.SkipLockScreen);
                     if (p.IsPersistent) Option("private", "Karta profilu", p.Career.HideCard ? "Prywatna" : "Publiczna",
                         () => p.Career.HideCard = !p.Career.HideCard);
                     Option("beep", "Dźwięki tabletu", p.Career.Quiet ? "Wył." : "Wł.", () => p.Career.Quiet = !p.Career.Quiet);
@@ -134,7 +142,7 @@ namespace zCore.Features
                     Option("mode", "Układ HUD", p.Career.Compact ? "Mini" : "Z gry", () => p.Career.Compact = !p.Career.Compact);
                     Option("anchor", "Pozycja HUD", new[] { "Z gry", "Dół", "Góra" }[p.Career.HudAnchor],
                         () => p.Career.HudAnchor = (p.Career.HudAnchor + 1) % 3);
-                    rows.Add(Info("Motywy • zakładka Styl"));
+                    rows.Add(Info("Motywy • zakładka Wygląd"));
                     break;
                 case "Aplikacje":
                     foreach (var app in plugin.Api.Tablet.Items.Where(x => CoreApi.Safe(() => x.Available(player), false)))
@@ -181,7 +189,7 @@ namespace zCore.Features
                 {
                     Wardrobe.Equip(plugin, p, x, true, out string result);
                     return result;
-                }, !x.Owned(p), $"{x.Slot} • {x.Rarity} • {state}"));
+                }, true, $"{x.Slot} • {x.Rarity} • {state}") { Style = x });
             }
             return rows;
         }
@@ -190,26 +198,51 @@ namespace zCore.Features
         {
             string Category(ShopProduct item) => item.IsPermanent() ? "Ulepszenia" : item.Audience == Audience.Scp ? "SCP" :
                 item.Type == ProductType.Item || item.Type == ProductType.HackingDevice || item.Type == ProductType.Mine ? "Ekwipunek" : "Efekty";
-            if (panel.Page == "") return new[] { "Ekwipunek", "Efekty", "Ulepszenia", "SCP", "Ulubione", "Promocje" }
-                .Select(x => Link(panel, x)).ToList();
             var rows = new List<Entry>();
+            if (panel.Page == "")
+            {
+                rows.Add(new Entry("search", "Wyszukaj", "›", () =>
+                {
+                    panel.Navigate("Szukaj");
+                    panel.Entry = null;
+                    panel.Editor = new TabletKeyboard("");
+                    return null;
+                }));
+                rows.Add(Link(panel, "Koszyk", value: $"{panel.Cart.Count}/{Basket.Limit}"));
+                foreach (var category in new[] { "Ekwipunek", "Efekty", "Ulepszenia", "SCP", "Ulubione", "Promocje" })
+                    rows.Add(Link(panel, category));
+                return rows;
+            }
+            if (panel.Page == "Koszyk") return CartEntries(player, p, panel);
+            if (panel.Page == "Szukaj")
+                rows.Add(new Entry("edit-query", "Szukaj • " + (panel.Entry ?? "wszystko"), "Edytuj", () =>
+                {
+                    panel.Editor = new TabletKeyboard(panel.Entry);
+                    return null;
+                }));
             foreach (var item in plugin.Shop.Products)
             {
                 bool favorite = p.Career.Favorites.Contains(item.Id);
                 bool promotion = plugin.Shop.Promotion(item);
-                if (panel.Page == "Ulubione" ? !favorite : panel.Page == "Promocje" ? !promotion : Category(item) != panel.Page) continue;
+                if (panel.Page == "Szukaj" ? !Basket.Matches(item, panel.Entry) :
+                    panel.Page == "Ulubione" ? !favorite : panel.Page == "Promocje" ? !promotion : Category(item) != panel.Page) continue;
                 long price = plugin.Shop.GetPrice(p, item);
                 int wait = Math.Max(0, item.AvailableAfter - (int)Round.ElapsedTime.TotalSeconds);
                 string value = item.Limit > 0 && plugin.Shop.GetPurchaseCount(p, item) >= item.Limit ? "MAX" :
                     !plugin.Levels.MeetsLevel(p, item.RequiredLevel) ? "L" + item.RequiredLevel :
                     wait > 0 && !item.IsPermanent() ? $"{wait / 60}:{wait % 60:00}" : price + " zC";
-                rows.Add(new Entry(item.Id + "/" + value, (favorite ? "★ " : "") + item.Name, value, () =>
+                bool ready = value.EndsWith(" zC", StringComparison.Ordinal);
+                rows.Add(new Entry(item.Id + "/" + price, (favorite ? "★ " : "") + item.Name, value, () =>
                 {
+                    if (!ready) return "Produkt niedostępny • " + value;
+                    if (plugin.Shop.GetPrice(p, item) != price) return "Cena uległa zmianie.";
                     if (!plugin.Shop.TryBuy(player, item, out string result)) return result;
+                    panel.Cart.Remove(item.Id);
                     plugin.Achievements.Check(player);
                     return $"Kupiono {item.Name} • {price} zCoin";
-                }, true, $"{(promotion ? "Promocja • " : "")}{item.Name} • F6 ulubione") { Product = item });
+                }, ready, $"{(promotion ? "Promocja • " : "")}{item.Name} • F6 ulubione") { Product = item });
             }
+            if (panel.Page == "Szukaj" && rows.Count == 1) rows.Add(Info("Brak wyników"));
             return rows;
         }
     }

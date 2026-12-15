@@ -53,6 +53,7 @@ namespace zCore
         /// <summary>Hint na ekranie i ta sama wiadomość w konsoli, żeby dało się do niej wrócić.</summary>
         public static void Notify(Player player, string color, string title, string body)
         {
+            Plugin.Instance?.Tablet?.Remember(player, title, body);
             Hints.Toast(player, color, title, body);
             Print(player, $"<b>{Color(title, color)}</b> {body}");
         }

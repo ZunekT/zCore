@@ -22,6 +22,7 @@ namespace zCore
         public const string HackLabel = "Hackowanie";
 
         private const int ModeId = 741305, PositionId = 741306, ColorId = 741307, PartsId = 741308;
+        private const int ClickId = 741327, TextId = 741328;
         private const int TabletFirst = 741320, ProductId = 741330, BuyId = 741331;
         private static readonly string[] Actions = { "lewo", "prawo", "gora", "dol", "kup", "wstecz", "ulubione" };
         private static readonly string[] Palette = { "#66E4C3", "#8EC9FF", "#F8C96B", "#D1ABFF", "#FF9685" };
@@ -79,12 +80,17 @@ namespace zCore
             }
             if (config.TabletEnabled)
             {
-                list.Add(new SSGroupHeader(741319, "Tablet 2.0  /  .tablet"));
+                list.Add(new SSGroupHeader(741319, "Tablet 3.0  /  .tablet"));
                 var keys = new[] { UnityEngine.KeyCode.LeftArrow, UnityEngine.KeyCode.RightArrow, UnityEngine.KeyCode.UpArrow,
                     UnityEngine.KeyCode.DownArrow, UnityEngine.KeyCode.Return, UnityEngine.KeyCode.Backspace, UnityEngine.KeyCode.F6 };
                 string[] labels = { "Poprzednia kategoria", "Następna kategoria", "Wyżej", "Niżej", "Wybierz / potwierdź", "Wróć", "Ulubione" };
                 for (int i = 0; i < keys.Length; i++)
                     list.Add(new SSKeybindSetting(TabletFirst + i, labels[i], keys[i], true, false, "Działa po wpisaniu .tablet"));
+                if (config.TabletPointerEnabled)
+                    list.Add(new SSKeybindSetting(ClickId, "Tablet • Kliknij", UnityEngine.KeyCode.F7, true, false,
+                        "Wskaż celownikiem przycisk na otwartym tablecie. Wybierz wolny klawisz."));
+                list.Add(new SSPlaintextSetting(TextId, "Tablet • Tekst", "Najpierw wybierz Wpisz w tablecie",
+                    Features.TabletKeyboard.Limit, hint: "Zatwierdź tekst w otwartym edytorze tabletu."));
             }
             if (config.ShopMenu && config.Products.Count > 0)
             {
@@ -143,8 +149,18 @@ namespace zCore
 
         private void OnValueReceived(ReferenceHub hub, ServerSpecificSettingBase setting)
         {
-            // Gra zgłasza też puszczenie klawisza, a liczy się tylko naciśnięcie.
             if (!Player.TryGet(hub, out Player player) || Plugin.Instance == null) return;
+            if (setting is SSPlaintextSetting field && setting.SettingId == TextId)
+            {
+                if (ServerSpecificSettingsSync.IsTabOpenForUser(hub))
+                    Plugin.Instance.Tablet.SettingsText(player, field.SyncInputText);
+                return;
+            }
+            if (setting is SSKeybindSetting click && click.SettingId == ClickId)
+            {
+                Plugin.Instance.Tablet.PointerKey(player, click.SyncIsPressed);
+                return;
+            }
             if (setting is SSButton && setting.SettingId == BuyId) Buy(player);
             if (!(setting is SSKeybindSetting key) || !key.SyncIsPressed) return;
             int index = key.SettingId - TabletFirst;

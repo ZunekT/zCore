@@ -12,7 +12,7 @@ namespace zCore.Commands
     {
         public override string Command => "tablet";
         public override string[] Aliases => Array.Empty<string>();
-        public override string Description => "Otwórz lub schowaj tablet 2.0.";
+        public override string Description => "Otwórz lub schowaj tablet 3.0.";
         protected override bool Run(Plugin plugin, Player player, PlayerProfile profile, ArraySegment<string> arguments, out string response)
         {
             string action = arguments.FirstOrDefault()?.ToLowerInvariant();

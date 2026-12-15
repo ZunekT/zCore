@@ -105,6 +105,7 @@ try
     Check(!File.Exists(Path.Combine(path, "private.yml")), "no persistent DNT profile");
     Version2Checks.Run(Path.Combine(root, "v2"), c, Check);
     PersistenceChecks.Run(Path.Combine(root, "persistence"), Check);
+    TabletChecks.Run(Path.Combine(root, "tablet"), Check);
     Console.WriteLine($"{passed} checks passed");
 }
 finally { Directory.Delete(root, true); }

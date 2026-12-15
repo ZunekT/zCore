@@ -79,6 +79,10 @@
             <HintPath>$(SL_MANAGED)\UnityEngine.CoreModule.dll</HintPath>
             <Private>False</Private>
         </Reference>
+        <Reference Include="Unity.TextMeshPro">
+            <HintPath>$(SL_MANAGED)/Unity.TextMeshPro.dll</HintPath>
+            <Private>False</Private>
+        </Reference>
         <Reference Include="UnityEngine.PhysicsModule">
             <HintPath>$(SL_MANAGED)\UnityEngine.PhysicsModule.dll</HintPath>
             <Private>False</Private>

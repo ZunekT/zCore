@@ -73,6 +73,21 @@ namespace zCore.Features
             return frame == null ? text : Borders[Math.Abs(frame.Variant % Borders.Length)].Replace("|", text);
         }
 
+        internal static string Preview(Cosmetic item, string nick, int step)
+        {
+            string label = item.Slot switch
+            {
+                StyleSlot.Ramka => Borders[Math.Abs(item.Variant % Borders.Length)].Replace("|", nick),
+                StyleSlot.Animacja => Pulse(item.Variant, step) + "  " + nick + "  " + Pulse(item.Variant, step),
+                StyleSlot.Tytul => nick + "  •  " + Ui.Safe(item.Name),
+                StyleSlot.Odznaka => Ui.Safe(item.Name) + "  " + nick,
+                StyleSlot.Hud => "LVL 24   ▰▰▰▰▰▱▱   72%",
+                StyleSlot.Tablet => "zCORE  /  TABLET   ◇   " + nick,
+                _ => nick
+            };
+            return "Podgląd    " + Ui.Color(label, item.Color ?? "#E8F0F6");
+        }
+
         public static string Pulse(int variant, int step)
         {
             var mark = Pulses[Math.Abs(variant % Pulses.Length)];

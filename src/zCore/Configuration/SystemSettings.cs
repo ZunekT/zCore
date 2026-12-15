@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Text.RegularExpressions;
 using System.Linq;
 using System.Collections.Generic;
 using YamlDotNet.Serialization;
@@ -92,6 +93,27 @@ namespace zCore
             c.Products.RemoveAll(p => c.DisabledProducts.Contains(p.Id, StringComparer.OrdinalIgnoreCase) ||
                 (p.Type == ProductType.Mine && !c.MinesEnabled) ||
                 (p.Type == ProductType.HackingDevice && !c.HackingEnabled));
+        }
+
+        // Aktualizujemy tylko dozwolony klucz główny. Pozostałe wartości i komentarze zostają bez zmian.
+        internal static void SaveTabletFlag(string root, string property, bool enabled)
+        {
+            if (property is not (nameof(Config.IncidentsEnabled) or nameof(Config.SummaryEnabled)
+                or nameof(Config.ShowXpHints) or nameof(Config.ShowTopOnRoundEnd)))
+                throw new InvalidDataException("Opcja niedostępna w tablecie.");
+
+            string path = Path.Combine(root, "systems", Group(property) + ".yml");
+            var yaml = File.ReadAllText(path);
+            string key = Naming.Apply(property);
+            var pattern = new Regex(@"^(" + Regex.Escape(key) + @":[ \t]*)(?:true|false)(?=[ \t]*(?:#.*)?\r?$)",
+                RegexOptions.IgnoreCase | RegexOptions.Multiline | RegexOptions.CultureInvariant);
+            if (pattern.Matches(yaml).Count != 1)
+                throw new InvalidDataException("Sprawdź klucz " + key + " w " + Path.GetFileName(path));
+            string next = pattern.Replace(yaml, m => m.Groups[1].Value + (enabled ? "true" : "false"));
+            var data = Reader.Deserialize<Config>(next);
+            if (data == null || (bool)typeof(Config).GetProperty(property).GetValue(data) != enabled)
+                throw new InvalidDataException("Nie udało się potwierdzić wartości " + key);
+            AtomicFile.Write(path, next);
         }
 
         private static void Validate(Config c)

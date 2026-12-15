@@ -14,7 +14,7 @@ namespace zCore.Features
             var rows = new List<Entry>();
             var others = Player.List.Where(x => x != player && x.IsConnected && !x.IsHost && !x.IsNPC &&
                 !string.IsNullOrEmpty(x.UserId) && !x.DoNotTrack).OrderBy(x => x.Id).ToArray();
-            if (Sections[panel.Tab] == "Honor")
+            if (panel.Tabs[panel.Tab] == "Honor")
             {
                 if (panel.Page == "")
                 {
@@ -71,7 +71,7 @@ namespace zCore.Features
                 {
                     var parts = input.Split(new[] { ' ' }, 2);
                     return parts.Length == 2 && service.Create(p, parts[0], parts[1]) ? "Utworzono gildię" : "Sprawdź tag, nazwę i saldo.";
-                }, true, input == "" ? ".tablet wpisz TAG Nazwa gildii" : input));
+                }, true, input == "" ? "Wpisz • TAG Nazwa gildii" : input));
             }
             else
             {
@@ -142,37 +142,87 @@ namespace zCore.Features
                     {
                         var parts = input.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
                         return parts.Length == 4 ? AdminRun(player, "kod", "dodaj", parts[0], parts[1], parts[2], parts[3]) :
-                            ".tablet wpisz KOD kwota limit dni";
-                    }, true, input.Length == 0 ? ".tablet wpisz KOD kwota limit dni" : input));
+                            "Wpisz • KOD kwota limit dni";
+                    }, true, input.Length == 0 ? "Wpisz • KOD kwota limit dni" : input));
                     foreach (var code in plugin.Promotions.List())
                         rows.Add(new Entry("del" + code.Name, "Usuń " + code.Name, code.Remaining, () =>
                             AdminRun(player, "kod", "usun", code.Name), true, code.Description));
                     break;
                 case "Konfiguracja":
+                    rows.Add(new Entry("mode", "Zapis ustawień", panel.SaveFlags ? "YAML" : "Sesja", () =>
+                    {
+                        panel.SaveFlags = !panel.SaveFlags;
+                        return panel.SaveFlags ? "Kolejne zmiany trafią do YAML." : "Kolejne zmiany wygasną po restarcie.";
+                    }));
                     void Toggle(string key, string name, bool enabled, Action<bool> set)
                     {
-                        rows.Add(new Entry(key + enabled, name, enabled ? "Wł." : "Wył.", () =>
+                        bool persist = panel.SaveFlags;
+                        string target = enabled ? "Wył." : "Wł.";
+                        rows.Add(new Entry(key + enabled + persist, name, (enabled ? "Wł." : "Wył.") + " → " + target, () =>
                         {
                             if (!IsAdmin(player)) return "Brak uprawnień.";
-                            set(!enabled);
-                            plugin.Admin.Audit(player.DoNotTrack ? "DNT" : player.Nickname, $"{key}={!enabled}", true);
-                            return "Zmieniono do restartu serwera";
-                        }, true, "Zmiana działa do restartu serwera"));
+                            string actor = player.DoNotTrack ? "DNT" : player.Nickname;
+                            string change = $"{key}={!enabled} • {(persist ? "YAML" : "sesja")}";
+                            try
+                            {
+                                if (persist) SystemSettings.SaveTabletFlag(System.IO.Path.Combine(Paths.Configs, "zCore"), key, !enabled);
+                                set(!enabled);
+                            }
+                            catch (Exception ex)
+                            {
+                                plugin.Admin.Audit(actor, change, false);
+                                Log.Error($"Zapis ustawienia {key}: {ex.Message}");
+                                return "Błąd zapisu. Ustawienie pozostało bez zmian.";
+                            }
+                            plugin.Admin.Audit(actor, change, true);
+                            return persist ? "Zapisano w YAML." : "Zmieniono do restartu serwera.";
+                        }, true, persist ? "Trwała zmiana w YAML" : "Zmiana działa do restartu serwera"));
                     }
                     var c = plugin.Config;
-                    Toggle("incidents", "Losowe incydenty", c.IncidentsEnabled, x => c.IncidentsEnabled = x);
-                    Toggle("summary", "Raport rundy", c.SummaryEnabled, x => c.SummaryEnabled = x);
-                    Toggle("hints", "Informacje XP", c.ShowXpHints, x => c.ShowXpHints = x);
-                    Toggle("top", "Ranking po rundzie", c.ShowTopOnRoundEnd, x => c.ShowTopOnRoundEnd = x);
+                    Toggle(nameof(Config.IncidentsEnabled), "Losowe incydenty", c.IncidentsEnabled, x => c.IncidentsEnabled = x);
+                    Toggle(nameof(Config.SummaryEnabled), "Raport rundy", c.SummaryEnabled, x => c.SummaryEnabled = x);
+                    Toggle(nameof(Config.ShowXpHints), "Informacje XP", c.ShowXpHints, x => c.ShowXpHints = x);
+                    Toggle(nameof(Config.ShowTopOnRoundEnd), "Ranking po rundzie", c.ShowTopOnRoundEnd, x => c.ShowTopOnRoundEnd = x);
                     break;
                 default:
-                    var subject = Player.List.FirstOrDefault(x => x.IsConnected && !x.DoNotTrack && x.UserId + "/Profil" == panel.Page);
+                    bool writing = panel.Page.EndsWith("/Wiadomość", StringComparison.Ordinal);
+                    var subject = Player.List.FirstOrDefault(x => x.IsConnected && !x.DoNotTrack && !x.IsNPC &&
+                        !x.IsHost && x.UserId != null && x.UserId + (writing ? "/Wiadomość" : "/Profil") == panel.Page);
                     var p = plugin.Profiles.Get(subject);
                     if (p?.IsPersistent != true) return rows;
+                    if (writing)
+                    {
+                        string message = panel.Entry;
+                        rows.Add(Info("Do • " + subject.Nickname));
+                        rows.Add(new Entry("write", "Treść wiadomości", "Edytuj", () =>
+                        {
+                            panel.Editor = new TabletKeyboard(panel.Entry);
+                            return null;
+                        }, hint: message ?? "Wybierz Wpisz, aby otworzyć klawiaturę."));
+                        if (!string.IsNullOrWhiteSpace(message))
+                            rows.Add(new Entry("send/" + p.UserId + "/" + message, "Wyślij do " + subject.Nickname, "", () =>
+                            {
+                                if (!IsAdmin(player) || !subject.IsConnected || subject.DoNotTrack ||
+                                    subject.UserId != p.UserId || !TabletKeyboard.Valid(message, plugin.Config.TabletBlockedWords))
+                                    return "Wiadomość niedostępna.";
+                                bool ok = DeliverMail(plugin.Profiles, p, message, DateTime.Now);
+                                plugin.Admin.Audit(player.DoNotTrack ? "DNT" : player.Nickname, "Poczta • " + subject.Id, ok);
+                                if (!ok) return "Błąd zapisu wiadomości.";
+                                panel.Entry = null;
+                                Ui.Notify(subject, Hints.Blue, "POCZTA", "Nowa wiadomość w tablecie.");
+                                return "Wiadomość wysłana.";
+                            }, true, message));
+                        break;
+                    }
                     rows.Add(Info(subject.Nickname, "LVL " + p.Level));
                     rows.Add(Info("Saldo", p.Coins + " zC"));
                     rows.Add(Info("Reputacja", p.Career.Reputation.ToString()));
                     rows.Add(Info("Specjalizacja", p.Specialization ?? "—"));
+                    rows.Add(new Entry("message/" + p.UserId, "Napisz wiadomość", "›", () =>
+                    {
+                        panel.Entry = null;
+                        return panel.Navigate(p.UserId + "/Wiadomość");
+                    }));
                     if (!int.TryParse(panel.Entry ?? "10", out int amount) || amount < 1 || amount > 1000000)
                     {
                         rows.Add(Info("Nieprawidłowa kwota", "", ".tablet wpisz [kwota od 1 do 1000000]"));
@@ -183,7 +233,7 @@ namespace zCore.Features
                         {
                             if (!subject.IsConnected || subject.UserId != p.UserId || subject.DoNotTrack) return "Profil niedostępny.";
                             return AdminRun(player, op, subject.Id.ToString(), amount.ToString());
-                        }, true, ".tablet wpisz [kwota] • domyślnie 10"));
+                        }, true, "Wpisz • kwota, domyślnie 10"));
                     break;
             }
             return rows;

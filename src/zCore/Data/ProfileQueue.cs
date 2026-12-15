@@ -122,6 +122,8 @@ namespace zCore.Data
         {
             var c = (Career)MemberwiseClone();
             c.Showcase = new(Showcase);
+            c.AppOrder = new(AppOrder);
+            c.Mail = new(Mail);
             c.Roles = Roles.ToDictionary(x => x.Key, x => x.Value.Copy());
             c.SpecialtyRounds = new(SpecialtyRounds);
             c.Training = new(Training);

@@ -28,6 +28,9 @@ namespace zCore.Data
         [YamlDotNet.Serialization.YamlIgnore]
         public List<string> Shared { get; set; } = new();
         public string Ballot { get; set; }
+        public bool SkipLockScreen { get; set; }
+        public List<string> AppOrder { get; set; } = new();
+        public List<string> Mail { get; set; } = new();
         public bool Quiet { get; set; }
         public bool Compact { get; set; }
         public bool HideHud { get; set; }
@@ -39,6 +42,8 @@ namespace zCore.Data
         public void Normalize()
         {
             if (HudAnchor < 0 || HudAnchor > 2) HudAnchor = 0;
+            AppOrder ??= new();
+            Mail ??= new();
             Showcase ??= new();
             Roles ??= new();
             SpecialtyRounds ??= new();

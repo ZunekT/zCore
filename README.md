@@ -1,4 +1,4 @@
-# zCore 2.1.0-preview.1
+# zCore 2.1.0-preview.2
 
 Plugin do SCP: Secret Laboratory. Kompilacja Release dla .NET Framework 4.8, EXILED 9.15.3, LabAPI 1.1.7 i RueI 3.1.2. Testy automatyczne obejmują logikę poza grą. Przed włączeniem na głównym serwerze sprawdź wygląd i sterowanie z dwoma klientami.
 
@@ -6,7 +6,7 @@ Plugin do SCP: Secret Laboratory. Kompilacja Release dla .NET Framework 4.8, EXI
 
 ## Zakres wersji testowej
 
-Pierwszy etap wersji 2.1 obejmuje stabilność danych, wydajność i karty graczy. Tablet korzysta z dotychczasowych klawiszy, a publiczne API ma nadal wersję 1. Numer kompilacji to 2.1.0.1. Zachowano wersję zestawu .NET 2.0.0.0 dla istniejących rozszerzeń.
+Drugi etap wersji 2.1 dodaje klikalny Tablet 3.0 do zmian w zapisie danych, wydajności i kartach graczy. Publiczne API ma nadal wersję 1. Numer kompilacji to 2.1.0.2. Zachowano wersję zestawu .NET 2.0.0.0 dla istniejących rozszerzeń.
 
 - Przy pierwszym starcie plugin przenosi gildie z `guilds.yml` do osobnych plików `guilds/guild-TAG.yml`. Oryginał pozostaje jako kopia sprzed migracji. Od tego momentu źródłem danych jest katalog `guilds/`. Nie usuwaj go, nawet po rozwiązaniu ostatniej gildii.
 - Przy wczytywaniu profilu stare klucze nagród API przechodzą do `receipts/`. Zachowaj katalog razem z profilami. W razie braku wymaganych kluczy plugin wstrzymuje kolejne wypłaty API dla danego gracza.
@@ -25,22 +25,36 @@ Aktualizacja z 1.9 rozszerza katalog `systems` z 24 do 28 plików. Zachowuje wł
 
 Każda instancja serwera powinna mieć własny katalog danych. Plik `pending.yml` zawiera zatwierdzoną operację do dokończenia przy starcie. Zachowaj go przy odzyskiwaniu danych.
 
-## Tablet 2.0
+## Tablet 3.0
 
-Jako żywa postać podczas rundy wpisz w konsoli gracza `.tablet`. Ponowne wpisanie chowa panel. W ustawieniach serwera w sekcji **Tablet 2.0** przypisz siedem klawiszy, jeżeli gra nie przypisała ich automatycznie.
+1. W menu ustawień serwera w sekcji **Tablet 3.0** przypisz przycisk **Tablet • Kliknij**. Sugerowany klawisz to **F7**. Gra może wymagać ręcznego przypisania.
+2. Jako żywa postać podczas rundy wpisz `.tablet` w konsoli gracza. Wskaż **Odblokuj** celownikiem i kliknij albo naciśnij Enter. Blokada to ekran powitalny. Można ją wyłączyć w aplikacji Ustawienia.
+3. Po lewej wybierz aplikację, po prawej wiersz. Strzałki przy napisie APKI zmieniają aplikację. Pionowy pasek po prawej przewija listę. Przycisk **×** i ponowne `.tablet` chowają panel.
+
+Panel zostaje w świecie na wysokości oczu. Po odejściu o ponad 1,5 m, dużym obrocie lub podejściu zbyt blisko wraca przed gracza. Przy przeszkodzie otwiera się bliżej albo zgłasza brak miejsca. Zmiana roli, śmierć, wyjście i koniec rundy usuwają panel. W `systems/tablet.yml` ustawienie `tablet_pointer_enabled: false` przywraca podążanie za kamerą i sterowanie klawiszami. Kliknięcia korzystają z prywatnego SpeakerToy i sygnału zastępczego w razie błędu audio. Dźwięki można wyłączyć w tablecie.
 
 | Funkcja | Sugerowany klawisz | Konsola |
 |---|---|---|
+| Kliknięcie wskazanego przycisku | F7 | — |
 | Aplikacja | ← lub → | `.tablet lewo` lub `.tablet prawo` |
 | Poprzedni lub następny wiersz | ↑ lub ↓ | `.tablet gora` lub `.tablet dol` |
-| Otwieranie lub potwierdzenie | Enter | `.tablet wybierz` lub `.tablet kup` |
-| Poprzedni ekran | Backspace | `.tablet wstecz` |
-| Dodanie lub usunięcie produktu z ulubionych | F6 | `.tablet ulubione` |
-| Wypełnienie pola, np. nazwy gildii | | `.tablet wpisz TAG Nazwa gildii` |
+| Odblokowanie, wybór, potwierdzenie | Enter | `.tablet wybierz` lub `.tablet kup` |
+| Powrót lub anulowanie | Backspace | `.tablet wstecz` |
+| Ulubione | F6 | `.tablet ulubione` |
+| Dodanie lub usunięcie produktu w oknie zakupu | — | `.tablet koszyk` |
+| Klawiatura ekranowa lub bezpośredni wpis | — | `.tablet tekst` lub `.tablet wpisz TAG Nazwa gildii` |
 
-Pulpit pokazuje profil, zCoiny, postęp poziomu, specjalizację i incydent. Pozwala odebrać nagrodę dzienną. Kolejne aplikacje zawierają sklep z promocjami, rozwój z interaktywnym drzewkiem, kontrakty i misje, osiągnięcia, styl, statystyki z historią 30 rund, gildię, honor, ustawienia oraz ekrany innych pluginów. Administratorzy mają dodatkową zakładkę **Admin**. Ustawienia gracza obejmują dźwięk nawigacji oraz widoczność, pozycję i układ HUD. Wybierz „Z gry”, aby korzystać z ustawień serwerowych gracza.
+### Wpisywanie tekstu
 
-Zakup, wydanie punktów i operacje administracyjne zatwierdź drugi raz w ciągu 5 s. Zmiana wybranej pozycji lub ceny wymaga nowego potwierdzenia. Panel z brył bez kolizji i TextToy podąża za kamerą. Otwórz go w wolnej przestrzeni, bo ściana może zasłonić obiekt 3D. Zmiana roli, śmierć, wyjście i koniec rundy usuwają panel.
+**Wpisz** albo **Szukaj** otwiera klawiaturę. Możesz też otworzyć ustawienia serwera i zmienić pole **Tablet • Tekst**, gdy edytor jest otwarty. Wróć do tabletu i wybierz **Zapisz**. Limit wynosi 80 znaków. Lista `tablet_blocked_words` w `systems/tablet.yml` dotyczy wpisów tabletu, w tym `.tablet wpisz`. Nazwa gildii, kod i kwota przechodzą dodatkowo walidację własnego systemu.
+
+### Sklep i aplikacje
+
+- **Sklep** wyszukuje po nazwie i ID. W oknie produktu wybierz **Potwierdź** dla pojedynczego zakupu lub **Do koszyka**. Koszyk mieści osiem różnych pozycji i znika po zamknięciu tabletu. Wiersz produktu w koszyku służy do usunięcia go z listy.
+- **Kup kolejno** zatwierdza wycenę całej listy. Zmiana ceny przed rozpoczęciem zakupów wymaga nowej wyceny. Operacje odbywają się kolejno. Przy pierwszym błędzie albo zmianie ceny w trakcie, np. po zużyciu rabatu, już wydane produkty pozostają u gracza, a reszta w koszyku.
+- **Wygląd** pokazuje podgląd tekstowy kosmetyku przed potwierdzeniem. **Battle Pass** wyświetla obie ścieżki bieżącego sezonu, oferuje odbiór dostępnych nagród i zakup premium.
+- **Ustawienia → Kolejność aplikacji** przesuwa wybraną pozycję w górę. Pulpit i Admin mają stałe miejsca. Ustawienia i poczta są zapisywane tylko w trwałych profilach.
+- **Skrzynka** mieści 20 wiadomości od administracji. Osobno przechowuje w pamięci 20 ostatnich powiadomień z rundy. **Admin → Gracze → Profil → Napisz wiadomość** pozwala wysłać tekst do gracza online z trwałym profilem. Dziennik audytu rejestruje odbiorcę i wynik operacji bez treści.
 
 W ustawieniach serwera dostępna jest też osobna lista produktów z cenami bazowymi i przyciskiem wyceny. Potwierdź zakup w ciągu 8 s. Cena końcowa uwzględnia rabaty, ulepszenia i darmowy zakup. Wszystkie drogi korzystają ze wspólnego sklepu, również `.sklep` i `.kup [id]`.
 
@@ -91,7 +105,7 @@ Losowanie rozpoczyna się po 120 s rundy i powtarza co 300 s, gdy nie trwa inny 
 | `Parcel` | W Entrance podejdź na 3 m do przesyłki i użyj `.paczka`. |
 | `LastHope` | Ostatni członek strony obecny przy rozpoczęciu wydarzenia zdobywa 75 bazowych XP za przetrwanie. |
 
-Zakładka **Admin** wymaga `zcore.admin`. Pozwala sprawdzać i zmieniać salda i XP graczy online, obsługiwać wydarzenia i kody, czytać audyt oraz przeglądać wydajność pętli UI i mapy. Przy profilu wpisz `.tablet wpisz 25`, a przy tworzeniu promocji np. `.tablet wpisz START 15 100 7`. Wybierz akcję i potwierdź. Przełączniki incydentów, raportu, powiadomień XP i rankingu w panelu działają do restartu. Trwałe ustawienia zmieniaj w YAML.
+Zakładka **Admin** wymaga `zcore.admin`. Pozwala sprawdzać i zmieniać salda i XP graczy online, obsługiwać wydarzenia i kody, czytać audyt oraz przeglądać wydajność pętli UI i mapy. Przy profilu wpisz `.tablet wpisz 25`, a przy tworzeniu promocji np. `.tablet wpisz START 15 100 7`. Wybierz akcję i potwierdź. W **Admin → Konfiguracja** wybierz tryb **Sesja** (domyślny) lub **YAML** przed zmianą przełącznika. Drugi tryb zapisuje wybraną wartość na dysku. Dotyczy incydentów, raportu rundy, powiadomień XP i rankingu końcowego. Błąd zapisu pozostawia poprzednią wartość.
 
 Raport ekonomii obejmuje ostatnich siedem dni, emisję, wycofane środki, podatki, aktywnych graczy i udział najczęściej kupowanych produktów. Mediana dotyczy bieżących sald wszystkich zapisanych profili. Transfery i pojedynki zmieniają podaż tylko o podatek. Dane zbiorcze trafiają do `economy-stats.yml`, gildie do `guilds/`, operacje administracji do `admin.log`.
 
@@ -128,7 +142,7 @@ Przykład kodu przyznaje 15 zCoin, maksymalnie 100 użyć przez 7 dni. Kopie obe
 
 ## Kompilacja i testy
 
-Ustaw `SL_MANAGED`, `LABAPI_DEPENDENCIES` i `EXILED_PLUGINS` zgodnie z `src/zCore/zCore.csproj`. Potrzebujesz bibliotek serwera, pakietu deweloperskiego .NET Framework 4.8 i kompilatora C# 9. Testy konsolowe wymagają dodatkowo SDK .NET 9.
+Ustaw `SL_MANAGED`, `LABAPI_DEPENDENCIES` i `EXILED_PLUGINS` zgodnie z `src/zCore/zCore.csproj`. Potrzebujesz bibliotek serwera, w tym `Unity.TextMeshPro.dll` z katalogu Managed, pakietu deweloperskiego .NET Framework 4.8 i kompilatora C# 9. Testy konsolowe wymagają dodatkowo SDK .NET 9.
 
 ```sh
 dotnet msbuild src/zCore/zCore.csproj -p:Configuration=Release
@@ -138,3 +152,8 @@ dotnet run --project tests/Checks.csproj
 Na serwerze testowym otwórz tablet na jednym z dwóch klientów. Sprawdź prywatność panelu także przy dołączeniu drugiej osoby po otwarciu, skalę tekstu, nawigację, blokadę po zmianie ceny i pełnym ekwipunku, pojedyncze potrącenie, sprzątanie obiektów i zmianę roli. Przetestuj oba układy HUD przy różnych rozdzielczościach, awans, odnowienie, ponowne połączenie w trakcie rundy oraz raport końcowy.
 
 Sprawdź też warunki kontraktu przy zmianie roli, oddanie głosu po rundzie, odebranie uprawnienia administratorowi przy otwartym panelu i przerwanie każdego z incydentów w połowie czasu.
+
+
+### Próby w grze dla preview.2
+
+Sprawdź na dwóch klientach prywatność obiektów i audio, również po późnym dołączeniu. Porównaj środek, narożniki i krawędzie klawiszy na ekranie. Sprawdź sygnały naciśnięcia i puszczenia F7, wpisywanie z ustawień serwera, wysoki ping, przeszkodę, cofnięcie uprawnień w otwartym panelu i przerwanie zakupu po zużyciu rabatu. Porównaj TPS i ruch Mirror dla 0, 1, 5 i 10 otwartych paneli. Po 100 otwarciach i zamknięciach policz pozostałe obiekty i głośniki.

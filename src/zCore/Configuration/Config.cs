@@ -48,6 +48,8 @@ namespace zCore
         public int RepeatKillPercent { get; set; } = 40;
         public int BackupDays { get; set; } = 7;
         public bool TabletEnabled { get; set; } = true;
+        public bool TabletPointerEnabled { get; set; } = true;
+        public List<string> TabletBlockedWords { get; set; } = new();
         public float TabletDistance { get; set; } = .66f;
         public bool ShopMenu { get; set; } = true;
         public bool CompleteProducts { get; set; } = true;
