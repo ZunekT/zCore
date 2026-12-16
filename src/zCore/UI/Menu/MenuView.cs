@@ -23,14 +23,14 @@ namespace zCore.Features
     internal sealed partial class MenuView
     {
         public const float SpanX = 50f, SpanY = 30f;
-        private const int Home = -1, Play = 0, Profile = 1, MissionTab = 2, Queue = 3, Ranking = 4, Map = 5;
+        private const int Home = -1, Play = 0, Profile = 1, MissionTab = 2, Queue = 3, Ranking = 4, Map = 5, Settings = 6;
         private const float LogoSize = 150f, SlashStep = 30f, SlashWidth = 17f, LogoGap = 30f;
-        private static readonly string[] TabNames = { "GRAJ", "PROFIL", "MISJE", "KOLEJKA", "RANKING", "MINIMAPA" };
+        private static readonly string[] TabNames = { "GRAJ", "PROFIL", "MISJE", "KOLEJKA", "RANKING", "MINIMAPA", "USTAWIENIA" };
         private static readonly string[] TabHints = { "LOBBY  ·  GOTOWOŚĆ  ·  START", "STATYSTYKI", "DZIENNE / TYGODNIOWE", "KTO CZEKA", "NAJLEPSI" };
         private static readonly string[][] Options =
         {
             Array.Empty<string>(), Array.Empty<string>(), new[] { "DZIENNE", "TYGODNIOWE" }, Array.Empty<string>(),
-            new[] { "POZIOM", "ZCOINY", "ZABÓJSTWA", "SEZON" }, Array.Empty<string>()
+            new[] { "POZIOM", "ZCOINY", "ZABÓJSTWA", "SEZON" }, Array.Empty<string>(), Array.Empty<string>()
         };
 
         private static readonly Color Background = Hex("#060b10"), Panel = Hex("#0f1b24", .94f), PanelLine = Hex("#203240"),
@@ -111,7 +111,7 @@ namespace zCore.Features
             this.menu = menu;
             Player = player;
             InRound = inRound;
-            screens = inRound ? new[] { Map, Profile, MissionTab, Ranking } : new[] { Play, Profile, MissionTab, Queue, Ranking };
+            screens = inRound ? new[] { Map, Profile, MissionTab, Ranking, Settings } : new[] { Play, Profile, MissionTab, Queue, Ranking, Settings };
             screen = inRound ? Map : Home;
             accent = ColorUtility.TryParseHtmlString(PlayerSettings.Accent(player), out var c) ? c : new Color(.4f, .89f, .76f);
             string brandTitle = plugin.Config.MenuTitle;
@@ -266,6 +266,7 @@ namespace zCore.Features
             ready = Button(playGroup, 53, 78.4f, 21.1f, 8.8f, "GOTOWY", null, () => menu.ToggleReady(Player), 28, Kind.Primary);
             hide = Button(playGroup, 74.9f, 78.4f, 21.1f, 8.8f, "UKRYJ MENU", null, () => menu.Close(Player), 22, Kind.Card);
             BuildMap();
+            BuildSettings();
 
             // Kursor: warstwa na cały ekran, przesuwana transformacją, więc klient nie przelicza układu przy każdym ruchu.
             cursor = Abs(root, 0, 0, 100, 100);
@@ -437,9 +438,11 @@ namespace zCore.Features
             Show(logo, screen == Home);
             Show(tabGroup, screen != Home);
             Show(playGroup, screen == Play);
-            Show(cardGroup, screen != Home && screen != Map);
-            Show(sideGroup, screen != Home && screen != Map);
+            Show(cardGroup, screen != Home && screen != Map && screen != Settings);
+            Show(sideGroup, screen != Home && screen != Map && screen != Settings);
             Show(mapGroup, screen == Map);
+            Show(settingsGroup, screen == Settings);
+            if (screen == Settings) IntroSettings();
             Set(title, screen == Home ? "" : TabNames[screen]);
             Set(crumb, screen == Home ? "MENU GŁÓWNE" : TabNames[screen]);
             bool hasOptions = Options[Math.Max(0, screen)].Length > 0;
@@ -470,7 +473,8 @@ namespace zCore.Features
                     active.Add(options[i]);
                 }
                 if (screen == Play) { active.Add(ready); active.Add(hide); }
-                if (screen == Map) active.AddRange(zoneButtons);
+                if (screen == Map) active.AddRange(zoneButtons.Where((_, i) => ZoneOpen(i)));
+                if (screen == Settings) AddToggles();
             }
             focus = active.Contains(focus) ? focus : screen == Home ? homeButtons[0] : null;
             Paint();
@@ -481,7 +485,7 @@ namespace zCore.Features
         {
             foreach (var b in active)
             {
-                int state = b == focus ? 2 : b.Target == screen || (screen >= 0 && Options[screen].Length > 0 && b == options[option]) || IsShownZone(b) ? 1 : 0;
+                int state = b == focus ? 2 : b.Target == screen || (screen >= 0 && Options[screen].Length > 0 && b == options[option]) || IsShownZone(b) || IsToggleOn(b) ? 1 : 0;
                 if (b.State == state) continue;
                 b.State = state;
                 bool flat = b.Kind == Kind.Flat, primary = b.Kind == Kind.Primary, on = state == 2;
@@ -539,6 +543,11 @@ namespace zCore.Features
             if (screen == Map)
             {
                 RefreshMap();
+                return;
+            }
+            if (screen == Settings)
+            {
+                RefreshSettings(profile);
                 return;
             }
             if (screen == Home)

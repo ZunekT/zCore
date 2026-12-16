@@ -90,6 +90,9 @@ namespace zCore.Data
         /// <summary>Przedmioty dostawane przy każdym spawnie.</summary>
         public List<ItemType> StartItems { get; set; } = new List<ItemType>();
 
+        /// <summary>Przełączniki minimapy z zakładki USTAWIENIA (klucz z MenuView.MinimapToggles); brak klucza to wartość domyślna.</summary>
+        public Dictionary<string, bool> MinimapOptions { get; set; } = new Dictionary<string, bool>();
+
         /// <summary>Ile razy gracz kupił dany stały produkt.</summary>
         public Dictionary<string, int> PermanentPurchases { get; set; } = new Dictionary<string, int>();
 

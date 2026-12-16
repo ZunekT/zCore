@@ -239,6 +239,7 @@ namespace zCore.Data
             profile.Career.Normalize();
             profile.Level = Math.Max(1, profile.Level);
             profile.PermanentPurchases = profile.PermanentPurchases ?? new Dictionary<string, int>();
+            profile.MinimapOptions ??= new Dictionary<string, bool>();
             profile.StartItems = profile.StartItems ?? new List<ItemType>();
             profile.Achievements = profile.Achievements ?? new List<string>();
             profile.History = profile.History ?? new List<string>();

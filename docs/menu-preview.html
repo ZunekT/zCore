@@ -85,6 +85,15 @@
     <label>Gracze w lobby <input id="players" type="number" min="1" max="25" value="7" style="width:52px"></label>
     <label><input id="locked" type="checkbox"> Lobby zablokowane</label>
     <button class="btn" id="replay" type="button">Powtórz wejście na serwer</button>
+    <label>Tier minimapy
+      <select id="tier">
+        <option value="1">T1 ZWIAD</option>
+        <option value="2">T2 KARTOGRAF</option>
+        <option value="3" selected>T3 TROPICIEL</option>
+        <option value="4">T4 ŁOWCA</option>
+        <option value="5">T5 OMNI</option>
+      </select>
+    </label>
     <button class="btn" id="roundBtn" type="button">Runda: menu pod K</button>
     <button class="btn accent" id="full" type="button">Pełny ekran</button>
   </div>
@@ -95,6 +104,7 @@
         <li><b>Komputer:</b> mysz = kursor (w grze kursor chodzi za kamerą), <kbd>LPM</kbd> wybierz, <kbd>PPM</kbd> wstecz.</li>
         <li><b>Klawiatura:</b> <kbd>←</kbd><kbd>↑</kbd> / <kbd>→</kbd><kbd>↓</kbd> zmiana przycisku, <kbd>Enter</kbd> wybierz, <kbd>Backspace</kbd> wstecz (w grze: klawisze z ustawień serwera).</li>
         <li><b>Runda:</b> przycisk „Runda: menu pod K” albo <kbd>K</kbd> otwiera menu z minimapą (w grze klawisz z ustawień serwera albo <code>.menu</code>). Mapa poniżej jest losowa, w grze powstaje z siatki pokoi.</li>
+        <li><b>Tiery minimapy:</b> wybór „Tier minimapy” udaje poziom gracza (w grze: progi LVL 1/15/30/50/75 z configu). Zakładka <b>USTAWIENIA</b> pokazuje tier i przełączniki.</li>
         <li><b>Telefon:</b> dotknij przycisku = kursor + LPM, przycisk „PPM / Wstecz” w rogu.</li>
       </ul>
     </div>
@@ -120,10 +130,10 @@
   'use strict';
   // ======= Stałe przeniesione z MenuView.cs =======
   const TITLE = 'zCORE';                      // Config.MenuTitle
-  const HOME = -1, PLAY = 0, PROFILE = 1, MISSION_TAB = 2, QUEUE = 3, RANKING = 4, MAP = 5;
-  const TAB_NAMES = ['GRAJ', 'PROFIL', 'MISJE', 'KOLEJKA', 'RANKING', 'MINIMAPA'];
+  const HOME = -1, PLAY = 0, PROFILE = 1, MISSION_TAB = 2, QUEUE = 3, RANKING = 4, MAP = 5, SETTINGS = 6;
+  const TAB_NAMES = ['GRAJ', 'PROFIL', 'MISJE', 'KOLEJKA', 'RANKING', 'MINIMAPA', 'USTAWIENIA'];
   const TAB_HINTS = ['LOBBY  ·  GOTOWOŚĆ  ·  START', 'STATYSTYKI', 'DZIENNE / TYGODNIOWE', 'KTO CZEKA', 'NAJLEPSI'];
-  const OPTIONS = [[], [], ['DZIENNE', 'TYGODNIOWE'], [], ['POZIOM', 'ZCOINY', 'ZABÓJSTWA', 'SEZON'], []];
+  const OPTIONS = [[], [], ['DZIENNE', 'TYGODNIOWE'], [], ['POZIOM', 'ZCOINY', 'ZABÓJSTWA', 'SEZON'], [], []];
   const rgb = (h, a = 1) => [parseInt(h.slice(1, 3), 16) / 255, parseInt(h.slice(3, 5), 16) / 255, parseInt(h.slice(5, 7), 16) / 255, a];
   // Tło canvasa ma alfę 1: przez menu nie widać świata (ani siebie z Micro-HID). Półprzezroczyste warstwy leżą tylko na nim.
   const BG = rgb('#060b10'), PANEL = rgb('#0f1b24', .94), PANEL_LINE = rgb('#203240'), HOVER = rgb('#172a36'), LINE = rgb('#1b2a35'),
@@ -188,8 +198,8 @@
   function Center(e) { Object.assign(e.style, { flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }); return e; }
   // Transform w UI Toolkit: osobno translate (px), rotate, scale; tu składane w tej samej kolejności.
   function Tf(e, p) {
-    const t = e._t = Object.assign(e._t || { x: 0, y: 0, r: 0, sy: 1 }, p);
-    e.style.transform = `translate(${t.x}px, ${t.y}px) rotate(${t.r}deg) scale(1, ${t.sy})`;
+    const t = e._t = Object.assign(e._t || { x: 0, y: 0, r: 0, s: 1, sy: 1 }, p);
+    e.style.transform = `translate(${t.x}px, ${t.y}px) rotate(${t.r}deg) scale(${t.s}, ${t.s * t.sy})`;
     return e;
   }
   function Txt(parent, text, size, color, font, spacing) {
@@ -212,7 +222,7 @@
     const stage = document.getElementById('stage');
     stage.innerHTML = '';
     const accent = rgb(accentHex), tint = a => [accent[0], accent[1], accent[2], a];
-    const v = { accent, inRound: !!inRound, screens: inRound ? [MAP, PROFILE, MISSION_TAB, RANKING] : [PLAY, PROFILE, MISSION_TAB, QUEUE, RANKING],
+    const v = { accent, inRound: !!inRound, screens: inRound ? [MAP, PROFILE, MISSION_TAB, RANKING, SETTINGS] : [PLAY, PROFILE, MISSION_TAB, QUEUE, RANKING, SETTINGS],
       screen: inRound ? MAP : HOME, option: 0, focus: null, constructed: false, clock: 0, tweens: [], active: [],
       cursorX: .5, cursorY: .5, homeButtons: [], tabs: [], options: [] };
 
@@ -331,6 +341,7 @@
     v.hide = Button(v, v.playGroup, 74.9, 78.4, 21.1, 8.8, 'UKRYJ MENU', null, () => closeMenu('Menu schowane.'), 22, 'card');
 
     buildMap(v);
+    buildSettings(v);
 
     v.cursor = Abs(root, 0, 0, 100, 100);
     const mark = Center(Px(v.cursor, -14, -17, 28, 28));
@@ -475,9 +486,11 @@
     Show(v.logo, v.screen === HOME);
     Show(v.tabGroup, v.screen !== HOME);
     Show(v.playGroup, v.screen === PLAY);
-    Show(v.cardGroup, v.screen !== MAP);
-    Show(v.sideGroup, v.screen !== MAP);
+    Show(v.cardGroup, v.screen !== MAP && v.screen !== SETTINGS);
+    Show(v.sideGroup, v.screen !== MAP && v.screen !== SETTINGS);
     Show(v.mapGroup, v.screen === MAP);
+    Show(v.settingsGroup, v.screen === SETTINGS);
+    if (v.screen === SETTINGS) introSettings(v);
     Set(v.title, v.screen === HOME ? '' : TAB_NAMES[v.screen]);
     Set(v.crumb, v.screen === HOME ? 'MENU GŁÓWNE' : TAB_NAMES[v.screen]);
     const hasOptions = OPTIONS[Math.max(0, v.screen)].length > 0;
@@ -512,7 +525,8 @@
         v.active.push(o);
       });
       if (v.screen === PLAY) v.active.push(v.ready, v.hide);
-      if (v.screen === MAP) v.active.push(...v.zoneButtons);
+      if (v.screen === MAP) v.active.push(...v.zoneButtons.filter(b => zoneOpen(b.zone)));
+      if (v.screen === SETTINGS) v.active.push(...v.toggleRows.filter((t, i) => simTier() >= TOGGLES[i][3]).map(t => t.b));
     }
     v.focus = v.active.includes(v.focus) ? v.focus : v.screen === HOME ? v.homeButtons[0] : null;
     paint(v);
@@ -521,7 +535,7 @@
   // Stan: 0 zwykły, 1 aktualna zakładka / opcja, 2 pod kursorem. Pod kursorem karta zalewa się akcentem od lewej.
   function paint(v) {
     for (const b of v.active) {
-      const state = b === v.focus ? 2 : b.target === v.screen || (v.screen >= 0 && OPTIONS[v.screen].length && b === v.options[v.option]) || isShownZone(v, b) ? 1 : 0;
+      const state = b === v.focus ? 2 : b.target === v.screen || (v.screen >= 0 && OPTIONS[v.screen].length && b === v.options[v.option]) || isShownZone(v, b) || isToggleOn(v, b) ? 1 : 0;
       if (b.state === state) continue;
       const was = b.state;
       b.state = state;
@@ -606,6 +620,7 @@
     Width(v.chipXp, xp);
 
     if (v.screen === MAP) { refreshMap(v); return; }
+    if (v.screen === SETTINGS) { refreshSettings(v); return; }
     if (v.screen === HOME) {
       Set(v.homeStatus, `NASTĘPNA RUNDA  ·  ${status}`);
       Set(v.homeSub, `${lobby.length} GRACZY ONLINE   ·   ${readyCount} GOTOWYCH   ·   RESET MISJI ${dh}H ${pad2(dm)}M`);
@@ -721,6 +736,52 @@
   const alpha = (c, a) => [c[0], c[1], c[2], a];
   const ZONE_LONG = { LIGHT: 'LIGHT CONTAINMENT ZONE', HEAVY: 'HEAVY CONTAINMENT ZONE', ENTRANCE: 'ENTRANCE ZONE' };
 
+  // ======= Tiery minimapy (Minimap.cs + MenuView.Settings.cs) =======
+  const TIER_NAMES = ['ZWIAD', 'KARTOGRAF', 'TROPICIEL', 'ŁOWCA', 'OMNI'], TIER_REACH = [2, 3, 4, 6, Infinity], TIER_LEVELS = [1, 15, 30, 50, 75];
+  const TIER_PERKS = ['2 pokoje w każdą stronę  ·  tylko twoja strefa', '3 pokoje  ·  pamięć odwiedzonych  ·  sojusznicy w zasięgu  ·  inne strefy',
+    '4 pokoje  ·  sojusznicy w całej strefie  ·  przedmioty w zasięgu', '6 pokoi  ·  wrogowie w zasięgu  ·  filtr wartościowych przedmiotów',
+    'cała mapa  ·  wszyscy gracze  ·  wszystkie przedmioty'];
+  const TOGGLES = [['rotate', 'OBRACAJ MAPĘ Z KAMERĄ', 'Wyłączone: północ zawsze u góry', 1, true],
+    ['memory', 'PAMIĘĆ ODWIEDZONYCH', 'Odwiedzone pokoje zostają przygaszone we mgle', 2, true],
+    ['allies', 'SOJUSZNICY', 'Znaczniki twojej drużyny', 2, true], ['nicks', 'NICKI I NAZWY', 'Plakietki przy graczach i przedmiotach', 2, true],
+    ['items', 'PRZEDMIOTY', 'Leżące przedmioty w zasięgu', 3, true], ['valuable', 'TYLKO WARTOŚCIOWE', 'Ukrywa amunicję i zwykłe rzeczy', 4, false],
+    ['enemies', 'WROGOWIE', 'Przeciwnicy w zasięgu', 4, true]];
+  const OPT = { rotate: 0, memory: 1, allies: 2, nicks: 3, items: 4, valuable: 5, enemies: 6 };
+  const prefs = {}; // PlayerProfile.MinimapOptions: tylko wartości różne od domyślnych
+  const simTier = () => +(document.getElementById('tier')?.value || 3);
+  const toggleValue = i => TOGGLES[i][0] in prefs ? prefs[TOGGLES[i][0]] : TOGGLES[i][4];
+  const opt = name => simTier() >= TOGGLES[OPT[name]][3] && toggleValue(OPT[name]);
+  const zoneOpen = z => simTier() >= 2 || z === round.zone;
+  const MEMORY = .3, FOG_SPEED = 7, FOG_STEP = 25;
+  // Kolory kategorii jak Minimap.ItemColor.
+  const ITEM_COLOR = { Keycard: rgb('#f2b849'), Medical: rgb('#4be38a'), Firearm: rgb('#ff8a3d'), Grenade: rgb('#ff4848'), SCPItem: rgb('#c76bff'),
+    Armor: rgb('#4ba3ff'), Ammo: rgb('#8a96a0'), Other: rgb('#ccd6de') };
+  const ITEM_TYPES = [['SCIENTIST', 'Keycard', 0], ['GUARD', 'Keycard', 0], ['O5', 'Keycard', 1], ['FACILITY MANAGER', 'Keycard', 1], ['MEDKIT', 'Medical', 0],
+    ['ADRENALINE', 'Medical', 0], ['PAINKILLERS', 'Medical', 0], ['SCP-500', 'SCPItem', 1], ['SCP-207', 'SCPItem', 1], ['SCP-268', 'SCPItem', 1], ['COM15', 'Firearm', 0],
+    ['FSP9', 'Firearm', 0], ['E-11-SR', 'Firearm', 1], ['LOGICER', 'Firearm', 1], ['MICRO-HID', 'Firearm', 1], ['JAILBIRD', 'Firearm', 1], ['AMMO9X19', 'Ammo', 0],
+    ['AMMO556X45', 'Ammo', 0], ['AMMO12GAUGE', 'Ammo', 0], ['GRENADEHE', 'Grenade', 0], ['GRENADEFLASH', 'Grenade', 0], ['ARMORLIGHT', 'Armor', 0],
+    ['HEAVY ARMOR', 'Armor', 1], ['RADIO', 'Other', 0], ['FLASHLIGHT', 'Other', 0]];
+  // Leżące przedmioty: w grze Pickup.List; tu stały, losowy rozrzut po pokojach każdej strefy.
+  const pickups = Object.fromEntries(ZONES.map((z, i) => {
+    const r = mulberry(900 + i * 13), list = facility[z].list;
+    return [z, Array.from({ length: 34 }, () => {
+      const [name, cat, rare] = ITEM_TYPES[Math.floor(r() * ITEM_TYPES.length)], c = list[Math.floor(r() * list.length)];
+      return { name, cat, rare: !!rare, c, x: c.x + (r() - .5) * .5, z: c.z + (r() - .5) * .5 };
+    })];
+  }));
+  function reach(start, steps) {
+    const seen = new window.Set();
+    if (!start) return seen;
+    seen.add(start);
+    let ring = [start];
+    for (let i = 0; i < steps && ring.length; i++) {
+      const next = [];
+      for (const c of ring) for (const n of c.links) if (!seen.has(n)) { seen.add(n); next.push(n); }
+      ring = next;
+    }
+    return seen;
+  }
+
   // Ruch po placówce: ty idziesz od pokoju do pokoju i czasem zjeżdżasz windą; reszta graczy chodzi losowo.
   const round = { time: 0, alive: 18, zone: 'LIGHT', at: null, next: null, k: 0, yaw: 0, visited: new window.Set(), others: [], role: 'CLASS-D' };
   function resetRound() {
@@ -779,6 +840,14 @@
     return p;
   }
 
+  function buildBlip(v) {
+    const box = Px(v.overlay, 0, 0, 0, 0); Show(box, false);
+    const b = { box, dot: Tf(Fill(Px(box, -5, -5, 10, 10), MUTED, 2, DARK, 2), { r: 45 }) };
+    b.pill = Center(Fill(Px(box, 12, -10, 80, 20), TAG_BACK, 1, alpha(GOLD, .5), 3)); Show(b.pill, false);
+    b.name = Txt(b.pill, '', 10, GOLD, 'RobotoMonoBold', 1);
+    return b;
+  }
+
   function buildMap(v) {
     v.mapGroup = Abs(v.content, 0, 0, 100, 100);
     v.viewport = Fill(Abs(v.mapGroup, 4, 13, 62, 74), GROUND, 1, PANEL_LINE, 8);
@@ -788,11 +857,16 @@
     v.linkPool = []; v.tilePool = []; v.labelPool = []; v.pins = [];
     for (let i = 0; i < 160; i++) { const e = Fill(Px(v.plan, 0, 0, 0, 0), FLOOR); Show(e, false); v.linkPool.push(e); }
     for (let i = 0; i < 100; i++) { const e = Fill(Px(v.plan, 0, 0, 0, 0), FLOOR, 2, CLEAR, 5); Show(e, false); v.tilePool.push(e); }
+    v.fogNote = Center(Px(v.viewport, 0, MAP_HEAD, MAP_W, MAP_H - MAP_HEAD - MAP_FOOT)); Show(v.fogNote, false);
+    Txt(v.fogNote, 'NIEZBADANE', 26, MUTED, 'RobotoMonoBold', 8);
+    Txt(v.fogNote, 'Plan pojawi się, gdy tu dotrzesz', 14, MUTED, 'RobotoMedium').style.marginTop = '10px';
     v.overlay = Px(v.viewport, 0, 0, MAP_W, MAP_H);
     for (let i = 0; i < 24; i++) {
       const box = Center(Fill(Px(v.overlay, 0, 0, 100, 20), TAG_BACK, 1, alpha(GOLD, .45), 3)); Show(box, false);
       v.labelPool.push({ box, text: Txt(box, '', 11, GOLD, 'RobotoMonoBold', 1) });
     }
+    v.blips = [];
+    for (let i = 0; i < 40; i++) v.blips.push(buildBlip(v));
     for (let i = 0; i < 16; i++) v.pins.push(buildPin(v));
     v.me = Px(v.overlay, MIDDLE.x, MIDDLE.y, 0, 0);
     v.mePulse = Fill(Px(v.me, -26, -26, 52, 52), CLEAR, 2, v.accent, 26);
@@ -804,13 +878,17 @@
 
     const head = Row(Fill(Px(v.viewport, 0, 0, MAP_W, MAP_HEAD), STRIP), 'space-between');
     Object.assign(head.style, { padding: '0 28px' });
-    v.mapZone = Txt(head, '', 14, SOFT, 'RobotoMonoBold', 3);
+    const leftHead = Row(add(head));
+    const tierBox = Center(Fill(add(leftHead), alpha(v.accent, .16), 1, v.accent, 4));
+    Object.assign(tierBox.style, { padding: '0 10px', height: '26px', marginRight: '16px' });
+    v.tierChip = Txt(tierBox, '', 12, v.accent, 'RobotoMonoBold', 2);
+    v.mapZone = Txt(leftHead, '', 14, SOFT, 'RobotoMonoBold', 3);
     const counts = Row(add(head));
     const counter = (ring, ink) => { swatch(counts, MUTED, ring, 6, 12); const t = Txt(counts, '', 13, ink, 'RobotoMonoBold', 2); Object.assign(t.style, { marginLeft: '9px', marginRight: '26px' }); return t; };
     v.allyCount = counter(ALLY, SOFT); v.enemyCount = counter(ENEMY, ENEMY);
     v.roomCount = Txt(counts, '', 13, MUTED, 'RobotoMonoBold', 2);
     const foot = Row(Fill(Px(v.viewport, 0, MAP_H - MAP_FOOT, MAP_W, MAP_FOOT), STRIP)); foot.style.paddingLeft = '28px';
-    for (const [c, ring, r, text] of [[v.accent, CLEAR, 3, 'TY'], [MUTED, ALLY, 7, 'SOJUSZNIK'], [MUTED, ENEMY, 7, 'WRÓG'], [FLOOR, GOLD, 3, 'WAŻNE'], [FLOOR_LIT, CLEAR, 3, 'ODKRYTE']]) {
+    for (const [c, ring, r, text] of [[v.accent, CLEAR, 3, 'TY'], [MUTED, ALLY, 7, 'SOJUSZNIK'], [MUTED, ENEMY, 7, 'WRÓG'], [FLOOR, GOLD, 3, 'WAŻNE'], [FLOOR_LIT, CLEAR, 3, 'ODKRYTE'], [ITEM_COLOR.Keycard, DARK, 3, 'PRZEDMIOT']]) {
       swatch(foot, c, ring, r, 14).style.marginRight = '9px';
       Txt(foot, text, 12, MUTED, 'RobotoMonoBold', 1.5).style.marginRight = '30px';
     }
@@ -852,65 +930,87 @@
     const strip = Row(add(progress)); Object.assign(strip.style, { height: '6px', marginTop: '12px' });
     v.progressParts = [];
     for (let i = 0; i < 20; i++) { const p = Fill(add(strip), TRACK); Object.assign(p.style, { flexGrow: 1, height: '100%', marginRight: i < 19 ? '4px' : '0' }); v.progressParts.push(p); }
-    Object.assign(v, { shownZone: round.zone, followZone: true, drawn: null, drawnAt: -1, hovered: null, pinned: [], seen: [], mfocus: { x: 0, y: 0 }, yaw: 0, snap: true, follow: true });
+    Object.assign(v, { sight: new window.Set(), sightFrom: undefined, sightTier: 0, items: [], tileOf: new Map(), shownZone: round.zone, followZone: true, drawn: null, drawnAt: -1, hovered: null, pinned: [], seen: [], mfocus: { x: 0, y: 0 }, yaw: 0, snap: true, follow: true });
   }
   const isShownZone = (v, b) => v.screen === MAP && b.zone != null && b.zone === v.shownZone;
-  function showZone(v, z) { v.shownZone = z; v.followZone = z === round.zone; paint(v); refreshMap(v); }
+  function showZone(v, z) { if (!zoneOpen(z)) return; v.shownZone = z; v.followZone = z === round.zone; paint(v); refreshMap(v); }
   const place = (e, x, y, w, h) => Object.assign(e.style, { left: Math.round(x) + 'px', top: Math.round(y) + 'px', width: Math.round(w) + 'px', height: Math.round(h) + 'px' });
   const planCell = (v, c) => ({ x: (c.x - v.drawn.minX + .5) * v.cell, y: (v.drawn.maxZ - c.z + .5) * v.cell });
 
   function drawMap(v, layout, size) {
-    v.drawn = layout; v.cell = v.drawnAt = size; v.tiles = []; v.links = []; v.labels = []; v.snap = true;
+    v.drawn = layout; v.cell = v.drawnAt = size; v.tiles = []; v.links = []; v.labels = []; v.snap = true; v.tileOf = new Map();
     const room = size * .5, big = size * .72, arm = size * .3;
     layout.links.forEach(([a, b], i) => {
       const e = v.linkPool[i], s = planCell(v, a), t = planCell(v, b);
-      Show(e, true);
       if (a.z === b.z) place(e, Math.min(s.x, t.x), s.y - arm / 2, Math.abs(t.x - s.x), arm);
       else place(e, s.x - arm / 2, Math.min(s.y, t.y), arm, Math.abs(t.y - s.y));
-      v.links.push({ e, a, b });
+      v.links.push({ e, a, b, shown: 0, goal: 0 });
     });
     for (let i = layout.links.length; i < v.linkPool.length; i++) Show(v.linkPool[i], false);
     layout.list.forEach((c, i) => {
       const e = v.tilePool[i], p = planCell(v, c), side = c.label ? big : room;
-      Show(e, true); place(e, p.x - side / 2, p.y - side / 2, side, side);
-      v.tiles.push({ e, c });
+      place(e, p.x - side / 2, p.y - side / 2, side, side);
+      const f = { e, c, tile: true, shown: 0, goal: 0 };
+      v.tiles.push(f); v.tileOf.set(c, f);
     });
     for (let i = layout.list.length; i < v.tilePool.length; i++) Show(v.tilePool[i], false);
     let i = 0;
     for (const c of layout.list) {
       if (!c.label || i >= v.labelPool.length) continue;
       const { box, text } = v.labelPool[i++], w = 14 + c.label.length * 7.6;
-      Show(box, true); place(box, -w / 2, 0, w, 20); Set(text, c.label);
-      v.labels.push({ box, at: planCell(v, c), below: big / 2 + 6 });
+      place(box, -w / 2, 0, w, 20); Set(text, c.label);
+      v.labels.push({ box, at: planCell(v, c), below: big / 2 + 6, room: v.tileOf.get(c) });
     }
     for (; i < v.labelPool.length; i++) Show(v.labelPool[i].box, false);
-    tween(v, v.world, v.clock, .3, k => { Opacity(v.world, k); v.worldScale = .94 + .06 * k; }, 'out3');
+    tween(v, v.world, v.clock, .3, k => { v.worldScale = .94 + .06 * k; }, 'out3');
   }
 
+  // Kogo widać zależnie od tieru (jak CollectSeen): T2 sojusznicy w zasięgu, T3 wszyscy sojusznicy, T4 wrogowie w zasięgu, T5 wszyscy.
   function collectSeen(v) {
-    const mySide = ROLES[round.role][2];
-    v.seen = round.others.map(o => ({ o, room: roomOf(o), zone: o.zone, enemy: ROLES[o.role][2] !== mySide }));
+    const mySide = ROLES[round.role][2], tier = simTier();
+    v.seen = round.others.map(o => ({ o, room: roomOf(o), zone: o.zone, enemy: ROLES[o.role][2] !== mySide }))
+      .filter(s => { const near = v.sight.has(s.room); return s.enemy ? opt('enemies') && (tier >= 5 || near) : opt('allies') && (tier >= 3 || near); });
   }
+  function collectItems(v) {
+    v.items = [];
+    if (!opt('items')) return;
+    const tier = simTier(), only = opt('valuable'), from = worldPos(round);
+    v.items = pickups[v.shownZone].filter(p => (tier >= 5 || v.sight.has(p.c)) && (!only || p.rare))
+      .sort((a, b) => (b.rare - a.rare) || (Math.hypot(a.x - from.x, a.z - from.z) - Math.hypot(b.x - from.x, b.z - from.z))).slice(0, 40);
+  }
+  const goal = (v, c) => simTier() >= 5 || v.sight.has(c) ? 1 : opt('memory') && round.visited.has(c) ? MEMORY : 0;
 
   function refreshMap(v) {
+    const tier = simTier();
+    if (tier < 2) v.followZone = true;
     if (v.followZone && round.zone !== v.shownZone) { v.shownZone = round.zone; paint(v); }
     const layout = facility[v.shownZone];
     v.follow = round.zone === v.shownZone;
     const wanted = v.follow ? FOLLOW_CELL : fitCell(layout);
     if (layout !== v.drawn || wanted !== v.drawnAt) drawMap(v, layout, wanted);
     const here = round.zone === v.shownZone ? round.at : null;
-    for (const { e, c } of v.tiles) {
-      const mine = c === here;
+    if (round.at !== v.sightFrom || tier !== v.sightTier) { v.sightFrom = round.at; v.sightTier = tier; v.sight = reach(round.at, TIER_REACH[tier - 1]); }
+    for (const t of v.tiles) {
+      const { e, c } = t, mine = c === here;
+      t.goal = goal(v, c);
       Color(e, mine ? alpha(v.accent, .45) : round.visited.has(c) ? FLOOR_LIT : FLOOR);
       e.style.borderColor = css(mine ? v.accent : c.label ? GOLD : CLEAR);
     }
-    for (const { e, a, b } of v.links) Color(e, round.visited.has(a) && round.visited.has(b) ? FLOOR_LIT : FLOOR);
+    for (const l of v.links) {
+      l.goal = Math.min(v.tileOf.get(l.a)?.goal || 0, v.tileOf.get(l.b)?.goal || 0);
+      Color(l.e, round.visited.has(l.a) && round.visited.has(l.b) ? FLOOR_LIT : FLOOR);
+    }
+
+    const blind = !v.tiles.some(t => t.goal > 0);
+    if (blind && !v.blind) fade(v, v.fogNote, v.clock, .4);
+    v.blind = blind; Show(v.fogNote, blind);
 
     collectSeen(v);
+    collectItems(v);
     const inZone = v.seen.filter(s => s.zone === v.shownZone).sort((a, b) => a.enemy - b.enemy || a.o.nick.localeCompare(b.o.nick));
     const allies = inZone.filter(s => !s.enemy).length, enemies = inZone.length - allies;
     v.pins.forEach((pin, i) => {
-      if (i >= inZone.length || !v.pinned[i] || v.pinned[i].o !== inZone[i].o) pin.placed = false;
+      if (i >= inZone.length || !v.pinned[i] || v.pinned[i].o !== inZone[i].o) { pin.placed = false; if (i < inZone.length) fade(v, pin.box, v.clock, .2); }
       Show(pin.box, i < inZone.length);
       if (i >= inZone.length) return;
       const s = inZone[i], [hex, , side] = ROLES[s.o.role], color = rgb(hex), scp = side === 'scp';
@@ -921,26 +1021,40 @@
       Set(pin.nick, nick); Set(pin.role, role); Ink(pin.role, s.enemy ? ENEMY : color);
       Color(pin.bar, color); pin.tag.style.borderColor = css(s.enemy ? alpha(ENEMY, .6) : alpha(color, .35));
       pin.w = tagWidth(nick, role); pin.tag.style.width = pin.w + 'px';
+      Show(pin.tag, opt('nicks'));
     });
     v.pinned = inZone.slice(0, v.pins.length);
+    v.blips.forEach((b, i) => {
+      const used = i < v.items.length;
+      Show(b.box, used);
+      if (!used) { b.item = null; return; }
+      const it = v.items[i];
+      b.at = { x: (it.x - v.drawn.minX + .5) * v.cell, y: (v.drawn.maxZ - it.z + .5) * v.cell };
+      if (b.item !== it) { b.item = it; fade(v, b.box, v.clock, .25); }
+      Color(b.dot, ITEM_COLOR[it.cat]); b.dot.style.borderColor = css(it.rare ? GOLD : DARK);
+      Show(b.pill, it.rare && opt('nicks'));
+      if (it.rare) { Set(b.name, it.name); b.pill.style.width = Math.round(14 + it.name.length * 6.4) + 'px'; }
+    });
     v.playerRows.forEach((r, i) => {
       const used = i < inZone.length || (i === 0 && !inZone.length);
       Show(r.row, used);
       if (!used) return;
       Show(r.chip, inZone.length > 0);
-      if (!inZone.length) { Set(r.nick, 'Nikogo nie widać w tej strefie'); Ink(r.nick, MUTED); Set(r.role, ''); return; }
+      if (!inZone.length) { Set(r.nick, tier < 2 ? 'Radar graczy od TIER 2' : 'Nikogo nie widać w zasięgu'); Ink(r.nick, MUTED); Set(r.role, ''); return; }
       const s = inZone[i], color = rgb(ROLES[s.o.role][0]);
       Color(r.chip, color); r.chip.style.borderColor = css(s.enemy ? ENEMY : ALLY);
       Ink(r.nick, WHITE); Set(r.nick, short(s.o.nick)); Set(r.role, s.o.role); Ink(r.role, s.enemy ? ENEMY : color);
     });
     const visited = layout.list.filter(c => round.visited.has(c)).length, total = layout.list.length;
     Set(v.mapZone, ZONE_LONG[v.shownZone]);
-    Set(v.allyCount, String(allies)); Set(v.enemyCount, String(enemies)); Set(v.roomCount, `${total} POMIESZCZEŃ`);
+    Set(v.tierChip, `T${tier}  ${TIER_NAMES[tier - 1]}`);
+    Set(v.allyCount, tier >= 2 ? String(allies) : '-'); Set(v.enemyCount, tier >= 4 && opt('enemies') ? String(enemies) : '-'); Set(v.roomCount, `${total} POMIESZCZEŃ`);
     Set(v.listNote, inZone.length > 10 ? `${inZone.length}  ·  +${inZone.length - 10}` : String(inZone.length));
     Set(v.roomBig, roomTitle(round.at)); Set(v.roomSub, ZONE_LONG[round.zone]);
     Set(v.progressValue, `${visited} / ${total}`);
     const filled = Math.round(visited / total * 20);
     v.progressParts.forEach((p, i) => Color(p, i < filled ? v.accent : TRACK));
+    v.zoneButtons.forEach(b => { const open = zoneOpen(b.zone); if (b.open !== open) { b.open = open; Show(b.box, open); updateActive(v); } });
     v.zoneButtons.forEach(b => { const n = v.seen.filter(s => s.zone === b.zone).length + (round.zone === b.zone ? 1 : 0); Set(b.label, n ? `${b.zone}  ${n}` : b.zone); });
     if (v.hovered) updateTip(v);
   }
@@ -966,7 +1080,10 @@
     const pos = worldPos(round);
     const target = v.follow ? { x: (pos.x - v.drawn.minX + .5) * v.cell, y: (v.drawn.maxZ - pos.z + .5) * v.cell } : { x: v.drawn.columns * v.cell / 2, y: v.drawn.rows * v.cell / 2 };
     v.mfocus = { x: lerp(v.mfocus.x, target.x, k), y: lerp(v.mfocus.y, target.y, k) };
-    v.yaw = lerpAngle(v.yaw, v.follow ? round.yaw : 0, k);
+    v.yaw = lerpAngle(v.yaw, v.follow && opt('rotate') ? round.yaw : 0, k);
+    const fk = 1 - Math.exp(-FOG_SPEED * Math.min(dt, .1));
+    for (const f of v.tiles) fadeFog(f, fk);
+    for (const f of v.links) fadeFog(f, fk);
     v.snap = false;
     const deg = Math.round(v.yaw);
     v.world.style.left = center.x + 'px'; v.world.style.top = center.y + 'px';
@@ -977,7 +1094,13 @@
     const up = toScreen(v, { x: v.mfocus.x, y: v.mfocus.y - 1 }, center, deg);
     const n = northEdge(center, { x: up.x - center.x, y: up.y - center.y });
     Tf(v.north, { x: n.x, y: n.y });
-    for (const l of v.labels) { const s = toScreen(v, l.at, center, deg); Tf(l.box, { x: s.x, y: s.y + l.below }); }
+    for (const l of v.labels) {
+      const a = l.room ? quant(l.room.shown) : 1;
+      Show(l.box, a > 0); if (a <= 0) continue;
+      Opacity(l.box, a);
+      const s = toScreen(v, l.at, center, deg); Tf(l.box, { x: s.x, y: s.y + l.below });
+    }
+    for (const b of v.blips) { if (!b.item) continue; const s = toScreen(v, b.at, center, deg); Tf(b.box, { x: s.x, y: s.y }); }
     const taken = v.follow ? [{ x: center.x - 18, y: center.y - 18, w: 36, h: 36 }] : [];
     v.pinned.forEach((s, i) => {
       const p = worldPos(s.o), sc = toScreen(v, { x: (p.x - v.drawn.minX + .5) * v.cell, y: (v.drawn.maxZ - p.z + .5) * v.cell }, center, deg), pin = v.pins[i];
@@ -1000,6 +1123,16 @@
     });
   }
 
+  const quant = x => Math.round(x * FOG_STEP) / FOG_STEP;
+  // Jak FadeFog: jasność dojeżdża do celu, kafelek rośnie z .8 do 1, więc pokój wyłania się z mgły.
+  function fadeFog(f, k) {
+    f.shown = Math.abs(f.goal - f.shown) < .01 ? f.goal : lerp(f.shown, f.goal, k);
+    const q = quant(f.shown);
+    Show(f.e, q > 0); if (q <= 0) return;
+    Opacity(f.e, q);
+    if (f.tile) Tf(f.e, { s: .8 + .2 * q });
+  }
+
   function mapHover(v, x, y) {
     if (!v.drawn) return;
     let c = null;
@@ -1017,8 +1150,95 @@
   function updateTip(v) {
     const inside = v.seen.filter(s => s.room === v.hovered).map(s => short(s.o.nick));
     if (round.zone === v.shownZone && roomOf(round) === v.hovered) inside.unshift('TY');
+    if (goal(v, v.hovered) <= 0) { Set(v.tipTitle, 'NIEZNANE'); Set(v.tipLine, `POZA ZASIĘGIEM  ·  TIER ${simTier()}`); return; }
     Set(v.tipTitle, roomTitle(v.hovered));
     Set(v.tipLine, !inside.length ? (round.visited.has(v.hovered) ? 'ODKRYTE  ·  PUSTO' : 'NIEODKRYTE') : inside.slice(0, 3).join(', ') + (inside.length > 3 ? ` +${inside.length - 3}` : ''));
+  }
+
+
+  // ======= USTAWIENIA (MenuView.Settings.cs) =======
+  function buildSettings(v) {
+    v.settingsGroup = Abs(v.content, 0, 0, 100, 100);
+    Caption(Abs(v.settingsGroup, 4, 13.2, 46, 3.2), 'TIER MINIMAPY', v.accent, 80);
+    const card = Fill(Abs(v.settingsGroup, 4, 17.6, 46, 15.4), PANEL, 1, PANEL_LINE, 6);
+    Fill(Abs(card, 0, 0, 30, 0), v.accent).style.height = '3px';
+    Object.assign(card.style, { flexDirection: 'column', justifyContent: 'center', padding: '0 28px' });
+    const head = Row(add(card));
+    v.tierBig = Txt(head, '', 50, v.accent, 'RobotoBold');
+    v.tierName = Txt(head, '', 24, WHITE, 'RobotoMonoBold', 3); v.tierName.style.marginLeft = '22px';
+    const strip = Row(add(card)); Object.assign(strip.style, { height: '8px', marginTop: '12px' });
+    v.tierParts = [];
+    for (let i = 0; i < 5; i++) { const p = Fill(add(strip), TRACK, 0, null, 2); Object.assign(p.style, { flexGrow: 1, height: '100%', marginRight: i < 4 ? '6px' : '0' }); v.tierParts.push(p); }
+    v.tierNext = Txt(card, '', 14, MUTED, 'RobotoMonoMedium', 1); v.tierNext.style.marginTop = '12px';
+    v.ladder = TIER_NAMES.map((n, i) => {
+      const box = Fill(Abs(v.settingsGroup, 4, 35.2 + i * 10.2, 46, 9.4), PANEL, 1, PANEL_LINE, 6);
+      Object.assign(box.style, { flexDirection: 'column', justifyContent: 'center', padding: '0 26px 0 30px' });
+      const stripe = Fill(Abs(box, 0, 0, 0, 100), TRACK); stripe.style.width = '5px';
+      const line = Row(add(box), 'space-between');
+      const name = Txt(line, `T${i + 1}   ${n}`, 19, WHITE, 'RobotoBold', 1), need = Txt(line, '', 13, MUTED, 'RobotoMonoBold', 2);
+      Txt(box, TIER_PERKS[i], 13, MUTED, 'RobotoMonoMedium').style.marginTop = '6px';
+      return { box, stripe, name, need };
+    });
+    Caption(Abs(v.settingsGroup, 53, 13.2, 43, 3.2), 'USTAWIENIA MINIMAPY', v.accent, 80);
+    v.toggleRows = TOGGLES.map(([, name, note], i) => {
+      const y = 17.6 + i * 9.2;
+      const b = { area: { x: 53, y, w: 43, h: 8.4 }, kind: 'normal', state: -1, run: () => flip(v, i) };
+      b.box = Fill(Abs(v.settingsGroup, 53, y, 43, 8.4), PANEL, 1, PANEL_LINE, 6);
+      b.fill = Fill(Abs(b.box, 0, 0, 0, 100), v.accent);
+      const text = Abs(b.box, 0, 0, 70, 100);
+      Object.assign(text.style, { flexDirection: 'column', justifyContent: 'center', paddingLeft: '26px' });
+      b.label = Txt(text, name, 18, WHITE, 'RobotoMonoBold', 1);
+      b.sub = Txt(text, note, 13, MUTED, 'RobotoMedium'); b.sub.style.marginTop = '5px';
+      const right = Row(Abs(b.box, 55, 0, 45, 100), 'flex-end'); right.style.paddingRight = '24px';
+      b.arrow = Txt(right, '', 13, MUTED, 'RobotoMonoBold', 2); b.arrow.style.marginRight = '16px';
+      const track = Fill(add(right), TRACK, 0, null, 13); Object.assign(track.style, { width: '52px', height: '26px', flexShrink: 0 });
+      const knob = Fill(Px(track, 3, 3, 20, 20), WHITE, 2, DARK, 10);
+      return { b, track, knob };
+    });
+    Txt(Abs(v.settingsGroup, 53, 82.6, 43, 3), 'Zapisuje się w profilu  ·  tier rośnie z poziomem  ·  widz widzi całą mapę', 14, MUTED, 'RobotoMonoMedium');
+    Show(v.settingsGroup, false);
+  }
+  const isToggleOn = (v, b) => v.screen === SETTINGS && v.toggleRows.some((t, i) => t.b === b && toggleValue(i) && simTier() >= TOGGLES[i][3]);
+  function flip(v, i) {
+    if (simTier() < TOGGLES[i][3]) return;
+    const [k, , , , def] = TOGGLES[i], now = !toggleValue(i);
+    if (now === def) delete prefs[k]; else prefs[k] = now;
+    v.toggleRows[i].b.state = -1;
+    paint(v); refreshSettings(v);
+  }
+  function introSettings(v) {
+    v.ladder.forEach(({ box }, i) => { Opacity(box, 0); tween(v, box, v.clock + .05 + i * .045, .28, k => { Opacity(box, k); Tf(box, { x: -24 * (1 - k) }); }, 'out3'); });
+    v.toggleRows.forEach(({ b }, i) => { Opacity(b.box, 0); tween(v, b.box, v.clock + .08 + i * .04, .28, k => { Opacity(b.box, k); Tf(b.box, { x: 24 * (1 - k) }); }, 'out3'); });
+  }
+  function refreshSettings(v) {
+    const t = simTier();
+    if (t !== v.baseTier) { v.baseTier = t; updateActive(v); }
+    const level = Math.max(TIER_LEVELS[t - 1], Math.min(me.level, (TIER_LEVELS[t] || 999) - 1));
+    Set(v.tierBig, `TIER ${t}`); Set(v.tierName, TIER_NAMES[t - 1]);
+    v.tierParts.forEach((p, i) => Color(p, i < t ? v.accent : TRACK));
+    Set(v.tierNext, t < 5 ? `NASTĘPNY: T${t + 1} ${TIER_NAMES[t]}  ·  LVL ${TIER_LEVELS[t]}  ·  BRAKUJE ${Math.max(0, TIER_LEVELS[t] - level)} POZ.` : 'MAKSYMALNY TIER  ·  WIDZISZ CAŁĄ MAPĘ');
+    v.ladder.forEach(({ box, stripe, name, need }, i) => {
+      const open = i < t, current = i === t - 1;
+      box.style.borderColor = css(current ? v.accent : PANEL_LINE);
+      Color(stripe, current ? v.accent : open ? alpha(v.accent, .45) : TRACK);
+      Ink(name, current ? v.accent : open ? WHITE : MUTED);
+      Set(need, current ? 'AKTUALNY' : open ? 'ODBLOKOWANY' : `LVL ${TIER_LEVELS[i]}`);
+      Ink(need, current ? v.accent : open ? MUTED : GOLD);
+    });
+    v.toggleRows.forEach(({ b, track, knob }, i) => {
+      const locked = t < TOGGLES[i][3], on = toggleValue(i) && !locked;
+      Set(b.arrow, locked ? `OD TIER ${TOGGLES[i][3]}` : on ? 'WŁ' : 'WYŁ');
+      Show(track, !locked); Color(track, on ? v.accent : TRACK);
+      if (knob.on !== on) {
+        if (knob.on === undefined) Tf(knob, { x: on ? 26 : 0 });
+        else tween(v, knob, v.clock, .18, k => Tf(knob, { x: on ? 26 * k : 26 * (1 - k) }), 'out3');
+        knob.on = on;
+      }
+      if (!locked) return;
+      b.state = -1;
+      b.box.style.background = css(PANEL); b.box.style.borderColor = css(PANEL_LINE);
+      Ink(b.label, MUTED); Ink(b.sub, TRACK); Ink(b.arrow, GOLD);
+    });
   }
   // ======= Symulacja serwera: wejście, odliczanie, start rundy =======
   const overlay = document.getElementById('overlay');
@@ -1133,6 +1353,7 @@
   document.getElementById('replay').addEventListener('click', () => newLobby());
   document.getElementById('roundBtn').addEventListener('click', () => openRound());
   document.getElementById('players').addEventListener('input', e => { setLobby(Math.max(1, Math.min(25, +e.target.value || 1))); if (view) refresh(view); });
+  document.getElementById('tier').addEventListener('change', () => { if (view) { refresh(view); if (view.screen !== SETTINGS) updateActive(view); } });
   document.getElementById('locked').addEventListener('change', e => { locked = e.target.checked; if (view) refresh(view); });
   document.getElementById('full').addEventListener('click', async () => {
     if (document.fullscreenElement || screen.classList.contains('fake-full')) {

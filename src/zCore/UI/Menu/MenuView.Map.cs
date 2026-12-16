@@ -3,6 +3,7 @@ using System.Linq;
 using CustomPlayerEffects;
 using DisplayKit.Elements;
 using DisplayKit.Enums;
+using Exiled.API.Features.Pickups;
 using MapGeneration;
 using PlayerRoles;
 using UnityEngine;
@@ -16,13 +17,16 @@ namespace zCore.Features
     /// Zakładka MINIMAPA w stylu GTA: plan strefy wycentrowany na graczu i obracany z kamerą (kierunek patrzenia zawsze w górę),
     /// małe znaczniki graczy z krótką plakietką. Obrót robi jeden element (cały plan), znaczniki i podpisy leżą nad nim prosto
     /// i są przeliczane tą samą macierzą. Ruch jest wygładzany co klatkę, a każda wartość wysyła się tylko przy zmianie.
+    /// Tier gracza (<see cref="Minimap.Tier(Plugin, Player)"/>) decyduje, ile pokoi widać przez mgłę i kogo/co widać na planie.
     /// </summary>
     internal sealed partial class MenuView
     {
         // Okno mapy w pikselach ekranu 1920×1080: x 4%, y 13%, 62% × 74%. Gracz stoi trochę poniżej środka, jak w GTA.
         private const float MapLeft = 76.8f, MapTop = 140.4f, MapWidth = 1190.4f, MapHeight = 799.2f, MapHead = 58f, MapFoot = 52f;
         private const float FollowCell = 116f, Smooth = 12f;
-        private const int TilePool = 100, LinkPool = 160, LabelPool = 24, PinPool = 16, ListRows = 10, ProgressSegments = 20;
+        private const int TilePool = 100, LinkPool = 160, LabelPool = 24, PinPool = 16, ItemPool = 40, ListRows = 10, ProgressSegments = 20;
+        // Mgła: pokój w zasięgu 1, zapamiętany przygaszony, reszta znika. Krok .04 = najwyżej 25 wysyłek na pełne przejście.
+        private const float Memory = .3f, FogSpeed = 7f, FogStep = 25f;
         private static readonly Color Ground = Hex("#081016"), Floor = Hex("#1c2c37"), FloorLit = Hex("#35576d"), TagBack = Hex("#050b10", .9f),
             Enemy = Hex("#ff4848"), Ally = Hex("#f4f7f9"), Strip = Hex("#050b10", .82f);
 
@@ -42,16 +46,39 @@ namespace zCore.Features
             public bool Enemy;
         }
 
-        private DisplayElement mapGroup, viewport, world, plan, overlay, me, mePulse, north, tip;
-        private DisplayText mapZone, allyCount, enemyCount, roomCount, roomBig, roomSub, listNote, progressValue, tipTitle, tipLine;
+        /// <summary>Kafelek albo łącznik planu z własną jasnością we mgle.</summary>
+        private sealed class Fog
+        {
+            public DisplayElement Box;
+            public RoomIdentifier A, B;
+            public bool Important, Tile;
+            public float Shown, Goal;
+        }
+
+        private sealed class Blip
+        {
+            public DisplayElement Box, Dot, Pill;
+            public DisplayText Name;
+            public Pickup Item;
+            public Vector2 At;
+        }
+
+        private DisplayElement mapGroup, viewport, fogNote, world, plan, overlay, me, mePulse, north, tip;
+        private DisplayText mapZone, tierChip, allyCount, enemyCount, roomCount, roomBig, roomSub, listNote, progressValue, tipTitle, tipLine;
         private readonly List<DisplayElement> tilePool = new(), linkPool = new(), progressParts = new();
         private readonly List<(DisplayElement Box, DisplayText Text)> labelPool = new();
-        private readonly List<(DisplayElement Box, Vector2 At, float Below)> drawnLabels = new();
+        private readonly List<(DisplayElement Box, Vector2 At, float Below, Fog Room)> drawnLabels = new();
         private readonly List<Pin> pins = new();
         private readonly List<(DisplayElement Row, DisplayElement Chip, DisplayText Nick, DisplayText Role)> playerRows = new();
         private readonly List<Btn> zoneButtons = new();
-        private readonly List<(DisplayElement Tile, RoomIdentifier Room, bool Important)> drawnTiles = new();
-        private readonly List<(DisplayElement Link, RoomIdentifier A, RoomIdentifier B)> drawnLinks = new();
+        private readonly List<Fog> drawnTiles = new(), drawnLinks = new();
+        private readonly Dictionary<RoomIdentifier, Fog> tileOf = new();
+        private readonly HashSet<RoomIdentifier> sight = new();
+        private readonly List<Blip> blips = new();
+        private readonly List<(Pickup Item, bool Valuable, Vector3 Position)> items = new();
+        private int tier = 1;
+        private RoomIdentifier sightFrom;
+        private int sightTier;
         private readonly List<Seen> seen = new(), pinned = new();
         private readonly List<Rect> taken = new();
         private static readonly int[] Slots = { 0, 1, -1, 2, -2 };
@@ -78,6 +105,10 @@ namespace zCore.Features
             for (int i = 0; i < LinkPool; i++) linkPool.Add(Hidden(Fill(Px(plan, 0, 0, 0, 0), Floor)));
             for (int i = 0; i < TilePool; i++) tilePool.Add(Hidden(Fill(Px(plan, 0, 0, 0, 0), Floor, 2, Clear, 5)));
 
+            fogNote = Hidden(Center(Px(viewport, 0, MapHead, MapWidth, MapHeight - MapHead - MapFoot)));
+            Txt(fogNote, "NIEZBADANE", 26, Muted, FontType.RobotoMonoBold, 8);
+            Txt(fogNote, "Plan pojawi się, gdy tu dotrzesz", 14, Muted, FontType.RobotoMedium).Spacing.MarginTop = 10f;
+
             // Nad planem, bez obrotu: podpisy, gracze, strzałka, kierunek północy.
             overlay = Px(viewport, 0, 0, MapWidth, MapHeight);
             for (int i = 0; i < LabelPool; i++)
@@ -85,6 +116,7 @@ namespace zCore.Features
                 var box = Hidden(Center(Fill(Px(overlay, 0, 0, 100, 20), TagBack, 1, Hex("#f2b84b", .45f), 3)));
                 labelPool.Add((box, Txt(box, "", 11, Gold, FontType.RobotoMonoBold, 1)));
             }
+            for (int i = 0; i < ItemPool; i++) blips.Add(BuildBlip());
             for (int i = 0; i < PinPool; i++) pins.Add(BuildPin());
 
             me = Px(overlay, Middle.x, Middle.y, 0, 0);
@@ -100,7 +132,14 @@ namespace zCore.Features
             var head = Row(Fill(Px(viewport, 0, 0, MapWidth, MapHead), Strip), Justify.SpaceBetween);
             head.Spacing.PaddingLeft = 28f;
             head.Spacing.PaddingRight = 28f;
-            mapZone = Txt(head, "", 14, Soft, FontType.RobotoMonoBold, 3);
+            var left = Row(head.AddElement());
+            var tierBox = Center(Fill(left.AddElement(), Tint(.16f), 1, accent, 4));
+            tierBox.Spacing.PaddingLeft = 10f;
+            tierBox.Spacing.PaddingRight = 10f;
+            tierBox.Size.Height = 26f;
+            tierBox.Spacing.MarginRight = 16f;
+            tierChip = Txt(tierBox, "", 12, accent, FontType.RobotoMonoBold, 2);
+            mapZone = Txt(left, "", 14, Soft, FontType.RobotoMonoBold, 3);
             var counts = Row(head.AddElement());
             allyCount = Counter(counts, Ally, Soft);
             enemyCount = Counter(counts, Enemy, Enemy);
@@ -112,6 +151,7 @@ namespace zCore.Features
             Legend(foot, Muted, Enemy, 7, "WRÓG");
             Legend(foot, Floor, Gold, 3, "WAŻNE");
             Legend(foot, FloorLit, Clear, 3, "ODKRYTE");
+            Legend(foot, Minimap.ItemColor(InventorySystem.Items.ItemCategory.Keycard), Dark, 3, "PRZEDMIOT");
             foreach (var (x, y) in new[] { (0f, 0f), (1f, 0f), (0f, 1f), (1f, 1f) })
             {
                 Fill(Px(viewport, x * (MapWidth - 30) + 4, y * (MapHeight - 7) + 2 + (y > 0 ? 0 : 2), 26, 3), accent);
@@ -226,6 +266,16 @@ namespace zCore.Features
             return p;
         }
 
+        /// <summary>Przedmiot: kwadracik w kolorze kategorii, wartościowy dostaje złotą obwódkę i nazwę.</summary>
+        private Blip BuildBlip()
+        {
+            var b = new Blip { Box = Hidden(Px(overlay, 0, 0, 0, 0)) };
+            b.Dot = Turn(Fill(Px(b.Box, -5, -5, 10, 10), Muted, 2, Dark, 2), 45);
+            b.Pill = Hidden(Center(Fill(Px(b.Box, 12, -10, 80, 20), TagBack, 1, Hex("#f2b84b", .5f), 3)));
+            b.Name = Txt(b.Pill, "", 10, Gold, FontType.RobotoMonoBold, 1);
+            return b;
+        }
+
         private DisplayElement Hidden(DisplayElement e)
         {
             Show(e, false);
@@ -240,11 +290,14 @@ namespace zCore.Features
 
         private void ShowZone(FacilityZone zone)
         {
+            if (tier < 2 && zone != PlayerZone()) return;
             shownZone = zone;
             followZone = zone == PlayerZone();
             Paint();
             RefreshMap();
         }
+
+        private bool ZoneOpen(int index) => tier >= 2 || Minimap.Zones[index] == PlayerZone();
 
         private RoomIdentifier PlayerRoom() => Player.IsAlive ? Player.CurrentRoom?.Identifier : null;
 
@@ -256,7 +309,12 @@ namespace zCore.Features
 
         private static float TagWidth(string nick, string role) => Mathf.Round(25 + Mathf.Max(nick.Length * 7.6f, role.Length * 6.6f) + 10);
 
-        /// <summary>Kogo widać: sojuszników zawsze, wrogów gdy pozwala konfiguracja, widz widzi wszystkich. Bez SCP-079 i niewidzialnych.</summary>
+        private bool EnemiesShown => plugin.Config.MinimapShowEnemies && Opt(OptEnemies);
+
+        /// <summary>
+        /// Kogo widać zależnie od tieru: T2 sojuszników w zasięgu, T3 wszystkich sojuszników, T4 też wrogów w zasięgu, T5 wszystkich.
+        /// Widz widzi wszystkich. Nigdy SCP-079 ani niewidzialnych.
+        /// </summary>
         private void CollectSeen()
         {
             seen.Clear();
@@ -266,17 +324,46 @@ namespace zCore.Features
                 if (p == Player || !p.IsAlive || p.IsNPC || p.Role.Type is RoleTypeId.Scp079 or RoleTypeId.Overwatch || p.IsEffectActive<Invisible>()) continue;
                 var room = p.CurrentRoom?.Identifier;
                 if (room == null) continue;
-                bool enemy = !spectator && p.Role.Side != Player.Role.Side;
-                if (enemy && !plugin.Config.MinimapShowEnemies) continue;
-                seen.Add(new Seen { Player = p, Room = room, Enemy = enemy });
+                bool enemy = !spectator && p.Role.Side != Player.Role.Side, near = sight.Contains(room);
+                bool shown = spectator || (enemy
+                    ? EnemiesShown && (tier >= 5 || near)
+                    : Opt(OptAllies) && (tier >= 3 || near));
+                if (shown) seen.Add(new Seen { Player = p, Room = room, Enemy = enemy });
             }
         }
+
+        /// <summary>Leżące przedmioty w pokazywanej strefie: od T3 w zasięgu, T5 wszystkie. Pokój z siatki gry, bez kosztownego Pickup.Room.</summary>
+        private void CollectItems()
+        {
+            items.Clear();
+            if (!Opt(OptItems)) return;
+            bool onlyValuable = Opt(OptValuable);
+            var valuable = plugin.Config.MinimapValuableItems;
+            foreach (var pickup in Pickup.List)
+            {
+                if (pickup == null || !pickup.IsSpawned) continue;
+                var position = pickup.Position;
+                if (!position.TryGetRoom(out var room) || room.Zone != shownZone || (tier < 5 && !sight.Contains(room))) continue;
+                bool rare = valuable.Contains(pickup.Type);
+                if (onlyValuable && !rare) continue;
+                items.Add((pickup, rare, position));
+            }
+            var from = Player.Position;
+            items.Sort((a, b) => a.Valuable != b.Valuable ? (a.Valuable ? -1 : 1) : (a.Position - from).sqrMagnitude.CompareTo((b.Position - from).sqrMagnitude));
+        }
+
+        /// <summary>Jasność pokoju we mgle: w zasięgu 1, odwiedzony (z pamięcią) przygaszony, reszta 0.</summary>
+        private float Goal(RoomIdentifier room) =>
+            tier >= 5 || sight.Contains(room) ? 1 : Opt(OptMemory) && Minimap.Visited(Player, room) ? Memory : 0;
 
         /// <summary>Dwa razy na sekundę: strefa, kolory planu, kto jest widoczny, prawa kolumna.</summary>
         private void RefreshMap()
         {
             var here = PlayerRoom();
             var zone = here?.Zone ?? FacilityZone.None;
+            tier = Minimap.Tier(plugin, Player);
+            LoadToggles();
+            if (tier < 2) followZone = true;
             if (followZone && Minimap.Zones.Contains(zone) && zone != shownZone)
             {
                 shownZone = zone;
@@ -287,16 +374,34 @@ namespace zCore.Features
             float wanted = follow ? FollowCell : Minimap.Fit(layout.Columns, layout.Rows, MapWidth, MapHeight - MapHead - MapFoot, 50, 80).Cell;
             if (layout != drawn || wanted != drawnAt || drawnTiles.Count == 0) Draw(layout, wanted);
 
-            foreach (var (tile, room, important) in drawnTiles)
+            // Zasięg liczony od pokoju gracza w jego strefie, tylko gdy zmienił się pokój albo tier.
+            if (here != sightFrom || tier != sightTier || sight.Count == 0)
             {
-                bool mine = room == here, lit = Minimap.Visited(Player, room);
-                Tone(tile, mine ? Tint(.45f) : lit ? FloorLit : Floor);
-                Edge(tile, mine ? accent : important ? Gold : Clear);
+                sightFrom = here;
+                sightTier = tier;
+                if (here != null && Minimap.Zones.Contains(zone)) Minimap.Reach(Minimap.Get(zone), here, Minimap.TierReach[tier - 1], sight);
+                else sight.Clear();
             }
-            foreach (var (link, a, b) in drawnLinks)
-                Tone(link, Minimap.Visited(Player, a) && Minimap.Visited(Player, b) ? FloorLit : Floor);
+
+            foreach (var t in drawnTiles)
+            {
+                bool mine = t.A == here, lit = Minimap.Visited(Player, t.A);
+                t.Goal = Goal(t.A);
+                Tone(t.Box, mine ? Tint(.45f) : lit ? FloorLit : Floor);
+                Edge(t.Box, mine ? accent : t.Important ? Gold : Clear);
+            }
+            foreach (var l in drawnLinks)
+            {
+                l.Goal = Mathf.Min(tileOf.TryGetValue(l.A, out var a) ? a.Goal : 0, tileOf.TryGetValue(l.B, out var b) ? b.Goal : 0);
+                Tone(l.Box, Minimap.Visited(Player, l.A) && Minimap.Visited(Player, l.B) ? FloorLit : Floor);
+            }
+
+            bool blind = !drawnTiles.Any(t => t.Goal > 0);
+            if (Changed((fogNote, "on"), blind ? 1 : 0) && blind) Animate(fogNote, clock, .4f, k => Display(fogNote, k), true);
+            Show(fogNote, blind);
 
             CollectSeen();
+            CollectItems();
             var inZone = seen.Where(s => s.Room.Zone == shownZone).OrderBy(s => s.Enemy).ThenBy(s => s.Player.Nickname).ToList();
             int allies = inZone.Count(s => !s.Enemy), enemies = inZone.Count - allies;
 
@@ -305,7 +410,12 @@ namespace zCore.Features
             {
                 var pin = pins[i];
                 bool used = i < inZone.Count;
-                if (!used || pinned.Count <= i || pinned[i].Player != inZone[i].Player) pin.Placed = false;
+                if (!used || pinned.Count <= i || pinned[i].Player != inZone[i].Player)
+                {
+                    pin.Placed = false;
+                    var box = pin.Box;
+                    if (used) Animate(box, clock, .2f, k => Display(box, k), true);
+                }
                 Show(pin.Box, used);
                 if (!used) continue;
                 var s = inZone[i];
@@ -322,11 +432,36 @@ namespace zCore.Features
                 Ink(pin.Role, s.Enemy ? Enemy : color);
                 Tone(pin.Bar, color);
                 Edge(pin.Tag, s.Enemy ? Alpha(Enemy, .6f) : Alpha(color, .35f));
+                Show(pin.Tag, Opt(OptNicks));
                 pin.Width = TagWidth(nick, role);
                 if (Changed((pin.Tag, "tw"), pin.Width)) pin.Tag.Size.Width = pin.Width;
             }
             pinned.Clear();
             pinned.AddRange(inZone.Take(pins.Count));
+
+            for (int i = 0; i < blips.Count; i++)
+            {
+                var blip = blips[i];
+                bool used = i < items.Count;
+                Show(blip.Box, used);
+                if (!used) { blip.Item = null; continue; }
+                var (item, rare, position) = items[i];
+                blip.At = ToPlan(position);
+                if (blip.Item != item)
+                {
+                    blip.Item = item;
+                    var box = blip.Box;
+                    Animate(box, clock, .25f, k => Display(box, k), true);
+                }
+                Tone(blip.Dot, Minimap.ItemColor(item.Category));
+                Edge(blip.Dot, rare ? Gold : Dark);
+                Show(blip.Pill, rare && Opt(OptNicks));
+                if (!rare) continue;
+                string name = Minimap.ItemName(item.Type);
+                Set(blip.Name, name);
+                float width = Mathf.Round(14 + name.Length * 6.4f);
+                if (Changed((blip.Pill, "w"), width)) blip.Pill.Size.Width = width;
+            }
 
             for (int i = 0; i < playerRows.Count; i++)
             {
@@ -337,7 +472,7 @@ namespace zCore.Features
                 Show(chip, inZone.Count > 0);
                 if (inZone.Count == 0)
                 {
-                    Set(nick, "Nikogo nie widać w tej strefie");
+                    Set(nick, tier < 2 && Player.IsAlive ? "Radar graczy od TIER 2" : "Nikogo nie widać w zasięgu");
                     Ink(nick, Muted);
                     Set(role, "");
                     continue;
@@ -353,8 +488,9 @@ namespace zCore.Features
 
             int visited = Minimap.VisitedCount(Player, layout), total = layout.Anchors.Count;
             Set(mapZone, Minimap.ZoneLong(shownZone));
-            Set(allyCount, $"{allies}");
-            Set(enemyCount, plugin.Config.MinimapShowEnemies || !Player.IsAlive ? $"{enemies}" : "-");
+            Set(tierChip, $"T{tier}  {Minimap.TierNames[tier - 1]}");
+            Set(allyCount, tier >= 2 || !Player.IsAlive ? $"{allies}" : "-");
+            Set(enemyCount, !Player.IsAlive || (tier >= 4 && EnemiesShown) ? $"{enemies}" : "-");
             Set(roomCount, $"{total} POMIESZCZEŃ");
             Set(listNote, inZone.Count > ListRows ? $"{inZone.Count}  ·  +{inZone.Count - ListRows}" : inZone.Count.ToString());
             Set(roomBig, !Player.IsAlive ? "OBSERWUJESZ" : here != null ? Minimap.Title(here) : "-");
@@ -365,6 +501,8 @@ namespace zCore.Features
             for (int i = 0; i < zoneButtons.Count; i++)
             {
                 var z = Minimap.Zones[i];
+                bool open = ZoneOpen(i);
+                if (Changed((zoneButtons[i].Box, "open"), open ? 1 : 0)) { Show(zoneButtons[i].Box, open); UpdateActive(); }
                 int count = seen.Count(s => s.Room.Zone == z) + (zone == z ? 1 : 0);
                 Set(zoneButtons[i].Label, count > 0 ? $"{Minimap.ZoneName(z)}  {count}" : Minimap.ZoneName(z));
             }
@@ -379,6 +517,7 @@ namespace zCore.Features
             drawnTiles.Clear();
             drawnLinks.Clear();
             drawnLabels.Clear();
+            tileOf.Clear();
             snap = true;
             float room = cell * .5f, big = cell * .72f, arm = cell * .3f;
 
@@ -389,10 +528,9 @@ namespace zCore.Features
                 var start = PlanCell(a);
                 var end = PlanCell(b);
                 var link = linkPool[i++];
-                Show(link, true);
                 if (a.y == b.y) PlacePx(link, Mathf.Min(start.x, end.x), start.y - arm / 2, Mathf.Abs(end.x - start.x), arm);
                 else PlacePx(link, start.x - arm / 2, Mathf.Min(start.y, end.y), arm, Mathf.Abs(end.y - start.y));
-                drawnLinks.Add((link, layout.Cells[a], layout.Cells[b]));
+                drawnLinks.Add(new Fog { Box = link, A = layout.Cells[a], B = layout.Cells[b] });
             }
             for (; i < linkPool.Count; i++) Show(linkPool[i], false);
 
@@ -404,9 +542,11 @@ namespace zCore.Features
                 bool important = Minimap.Label(pair.Value.Name) != null;
                 float side = important ? big : room;
                 var box = tilePool[i++];
-                Show(box, true);
                 PlacePx(box, center.x - side / 2, center.y - side / 2, side, side);
-                drawnTiles.Add((box, pair.Value, important));
+                var fog = new Fog { Box = box, A = pair.Value, Important = important, Tile = true };
+                drawnTiles.Add(fog);
+                tileOf[pair.Value] = fog; // pokój na kilku polach: wszystkie pola mają tę samą jasność, wystarczy jedno
+
             }
             for (; i < tilePool.Count; i++) Show(tilePool[i], false);
 
@@ -417,18 +557,16 @@ namespace zCore.Features
                 if (label == null || i >= labelPool.Count) continue;
                 var (box, text) = labelPool[i++];
                 float width = 14 + label.Length * 7.6f;
-                Show(box, true);
                 PlacePx(box, -width / 2, 0, width, 20);
                 Set(text, label);
-                drawnLabels.Add((box, PlanCell(pair.Value), big / 2 + 6));
+                drawnLabels.Add((box, PlanCell(pair.Value), big / 2 + 6, tileOf.TryGetValue(pair.Key, out var owner) ? owner : null));
             }
             for (; i < labelPool.Count; i++) Show(labelPool[i].Box, false);
 
-            Animate(world, clock, .3f, k =>
-            {
-                Display(world, k);
-                Scale(world, .94f + .06f * k);
-            }, true);
+            // Nowy plan wyłania się z mgły: wszystko startuje od zera i dojeżdża do swojej jasności w MapFrame.
+            foreach (var f in drawnTiles) f.Shown = 0;
+            foreach (var f in drawnLinks) f.Shown = 0;
+            Animate(world, clock, .3f, k => Scale(world, .94f + .06f * k), true);
         }
 
         /// <summary>
@@ -440,10 +578,13 @@ namespace zCore.Features
             if (drawn == null) return;
             float dt = Mathf.Min(Time.deltaTime, .1f), k = snap ? 1 : 1 - Mathf.Exp(-Smooth * dt);
             bool camera = follow && Player.CameraTransform != null;
+            float fog = 1 - Mathf.Exp(-FogSpeed * dt);
+            foreach (var f in drawnTiles) FadeFog(f, fog);
+            foreach (var f in drawnLinks) FadeFog(f, fog);
             Vector2 center = follow ? Middle : Overview;
             Vector2 target = camera ? ToPlan(Player.Position) : new Vector2(drawn.Columns * cell / 2, drawn.Rows * cell / 2);
             float wantedYaw = 0;
-            if (camera)
+            if (camera && Opt(OptRotate))
             {
                 var f = Player.CameraTransform.forward;
                 wantedYaw = Mathf.Atan2(f.x, f.z) * Mathf.Rad2Deg;
@@ -468,10 +609,21 @@ namespace zCore.Features
             var spot = NorthEdge(center, Screen(mapFocus + new Vector2(0, -1), center, shown) - center);
             Shift(north, spot.x, spot.y);
 
-            foreach (var (box, at, below) in drawnLabels)
+            foreach (var (box, at, below, room) in drawnLabels)
             {
+                float alpha = room == null ? 1 : Quantize(room.Shown);
+                Show(box, alpha > 0);
+                if (alpha <= 0) continue;
+                Display(box, alpha);
                 var s = Screen(at, center, shown);
                 Shift(box, s.x, s.y + below);
+            }
+
+            foreach (var blip in blips)
+            {
+                if (blip.Item == null) continue;
+                var s = Screen(blip.At, center, shown);
+                Shift(blip.Box, s.x, s.y);
             }
 
             taken.Clear();
@@ -495,6 +647,19 @@ namespace zCore.Features
                 taken.Add(rect);
                 Shift(pin.Tag, rect.x - pin.Shown.x, rect.y - pin.Shown.y);
             }
+        }
+
+        private static float Quantize(float v) => Mathf.Round(v * FogStep) / FogStep;
+
+        /// <summary>Jasność dojeżdża do celu; kafelek przy tym rośnie z .8 do 1, więc pokój "wyłania się" z mgły. Wysyła tylko co krok .04.</summary>
+        private void FadeFog(Fog f, float k)
+        {
+            f.Shown = Mathf.Abs(f.Goal - f.Shown) < .01f ? f.Goal : Mathf.Lerp(f.Shown, f.Goal, k);
+            float q = Quantize(f.Shown);
+            Show(f.Box, q > 0);
+            if (q <= 0) return;
+            Display(f.Box, q);
+            if (f.Tile) Scale(f.Box, .8f + .2f * q);
         }
 
         /// <summary>Pierwsze wolne miejsce na plakietkę (prawo/lewo, wyżej/niżej), żeby nie zasłaniała znacznika ani innej plakietki.</summary>
@@ -556,6 +721,12 @@ namespace zCore.Features
         {
             var inside = seen.Where(s => s.Room == hovered).Select(s => Short(s.Player.Nickname)).ToList();
             if (PlayerRoom() == hovered) inside.Insert(0, "TY");
+            if (Goal(hovered) <= 0)
+            {
+                Set(tipTitle, "NIEZNANE");
+                Set(tipLine, $"POZA ZASIĘGIEM  ·  TIER {tier}");
+                return;
+            }
             Set(tipTitle, Minimap.Title(hovered));
             Set(tipLine, inside.Count == 0
                 ? (Minimap.Visited(Player, hovered) ? "ODKRYTE  ·  PUSTO" : "NIEODKRYTE")

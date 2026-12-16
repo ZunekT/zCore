@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Exiled.Events.EventArgs.Player;
 using MapGeneration;
+using InventorySystem.Items;
 using UnityEngine;
 using Player = Exiled.API.Features.Player;
 
@@ -25,6 +26,8 @@ namespace zCore.Features
             public readonly Dictionary<Vector2Int, RoomIdentifier> Cells = new();
             public readonly List<(Vector2Int A, Vector2Int B)> Links = new();
             public readonly Dictionary<RoomIdentifier, Vector2Int> Anchors = new();
+            /// <summary>Przejścia między pokojami (z Links), do liczenia zasięgu mgły.</summary>
+            public readonly Dictionary<RoomIdentifier, List<RoomIdentifier>> Neighbors = new();
             public int Columns => MaxX - MinX + 1;
             public int Rows => MaxZ - MinZ + 1;
         }
@@ -114,8 +117,105 @@ namespace zCore.Features
                     Link(best.A, best.B);
                 }
             }
+            foreach (var (a, b) in layout.Links)
+            {
+                RoomIdentifier ra = layout.Cells[a], rb = layout.Cells[b];
+                if (ra == rb) continue;
+                Neighbor(layout, ra, rb);
+                Neighbor(layout, rb, ra);
+            }
             return layout;
         }
+
+        private static void Neighbor(Layout layout, RoomIdentifier from, RoomIdentifier to)
+        {
+            if (!layout.Neighbors.TryGetValue(from, out var list)) layout.Neighbors[from] = list = new List<RoomIdentifier>();
+            if (!list.Contains(to)) list.Add(to);
+        }
+
+        /// <summary>Pokoje najwyżej <paramref name="steps"/> przejść od <paramref name="start"/> (BFS po grafie strefy), razem ze startem.</summary>
+        public static void Reach(Layout layout, RoomIdentifier start, int steps, HashSet<RoomIdentifier> result)
+        {
+            result.Clear();
+            if (start == null || !layout.Anchors.ContainsKey(start)) return;
+            result.Add(start);
+            var ring = new List<RoomIdentifier> { start };
+            for (int step = 0; step < steps && ring.Count > 0; step++)
+            {
+                var next = new List<RoomIdentifier>();
+                foreach (var room in ring)
+                    if (layout.Neighbors.TryGetValue(room, out var around))
+                        foreach (var other in around)
+                            if (result.Add(other)) next.Add(other);
+                ring = next;
+            }
+        }
+
+        // ---- tiery ----
+
+        public const int MaxTier = 5;
+        public static readonly string[] TierNames = { "ZWIAD", "KARTOGRAF", "TROPICIEL", "ŁOWCA", "OMNI" };
+        /// <summary>Ile przejść od gracza widać (tier 5 widzi całą mapę).</summary>
+        public static readonly int[] TierReach = { 2, 3, 4, 6, int.MaxValue };
+        public static readonly string[] TierPerks =
+        {
+            "2 pokoje w każdą stronę  ·  tylko twoja strefa",
+            "3 pokoje  ·  pamięć odwiedzonych  ·  sojusznicy w zasięgu  ·  inne strefy",
+            "4 pokoje  ·  sojusznicy w całej strefie  ·  przedmioty w zasięgu",
+            "6 pokoi  ·  wrogowie w zasięgu  ·  filtr wartościowych przedmiotów",
+            "cała mapa  ·  wszyscy gracze  ·  wszystkie przedmioty",
+        };
+
+        /// <summary>Tier z poziomu (liczba spełnionych progów, co najmniej 1). Widz dostaje pełną mapę.</summary>
+        public static int Tier(Plugin plugin, Player player)
+        {
+            if (!player.IsAlive) return MaxTier;
+            var profile = plugin.Profiles.Get(player);
+            return profile == null ? 1 : Tier(plugin, profile);
+        }
+
+        public static int Tier(Plugin plugin, Data.PlayerProfile profile)
+        {
+            int tier = 0;
+            foreach (int level in plugin.Config.MinimapTierLevels.Take(MaxTier))
+                if (plugin.Levels.MeetsLevel(profile, level)) tier++;
+            return Mathf.Clamp(tier, 1, MaxTier);
+        }
+
+        // ---- przedmioty ----
+
+        public static Color ItemColor(ItemCategory category) => category switch
+        {
+            ItemCategory.Keycard => new Color(.95f, .72f, .29f),
+            ItemCategory.Medical => new Color(.29f, .89f, .54f),
+            ItemCategory.Firearm or ItemCategory.SpecialWeapon => new Color(1f, .54f, .24f),
+            ItemCategory.Grenade => new Color(1f, .28f, .28f),
+            ItemCategory.SCPItem => new Color(.78f, .42f, 1f),
+            ItemCategory.Armor => new Color(.29f, .64f, 1f),
+            ItemCategory.Ammo => new Color(.54f, .59f, .63f),
+            _ => new Color(.8f, .84f, .87f),
+        };
+
+        public static string ItemName(ItemType type) => type switch
+        {
+            ItemType.MicroHID => "MICRO-HID",
+            ItemType.Jailbird => "JAILBIRD",
+            ItemType.ParticleDisruptor => "3-X DISRUPTOR",
+            ItemType.GunSCP127 => "SCP-127",
+            ItemType.AntiSCP207 => "ANTI SCP-207",
+            ItemType.GunE11SR => "E-11-SR",
+            ItemType.GunFRMG0 => "FR-MG-0",
+            ItemType.GunLogicer => "LOGICER",
+            ItemType.GunShotgun => "SHOTGUN",
+            ItemType.ArmorHeavy => "HEAVY ARMOR",
+            ItemType.KeycardO5 => "O5",
+            ItemType.KeycardFacilityManager => "FACILITY MANAGER",
+            ItemType.KeycardMTFCaptain => "MTF CAPTAIN",
+            ItemType.KeycardChaosInsurgency => "CHAOS CARD",
+            ItemType.KeycardContainmentEngineer => "ENGINEER CARD",
+            _ when type.ToString().StartsWith("SCP") => "SCP-" + type.ToString().Substring(3).ToUpperInvariant(),
+            _ => type.ToString().Replace("Gun", "").Replace("Keycard", "").ToUpperInvariant(),
+        };
 
         private static Vector2Int Flat(Vector3Int c) => new(c.x, c.z);
 
