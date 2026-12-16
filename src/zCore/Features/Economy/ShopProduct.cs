@@ -1,3 +1,4 @@
+using InventorySystem.Items;
 using Exiled.API.Enums;
 
 namespace zCore.Features

@@ -1,3 +1,4 @@
+using InventorySystem.Items;
 using System.Collections.Generic;
 using System.ComponentModel;
 using Exiled.API.Enums;
@@ -48,6 +49,9 @@ namespace zCore
         public int RepeatKillPercent { get; set; } = 40;
         public int BackupDays { get; set; } = 7;
         public bool TabletEnabled { get; set; } = true;
+        /// <summary>Menu lobby na DisplayKit (wymaga serwera z DisplayKit, obecnie gałąź public-beta).</summary>
+        public bool MenuEnabled { get; set; } = true;
+        public string MenuTitle { get; set; } = "zCORE";
         public bool TabletPointerEnabled { get; set; } = true;
         public List<string> TabletBlockedWords { get; set; } = new();
         public float TabletDistance { get; set; } = .66f;

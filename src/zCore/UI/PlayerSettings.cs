@@ -78,14 +78,17 @@ namespace zCore
                 for (int i = 0; i < parts.Length; i++)
                     list.Add(new SSTwoButtonsSetting(PartsId + i, parts[i], "Włącz", "Wyłącz", false));
             }
-            if (config.TabletEnabled)
+            if (config.TabletEnabled || config.MenuEnabled)
             {
-                list.Add(new SSGroupHeader(741319, "Tablet 3.0  /  .tablet"));
+                list.Add(new SSGroupHeader(741319, "Tablet 3.0  /  .tablet  •  menu lobby  /  .menu"));
                 var keys = new[] { UnityEngine.KeyCode.LeftArrow, UnityEngine.KeyCode.RightArrow, UnityEngine.KeyCode.UpArrow,
                     UnityEngine.KeyCode.DownArrow, UnityEngine.KeyCode.Return, UnityEngine.KeyCode.Backspace, UnityEngine.KeyCode.F6 };
                 string[] labels = { "Poprzednia kategoria", "Następna kategoria", "Wyżej", "Niżej", "Wybierz / potwierdź", "Wróć", "Ulubione" };
                 for (int i = 0; i < keys.Length; i++)
-                    list.Add(new SSKeybindSetting(TabletFirst + i, labels[i], keys[i], true, false, "Działa po wpisaniu .tablet"));
+                    list.Add(new SSKeybindSetting(TabletFirst + i, labels[i], keys[i], true, false, "Tablet (.tablet) i menu lobby (.menu)"));
+            }
+            if (config.TabletEnabled)
+            {
                 if (config.TabletPointerEnabled)
                     list.Add(new SSKeybindSetting(ClickId, "Tablet • Kliknij", UnityEngine.KeyCode.F7, true, false,
                         "Wskaż celownikiem przycisk na otwartym tablecie. Wybierz wolny klawisz."));
@@ -164,7 +167,7 @@ namespace zCore
             if (setting is SSButton && setting.SettingId == BuyId) Buy(player);
             if (!(setting is SSKeybindSetting key) || !key.SyncIsPressed) return;
             int index = key.SettingId - TabletFirst;
-            if (index >= 0 && index < Actions.Length)
+            if (index >= 0 && index < Actions.Length && !Plugin.Instance.Menu.Input(player, Actions[index]))
                 Plugin.Instance.Tablet.Input(player, Actions[index], out _);
 
             if (key.SettingId == ConfirmKeyId)

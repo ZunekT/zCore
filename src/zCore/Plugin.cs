@@ -70,6 +70,9 @@ namespace zCore
 
         public Hud Hud { get; private set; }
 
+        public LobbyMenu Menu { get; private set; }
+        private HarmonyLib.Harmony harmony;
+
         public SpeedBoost Speed { get; private set; }
 
         public PermanentUpgrades Upgrades { get; private set; }
@@ -127,6 +130,7 @@ namespace zCore
             Duels = new Duels(this);
             Tablet = new Tablet(this);
             Hud = new Hud(this);
+            Menu = new LobbyMenu(this);
 
             Levels.Earned += Pass.OnXpEarned;
             Levels.GetXpBonus = profile => Skills.GetBonus(profile, SkillEffect.Xp);
@@ -153,6 +157,13 @@ namespace zCore
             settings = new PlayerSettings(Config, Hacking.OnConfirmKeyPressed, Hacking.OnHackKeyPressed, Ultimates.OnKeyPressed);
             settings.Register();
 
+            if (Config.MenuEnabled)
+            {
+                harmony = new HarmonyLib.Harmony("zcore.menu");
+                harmony.CreateClassProcessor(typeof(MicroHidInputPatch)).Patch();
+                Menu.Register();
+            }
+
             base.OnEnabled();
             Banner.Show(this);
         }
@@ -161,6 +172,9 @@ namespace zCore
         {
             handlers?.Unregister();
             settings?.Unregister();
+            Menu?.Unregister();
+            harmony?.UnpatchAll(harmony.Id);
+            harmony = null;
             Hacking?.ResetRound();
             Tablet?.Reset();
             Hud?.HideAll();

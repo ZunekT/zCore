@@ -31,7 +31,14 @@ try
         panel.Contains("Potwierdź zakup") && !panel.Contains(c.Products[0].Name), "tablet pagination + quote");
     Check(Tablet.Layout(0, 0, 1, 0, Array.Empty<ShopProduct>(), _ => "", null).Contains("Brak produktów"),
         "empty tablet page");
-    Check(Directory.GetFiles(Path.Combine(root, "systems"), "*.yml").Length == 28, "28 config files");
+    float yaw = 0;
+    Check(Math.Abs(LobbyMenu.CursorAxis(ref yaw, 0, 50) - .5f) < 1e-4f && Math.Abs(LobbyMenu.CursorAxis(ref yaw, 25, 50) - 1) < 1e-4f &&
+        yaw == 0, "menu cursor center and edge");
+    Check(LobbyMenu.CursorAxis(ref yaw, 40, 50) == 1 && Math.Abs(yaw - 15) < 1e-3f &&
+        Math.Abs(LobbyMenu.CursorAxis(ref yaw, 30, 50) - .8f) < 1e-4f, "menu cursor follows past edge, returns at once");
+    yaw = 170;
+    Check(Math.Abs(LobbyMenu.CursorAxis(ref yaw, -170, 50) - .9f) < 1e-4f, "menu cursor wraps at 180");
+    Check(Directory.GetFiles(Path.Combine(root, "systems"), "*.yml").Length == 29, "29 config files");
     string economy = Path.Combine(root, "systems", "economy.yml");
     File.WriteAllText(economy, "reward_percent: 36\n");
     Load();

@@ -31,6 +31,7 @@ namespace zCore
             if (key.StartsWith("Pass") || key.StartsWith("BattlePass")) return "pass";
             if (key.StartsWith("Hud") || key.StartsWith("Summary") || key.StartsWith("Show")) return "hud";
             if (key.StartsWith("Mine")) return "mines";
+            if (key.StartsWith("Menu")) return "menu";
             if (key.Contains("Product") || key == "ShopMenu") return "shop";
             if (key.StartsWith("Hacking") || key.StartsWith("Tesla") || key.StartsWith("Elevator") || key.StartsWith("Lights")) return "hacking";
             if (key == "Specializations" || key == "Cosmetics") return key.ToLowerInvariant();
