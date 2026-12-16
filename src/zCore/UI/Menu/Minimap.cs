@@ -1,3 +1,4 @@
+using PlayerRoles;
 using System.Collections.Generic;
 using System.Linq;
 using Exiled.Events.EventArgs.Player;
@@ -184,6 +185,49 @@ namespace zCore.Features
             FacilityZone.Entrance => "ENTRANCE",
             FacilityZone.Surface => "SURFACE",
             _ => "-",
+        };
+
+        public static string ZoneLong(FacilityZone zone) => zone switch
+        {
+            FacilityZone.LightContainment => "LIGHT CONTAINMENT ZONE",
+            FacilityZone.HeavyContainment => "HEAVY CONTAINMENT ZONE",
+            FacilityZone.Entrance => "ENTRANCE ZONE",
+            FacilityZone.Surface => "SURFACE ZONE",
+            _ => "-",
+        };
+
+        /// <summary>Nazwa roli na plakietce gracza, jak w grze (po angielsku).</summary>
+        public static string RoleName(RoleTypeId role) => role switch
+        {
+            RoleTypeId.ClassD => "CLASS-D",
+            RoleTypeId.Scientist => "SCIENTIST",
+            RoleTypeId.FacilityGuard => "FACILITY GUARD",
+            RoleTypeId.NtfPrivate => "NTF PRIVATE",
+            RoleTypeId.NtfSergeant => "NTF SERGEANT",
+            RoleTypeId.NtfSpecialist => "NTF SPECIALIST",
+            RoleTypeId.NtfCaptain => "NTF CAPTAIN",
+            RoleTypeId.ChaosConscript => "CHAOS CONSCRIPT",
+            RoleTypeId.ChaosRifleman => "CHAOS RIFLEMAN",
+            RoleTypeId.ChaosMarauder => "CHAOS MARAUDER",
+            RoleTypeId.ChaosRepressor => "CHAOS REPRESSOR",
+            RoleTypeId.Scp0492 => "SCP-049-2",
+            RoleTypeId.Tutorial => "TUTORIAL",
+            _ when role.ToString().StartsWith("Scp") => "SCP-" + role.ToString().Substring(3),
+            _ => role.ToString().ToUpperInvariant(),
+        };
+
+        /// <summary>Krótki znak w kółku gracza.</summary>
+        public static string RoleGlyph(RoleTypeId role) => role switch
+        {
+            RoleTypeId.ClassD => "D",
+            RoleTypeId.Scientist => "S",
+            RoleTypeId.FacilityGuard => "G",
+            RoleTypeId.NtfPrivate or RoleTypeId.NtfSergeant or RoleTypeId.NtfSpecialist or RoleTypeId.NtfCaptain => "N",
+            RoleTypeId.ChaosConscript or RoleTypeId.ChaosRifleman or RoleTypeId.ChaosMarauder or RoleTypeId.ChaosRepressor => "CI",
+            RoleTypeId.Scp0492 => "Z",
+            RoleTypeId.Tutorial => "T",
+            _ when role.ToString().StartsWith("Scp") => role.ToString().Substring(3),
+            _ => "?",
         };
     }
 }

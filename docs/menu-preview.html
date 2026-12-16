@@ -703,19 +703,40 @@
     const [a, b] = c.links;
     return a.x === b.x || a.z === b.z ? 'KORYTARZ' : 'ZAKRĘT';
   }
+  const MAP_HEAD = 64, MAP_FOOT = 58;
   function fitMap(layout) {
-    const cell = Math.min(64, Math.min((MAP_W - 140) / layout.columns, (MAP_H - 140) / layout.rows));
-    return { cell, x: (MAP_W - layout.columns * cell) / 2, y: (MAP_H - layout.rows * cell) / 2 };
+    const h = MAP_H - MAP_HEAD - MAP_FOOT;
+    const cell = Math.min(78, Math.min((MAP_W - 100) / layout.columns, (h - 100) / layout.rows));
+    return { cell, x: (MAP_W - layout.columns * cell) / 2, y: (h - layout.rows * cell) / 2 + MAP_HEAD };
   }
 
-  // Ruch po placówce: gracz idzie od pokoju do pokoju, co jakiś czas zjeżdża windą do innej strefy. Drużyna chodzi losowo.
-  const round = { time: 0, alive: 18, zone: 'LIGHT', at: null, next: null, k: 0, yaw: 0, visited: new window.Set(), mates: [] };
+  // Kolory ról z gry (PlayerRoleBase.RoleColor) i strony konfliktu.
+  const ROLES = {
+    'CLASS-D': ['#ff8e00', 'D', 'chaos'], 'SCIENTIST': ['#ffff7c', 'S', 'mtf'], 'FACILITY GUARD': ['#5b6370', 'G', 'mtf'],
+    'NTF PRIVATE': ['#70c3ff', 'N', 'mtf'], 'NTF SERGEANT': ['#0096ff', 'N', 'mtf'], 'NTF CAPTAIN': ['#003dca', 'N', 'mtf'],
+    'CHAOS RIFLEMAN': ['#008f1c', 'CI', 'chaos'], 'CHAOS MARAUDER': ['#15853d', 'CI', 'chaos'],
+    'SCP-173': ['#ec2222', '173', 'scp'], 'SCP-096': ['#ec2222', '096', 'scp'], 'SCP-049': ['#ec2222', '049', 'scp'], 'SCP-049-2': ['#ec2222', 'Z', 'scp'],
+    'SCP-939': ['#ec2222', '939', 'scp'], 'SCP-106': ['#ec2222', '106', 'scp'],
+  };
+  const FLOOR = rgb('#172631'), FLOOR_LIT = rgb('#28455a'), TAG_BACK = rgb('#060d13', .92), ENEMY = rgb('#ff4848'), ALLY = rgb('#eef3f6'),
+    LABEL_BACK = rgb('#060d13', .9), GRID = rgb('#15232d', .55);
+  const alpha = (c, a) => [c[0], c[1], c[2], a];
+  const ZONE_LONG = { LIGHT: 'LIGHT CONTAINMENT ZONE', HEAVY: 'HEAVY CONTAINMENT ZONE', ENTRANCE: 'ENTRANCE ZONE' };
+  const short = n => n.length > 16 ? n.slice(0, 15) + '…' : n;
+
+  // Ruch po placówce: ty idziesz od pokoju do pokoju i czasem zjeżdżasz windą; reszta graczy chodzi losowo.
+  const round = { time: 0, alive: 18, zone: 'LIGHT', at: null, next: null, k: 0, yaw: 0, visited: new window.Set(), others: [], role: 'CLASS-D' };
   function resetRound() {
     const l = facility.LIGHT;
     Object.assign(round, { time: 0, alive: 18, zone: 'LIGHT', at: l.list.find(c => c.label === 'KLASA D') || l.list[0], next: null, k: 0, visited: new window.Set() });
     round.visited.add(round.at);
     const r = mulberry(5);
-    round.mates = [0, 1, 2, 3].map(i => { const z = ZONES[i % 2 ? 0 : 1]; const L = facility[z]; const at = L.list[Math.floor(r() * L.list.length)]; return { zone: z, at, next: null, k: 0 }; });
+    round.others = [['Zielony_Kot', 'CLASS-D', 'LIGHT'], ['Klasa_D_007', 'CLASS-D', 'LIGHT'], ['Doktor_K', 'SCIENTIST', 'LIGHT'], ['Blaszak', 'FACILITY GUARD', 'LIGHT'],
+      ['Zenek_173', 'SCP-173', 'LIGHT'], ['Hubi', 'SCP-096', 'HEAVY'], ['Szpieg049', 'SCP-049', 'HEAVY'], ['Ryba', 'SCP-049-2', 'HEAVY'], ['MTF_Kowal', 'NTF SERGEANT', 'HEAVY'],
+      ['Ravenn', 'NTF CAPTAIN', 'ENTRANCE'], ['Matrix', 'NTF PRIVATE', 'ENTRANCE'], ['xXSnajperXx', 'CHAOS RIFLEMAN', 'ENTRANCE'], ['Kojot', 'CHAOS MARAUDER', 'ENTRANCE']]
+      .map(([nick, role, zone]) => { const L = facility[zone]; return { nick, role, zone, at: L.list[Math.floor(r() * L.list.length)], next: null, k: 0 }; });
+    // Dwóch sojuszników zaczyna obok ciebie, żeby było widać plakietki jedna pod drugą.
+    round.others[0].at = round.at.links[0]; round.others[1].at = round.at.links[0];
   }
   function walk(w, dt, speed, rnd) {
     if (!w.next) { w.next = w.at.links[Math.floor(rnd() * w.at.links.length)]; w.k = 0; }
@@ -724,11 +745,12 @@
     return false;
   }
   function worldPos(w) { const a = w.at, b = w.next || a; return { x: a.x + (b.x - a.x) * w.k, z: a.z + (b.z - a.z) * w.k }; }
+  function roomOf(w) { return w.next && w.k > .5 ? w.next : w.at; }
   function stepRound(dt) {
     round.time += dt;
     if (!round.at) return;
     const prev = worldPos(round);
-    if (walk(round, dt, .55, Math.random)) {
+    if (walk(round, dt, .45, Math.random)) {
       round.visited.add(round.at);
       if (round.at.label && round.at.label.startsWith('WINDA') && Math.random() < .5) {
         const z = round.zone === 'LIGHT' ? 'HEAVY' : round.zone === 'HEAVY' ? 'ENTRANCE' : 'HEAVY';
@@ -738,48 +760,110 @@
     }
     const now = worldPos(round);
     if (now.x !== prev.x || now.z !== prev.z) round.yaw = Math.atan2(now.x - prev.x, now.z - prev.z) * 180 / Math.PI;
-    for (const m of round.mates) walk(m, dt, .35, Math.random);
+    for (const m of round.others) walk(m, dt, .3, Math.random);
   }
   resetRound();
+
+  function swatch(row, color, ring, radius, size) {
+    const e = Fill(add(row), color, ring && ring[3] > 0 ? 3 : 0, ring, radius);
+    Object.assign(e.style, { width: size + 'px', height: size + 'px', flexShrink: 0 });
+    return e;
+  }
+  function tag(parent, color) {
+    const t = Row(Fill(Px(parent, 0, 0, 250, 50), TAG_BACK, 1, alpha(color, .6), 4));
+    const bar = Fill(add(t), color); Object.assign(bar.style, { width: '4px', height: '48px', marginRight: '12px' });
+    const col = add(t); col.style.flexDirection = 'column';
+    return { box: t, bar, nick: Txt(col, '', 18, WHITE, 'RobotoBold'), role: Txt(col, '', 12, color, 'RobotoMonoBold', 1.5) };
+  }
 
   function buildMap(v) {
     v.mapGroup = Abs(v.content, 0, 0, 100, 100);
     const panel = Fill(Abs(v.mapGroup, 4, 13, 62, 74), PANEL, 1, PANEL_LINE, 6);
-    for (let i = 1; i < 12; i++) { const l = Fill(Abs(panel, i * 100 / 12, 0, 0, 100), LINE); l.style.width = '1px'; }
-    for (let i = 1; i < 8; i++) { const l = Fill(Abs(panel, 0, i * 12.5, 100, 0), LINE); l.style.height = '1px'; }
+    for (let i = 1; i < 16; i++) Fill(Abs(panel, i * 100 / 16, 0, 0, 100), GRID).style.width = '1px';
+    for (let i = 1; i < 10; i++) Fill(Abs(panel, 0, i * 10, 100, 0), GRID).style.height = '1px';
     for (const [x, y] of [[0, 0], [1, 0], [0, 1], [1, 1]]) {
       Fill(Px(panel, x * (MAP_W - 34) + 8, y * (MAP_H - 12) + 4 + (y > 0 ? 0 : 4), 26, 3), v.accent);
       Fill(Px(panel, x * (MAP_W - 19) + 8 + (x > 0 ? 6 : 0), y * (MAP_H - 34) + 8, 3, 26), v.accent);
     }
-    v.mapZone = Txt(Px(panel, 30, 22, 700, 26), '', 15, MUTED, 'RobotoMonoBold', 3);
-    Txt(Row(Px(panel, MAP_W - 230, 22, 200, 26), 'flex-end'), 'N ↑', 15, MUTED, 'RobotoMonoBold', 3);
+    v.mapZone = Txt(Row(Px(panel, 34, 20, 520, 28)), '', 16, SOFT, 'RobotoMonoBold', 3);
+    const counts = Row(Px(panel, MAP_W - 640, 20, 606, 28), 'flex-end');
+    const counter = (ring, ink) => { swatch(counts, MUTED, ring, 7, 14); const t = Txt(counts, '', 15, ink, 'RobotoMonoBold', 2); Object.assign(t.style, { marginLeft: '10px', marginRight: '30px' }); return t; };
+    v.allyCount = counter(ALLY, SOFT); v.enemyCount = counter(ENEMY, ENEMY);
+    v.roomCount = Txt(counts, '', 15, MUTED, 'RobotoMonoBold', 2);
+    Fill(Px(panel, 34, MAP_HEAD - 6, MAP_W - 68, 1), PANEL_LINE);
+
     v.mapArea = Px(panel, 0, 0, MAP_W, MAP_H);
-    v.linkPool = []; v.tilePool = []; v.labelPool = []; v.dotPool = [];
-    for (let i = 0; i < 160; i++) { const e = Fill(Px(v.mapArea, 0, 0, 0, 0), LINK_DIM); Show(e, false); v.linkPool.push(e); }
-    for (let i = 0; i < 100; i++) { const e = Fill(Px(v.mapArea, 0, 0, 0, 0), UNVISITED, 2, CLEAR, 3); Show(e, false); v.tilePool.push(e); }
-    for (let i = 0; i < 24; i++) { const box = Center(Px(v.mapArea, 0, 0, 160, 22)); Show(box, false); v.labelPool.push({ box, text: Txt(box, '', 13, GOLD, 'RobotoMonoBold', 1) }); }
-    for (let i = 0; i < 24; i++) { const e = Fill(Px(v.mapArea, -7, -7, 14, 14), MATE, 2, DARK, 7); Show(e, false); v.dotPool.push(e); }
-    v.marker = Px(v.mapArea, -20, -20, 40, 40);
-    Tf(Fill(Px(v.marker, 13, -1, 14, 14), v.accent), { r: 45 });
-    Fill(Px(v.marker, 6, 6, 28, 28), DARK, 3, v.accent, 14);
-    Fill(Px(v.marker, 14, 14, 12, 12), v.accent, 0, null, 6);
-    Show(v.marker, false);
+    v.scan = Px(v.mapArea, 0, 0, MAP_W, 46);
+    Fill(Px(v.scan, 0, 0, MAP_W, 44), alpha(v.accent, .035)); Fill(Px(v.scan, 0, 44, MAP_W, 2), alpha(v.accent, .5));
+    v.linkPool = []; v.tilePool = []; v.labelPool = []; v.pins = [];
+    for (let i = 0; i < 160; i++) { const e = Fill(Px(v.mapArea, 0, 0, 0, 0), FLOOR); Show(e, false); v.linkPool.push(e); }
+    for (let i = 0; i < 100; i++) { const e = Fill(Px(v.mapArea, 0, 0, 0, 0), FLOOR, 2, CLEAR, 4); Show(e, false); v.tilePool.push(e); }
+    for (let i = 0; i < 24; i++) {
+      const box = Center(Fill(Px(v.mapArea, 0, 0, 128, 22), LABEL_BACK, 1, alpha(GOLD, .35), 3)); Show(box, false);
+      v.labelPool.push({ box, text: Txt(box, '', 12, GOLD, 'RobotoMonoBold', 1) });
+    }
+    for (let i = 0; i < 16; i++) {
+      const box = Px(v.mapArea, 0, 0, 0, 0); Show(box, false);
+      const p = { box, halo: Fill(Px(box, -27, -27, 54, 54), CLEAR, 0, null, 27), diamond: Tf(Fill(Px(box, -16, -16, 32, 32), MUTED, 3, ALLY, 4), { r: 45 }),
+        dot: Fill(Px(box, -17, -17, 34, 34), MUTED, 3, ALLY, 17) };
+      p.glyph = Txt(Center(Px(box, -22, -12, 44, 24)), '', 13, DARK, 'RobotoMonoBold');
+      p.tag = tag(box, MUTED);
+      v.pins.push(p);
+    }
+    v.me = Px(v.mapArea, 0, 0, 0, 0);
+    v.mePulse = Fill(Px(v.me, -34, -34, 68, 68), CLEAR, 2, v.accent, 34);
+    v.meTurn = Px(v.me, -30, -30, 60, 60);
+    Tf(Fill(Px(v.meTurn, 22, -4, 16, 16), v.accent), { r: 45 });
+    Fill(Px(v.meTurn, 27, 6, 6, 10), v.accent);
+    Fill(Px(v.me, -21, -21, 42, 42), DARK, 4, v.accent, 21);
+    Fill(Px(v.me, -9, -9, 18, 18), v.accent, 0, null, 9);
+    v.meTag = tag(v.me, v.accent);
+    Show(v.me, false);
+
+    const legend = Row(Px(panel, 34, MAP_H - MAP_FOOT + 14, MAP_W - 68, 30));
+    for (const [c, ring, r, text] of [[v.accent, CLEAR, 8, 'TY'], [MUTED, ALLY, 8, 'SOJUSZNIK'], [MUTED, ENEMY, 8, 'WRÓG'], [FLOOR, GOLD, 3, 'WAŻNE MIEJSCE'],
+      [FLOOR_LIT, CLEAR, 3, 'ODKRYTE'], [FLOOR, CLEAR, 3, 'NIEODKRYTE']]) {
+      swatch(legend, c, ring, r, 16).style.marginRight = '10px';
+      Txt(legend, text, 13, MUTED, 'RobotoMonoBold', 1.5).style.marginRight = '34px';
+    }
+    Fill(Px(panel, 34, MAP_H - MAP_FOOT, MAP_W - 68, 1), PANEL_LINE);
+
+    v.tip = Fill(Px(v.mapGroup, 0, 0, 300, 66), TAG_BACK, 1, v.accent, 4); Show(v.tip, false);
+    Object.assign(v.tip.style, { flexDirection: 'column', justifyContent: 'center', paddingLeft: '16px' });
+    v.tipTitle = Txt(v.tip, '', 19, WHITE, 'RobotoBold');
+    v.tipLine = Txt(v.tip, '', 13, MUTED, 'RobotoMonoBold', 1);
 
     Caption(Abs(v.mapGroup, 68, 13.2, 28, 3.2), 'MINIMAPA', v.accent, 80);
-    v.mapBig = Txt(Center(Abs(v.mapGroup, 68, 16.6, 28, 7.4)), '', 46, WHITE, 'RobotoBold');
-    v.mapSub = Txt(Center(Abs(v.mapGroup, 68, 24.2, 28, 3)), '', 18, GOLD, 'RobotoBold');
-    v.zoneButtons = ZONES.map((z, i) => { const b = Button(v, v.mapGroup, 68 + i * 9.47, 30, 8.87, 4.8, z, null, () => showZone(v, z), 15, 'normal'); b.zone = z; return b; });
-    v.mapInfo = RowPanel(v, v.mapGroup, 68, 36.8, 28, 31, 5);
-    const legend = Fill(Abs(v.mapGroup, 68, 69.8, 28, 17.2), PANEL, 1, PANEL_LINE, 6);
-    Object.assign(legend.style, { paddingLeft: '26px', paddingTop: '18px' });
-    Txt(legend, 'LEGENDA', 15, MUTED, 'RobotoMonoBold', 2).style.marginBottom = '8px';
-    for (const [color, edge, text] of [[v.accent, CLEAR, 'Twój pokój'], [VISITED, CLEAR, 'Odwiedzone'], [UNVISITED, CLEAR, 'Nieodwiedzone'],
-      [UNVISITED, GOLD, 'Ważne miejsca'], [MATE, CLEAR, 'Twoja drużyna']]) {
-      const row = Row(add(legend)); row.style.marginTop = '5px';
-      const sw = Fill(add(row), color, 2, edge, 3); Object.assign(sw.style, { width: '16px', height: '16px', marginRight: '14px' });
-      Txt(row, text, 17, SOFT, 'RobotoRegular');
+    const card = Fill(Abs(v.mapGroup, 68, 17.6, 28, 11.6), PANEL, 1, PANEL_LINE, 6);
+    Fill(Abs(card, 0, 0, 34, 0), v.accent).style.height = '3px';
+    Object.assign(card.style, { flexDirection: 'column', justifyContent: 'center', paddingLeft: '26px' });
+    Txt(card, 'TWÓJ POKÓJ', 14, MUTED, 'RobotoMonoMedium', 2);
+    v.roomBig = Txt(card, '', 40, WHITE, 'RobotoBold');
+    v.roomSub = Txt(card, '', 16, GOLD, 'RobotoBold', 1);
+    v.zoneButtons = ZONES.map((z, i) => { const b = Button(v, v.mapGroup, 68 + i * 9.47, 30.6, 8.87, 5, z, null, () => showZone(v, z), 15, 'normal'); b.zone = z; return b; });
+
+    const list = Fill(Abs(v.mapGroup, 68, 37, 28, 37.6), PANEL, 1, PANEL_LINE, 6);
+    Object.assign(list.style, { padding: '18px 24px 0 24px' });
+    const head = Row(add(list), 'space-between'); head.style.paddingBottom = '10px';
+    Txt(head, 'GRACZE W STREFIE', 15, MUTED, 'RobotoMonoBold', 2);
+    v.listNote = Txt(head, '', 14, MUTED, 'RobotoMonoMedium', 1);
+    v.playerRows = [];
+    for (let i = 0; i < 8; i++) {
+      const row = Row(add(list)); Object.assign(row.style, { padding: '9px 0', borderTop: `1px solid ${css(LINE)}` });
+      const chip = swatch(row, v.accent, ALLY, 7, 14); chip.style.marginRight = '14px';
+      const nick = Txt(row, '', 19, WHITE, 'RobotoMedium'); nick.style.flexGrow = 1;
+      v.playerRows.push({ row, chip, nick, role: Txt(row, '', 14, MUTED, 'RobotoMonoBold', 1) });
+      Show(row, false);
     }
-    v.shownZone = round.zone; v.followZone = true; v.drawn = null; v.hovered = null;
+    const progress = Fill(Abs(v.mapGroup, 68, 76.2, 28, 10.8), PANEL, 1, PANEL_LINE, 6);
+    Object.assign(progress.style, { flexDirection: 'column', justifyContent: 'center', padding: '0 24px' });
+    const top = Row(add(progress), 'space-between');
+    Txt(top, 'ODKRYTE POMIESZCZENIA', 14, MUTED, 'RobotoMonoMedium', 2);
+    v.progressValue = Txt(top, '', 26, v.accent, 'RobotoBold');
+    const strip = Row(add(progress)); Object.assign(strip.style, { height: '8px', marginTop: '14px' });
+    v.progressParts = [];
+    for (let i = 0; i < 20; i++) { const p = Fill(add(strip), TRACK); Object.assign(p.style, { flexGrow: 1, height: '100%', marginRight: i < 19 ? '4px' : '0' }); v.progressParts.push(p); }
+    v.shownZone = round.zone; v.followZone = true; v.drawn = null; v.hovered = null; v.pinned = []; v.seen = [];
   }
   const isShownZone = (v, b) => v.screen === MAP && b.zone != null && b.zone === v.shownZone;
   function showZone(v, z) { v.shownZone = z; v.followZone = z === round.zone; paint(v); refreshMap(v); }
@@ -788,19 +872,18 @@
 
   function drawMap(v, layout) {
     v.drawn = layout; v.fit = fitMap(layout); v.tiles = []; v.links = [];
-    const tile = v.fit.cell * .62, thick = Math.max(4, v.fit.cell * .22);
+    const room = v.fit.cell * .56, big = v.fit.cell * .8, arm = v.fit.cell * .34;
     layout.links.forEach(([a, b], i) => {
       const e = v.linkPool[i], s = cellPos(v, a), t = cellPos(v, b);
       Show(e, true);
-      if (a.z === b.z) place(e, Math.min(s.x, t.x), s.y - thick / 2, Math.abs(t.x - s.x), thick);
-      else place(e, s.x - thick / 2, Math.min(s.y, t.y), thick, Math.abs(t.y - s.y));
+      if (a.z === b.z) place(e, Math.min(s.x, t.x), s.y - arm / 2, Math.abs(t.x - s.x), arm);
+      else place(e, s.x - arm / 2, Math.min(s.y, t.y), arm, Math.abs(t.y - s.y));
       v.links.push({ e, a, b });
     });
     for (let i = layout.links.length; i < v.linkPool.length; i++) Show(v.linkPool[i], false);
     layout.list.forEach((c, i) => {
-      const e = v.tilePool[i], p = cellPos(v, c);
-      Show(e, true); place(e, p.x - tile / 2, p.y - tile / 2, tile, tile);
-      e.style.borderColor = css(c.label ? GOLD : CLEAR);
+      const e = v.tilePool[i], p = cellPos(v, c), size = c.label ? big : room;
+      Show(e, true); place(e, p.x - size / 2, p.y - size / 2, size, size);
       v.tiles.push({ e, c });
     });
     for (let i = layout.list.length; i < v.tilePool.length; i++) Show(v.tilePool[i], false);
@@ -808,9 +891,15 @@
     for (const c of layout.list) {
       if (!c.label || i >= v.labelPool.length) continue;
       const { box, text } = v.labelPool[i++], p = cellPos(v, c);
-      Show(box, true); Tf(box, { x: p.x - 80, y: p.y + tile / 2 + 2 }); Set(text, c.label);
+      const w = 16 + c.label.length * 8.4;
+      Show(box, true); box.style.width = w + 'px'; Tf(box, { x: p.x - w / 2, y: p.y + big / 2 + 4 }); Set(text, c.label);
     }
     for (; i < v.labelPool.length; i++) Show(v.labelPool[i].box, false);
+  }
+
+  function collectSeen(v) {
+    const mySide = ROLES[round.role][2];
+    v.seen = round.others.map(o => ({ o, room: roomOf(o), zone: o.zone, enemy: ROLES[o.role][2] !== mySide }));
   }
 
   function refreshMap(v) {
@@ -818,35 +907,104 @@
     const layout = facility[v.shownZone];
     if (layout !== v.drawn) drawMap(v, layout);
     const here = round.zone === v.shownZone ? round.at : null;
-    for (const { e, c } of v.tiles) Color(e, c === here ? v.accent : round.visited.has(c) ? VISITED : UNVISITED);
-    for (const { e, a, b } of v.links) Color(e, round.visited.has(a) || round.visited.has(b) ? LINK_LIT : LINK_DIM);
-    const mates = round.mates.filter(m => m.zone === v.shownZone);
-    v.dotPool.forEach((d, i) => {
-      Show(d, i < mates.length);
-      if (i < mates.length) { const w = worldPos(mates[i]), p = cellPos(v, w); Tf(d, { x: p.x, y: p.y }); }
+    for (const { e, c } of v.tiles) {
+      const mine = c === here;
+      Color(e, mine ? alpha(v.accent, .38) : round.visited.has(c) ? FLOOR_LIT : FLOOR);
+      e.style.borderColor = css(mine ? v.accent : c.label ? GOLD : CLEAR);
+    }
+    for (const { e, a, b } of v.links) Color(e, round.visited.has(a) && round.visited.has(b) ? FLOOR_LIT : FLOOR);
+
+    collectSeen(v);
+    const inZone = v.seen.filter(s => s.zone === v.shownZone).sort((a, b) => a.enemy - b.enemy || a.o.nick.localeCompare(b.o.nick));
+    const allies = inZone.filter(s => !s.enemy).length, enemies = inZone.length - allies;
+    v.pins.forEach((pin, i) => {
+      Show(pin.box, i < inZone.length);
+      if (i >= inZone.length) return;
+      const s = inZone[i], [hex, glyph, side] = ROLES[s.o.role], color = rgb(hex), scp = side === 'scp';
+      Show(pin.dot, !scp); Show(pin.diamond, scp);
+      const shape = scp ? pin.diamond : pin.dot;
+      Color(shape, color); shape.style.borderColor = css(s.enemy ? ENEMY : ALLY);
+      Color(pin.halo, alpha(color, s.enemy ? .22 : .14));
+      Set(pin.glyph, glyph);
+      Set(pin.tag.nick, short(s.o.nick));
+      Set(pin.tag.role, (s.enemy ? 'WRÓG  ·  ' : '') + s.o.role);
+      pin.w = tagWidth(pin.tag.nick.textContent, pin.tag.role.textContent); pin.tag.box.style.width = pin.w + 'px';
+      Ink(pin.tag.role, s.enemy ? ENEMY : color);
+      Color(pin.tag.bar, color);
+      pin.tag.box.style.borderColor = css(s.enemy ? alpha(ENEMY, .7) : alpha(color, .5));
     });
-    const visited = layout.list.filter(c => round.visited.has(c)).length;
-    Set(v.mapZone, `${v.shownZone}   ·   ${layout.list.length} POMIESZCZEŃ`);
-    Set(v.mapBig, round.zone === v.shownZone ? roomTitle(round.at) : v.shownZone);
-    Set(v.mapSub, round.zone === v.shownZone ? round.zone : `Jesteś w: ${round.zone}`);
-    fill(v.mapInfo, 'INFORMACJE', '', [['Strefa', v.shownZone], ['Odwiedzone pokoje', `${visited} / ${layout.list.length}`],
-      ['Twój pokój', roomTitle(round.at)], ['Drużyna w strefie', String(mates.length)], ['Pod kursorem', roomTitle(v.hovered)]]);
+    v.pinned = inZone.slice(0, v.pins.length);
+    v.playerRows.forEach((r, i) => {
+      const used = i < inZone.length || (i === 0 && !inZone.length);
+      Show(r.row, used);
+      if (!used) return;
+      Show(r.chip, inZone.length > 0);
+      if (!inZone.length) { Set(r.nick, 'Nikogo nie widać w tej strefie'); Ink(r.nick, MUTED); Set(r.role, ''); return; }
+      const s = inZone[i], color = rgb(ROLES[s.o.role][0]);
+      Color(r.chip, color); r.chip.style.borderColor = css(s.enemy ? ENEMY : ALLY);
+      Ink(r.nick, WHITE); Set(r.nick, short(s.o.nick)); Set(r.role, s.o.role); Ink(r.role, s.enemy ? ENEMY : color);
+    });
+    const visited = layout.list.filter(c => round.visited.has(c)).length, total = layout.list.length;
+    Set(v.mapZone, ZONE_LONG[v.shownZone]);
+    Set(v.allyCount, `${allies} SOJUSZN.`); Set(v.enemyCount, `${enemies} WROGÓW`); Set(v.roomCount, `${total} POMIESZCZEŃ`);
+    Set(v.listNote, inZone.length > 8 ? `${inZone.length}  ·  +${inZone.length - 8}` : String(inZone.length));
+    Set(v.roomBig, roomTitle(round.at)); Set(v.roomSub, ZONE_LONG[round.zone]);
+    Set(v.progressValue, `${visited} / ${total}`);
+    const filled = Math.round(visited / total * 20);
+    v.progressParts.forEach((p, i) => Color(p, i < filled ? v.accent : TRACK));
+    v.zoneButtons.forEach(b => { const n = v.seen.filter(s => s.zone === b.zone).length + (round.zone === b.zone ? 1 : 0); Set(b.label, n ? `${b.zone}  ${n}` : b.zone); });
+    if (v.hovered) updateTip(v);
   }
 
   function mapFrame(v) {
-    const visible = v.drawn && round.zone === v.shownZone;
-    Show(v.marker, visible);
-    if (!visible) return;
-    const p = cellPos(v, worldPos(round));
-    Tf(v.marker, { x: p.x, y: p.y, r: Math.round(round.yaw / 2) * 2 });
+    if (!v.drawn) return;
+    const t = performance.now() / 1000;
+    Tf(v.scan, { y: MAP_HEAD + (t * .28 % 1) * (MAP_H - MAP_HEAD - MAP_FOOT - 46) });
+    const pulse = t * .7 % 1;
+    v.mePulse.style.transform = `scale(${(.6 + pulse).toFixed(2)})`; Opacity(v.mePulse, 1 - pulse);
+    const visible = round.zone === v.shownZone;
+    Show(v.me, visible);
+    if (visible) {
+      const p = cellPos(v, worldPos(round));
+      Tf(v.me, { x: p.x, y: p.y }); Tf(v.meTurn, { r: Math.round(round.yaw / 2) * 2 });
+      Set(v.meTag.nick, 'TY  ·  ' + short(me.nick)); Set(v.meTag.role, round.role);
+      v.meW = tagWidth(v.meTag.nick.textContent, round.role); v.meTag.box.style.width = v.meW + 'px';
+    }
+    const items = [];
+    if (visible) { const p = cellPos(v, worldPos(round)); items.push({ x: p.x, y: p.y, w: v.meW, tag: v.meTag.box, r: 28 }); }
+    v.pinned.forEach((s, i) => { const p = cellPos(v, worldPos(s.o)); Tf(v.pins[i].box, { x: p.x, y: p.y }); items.push({ x: p.x, y: p.y, w: v.pins[i].w, tag: v.pins[i].tag.box, r: 22 }); });
+    for (const it of items) { const o = placeTag(items, it); Tf(it.tag, { x: o.x, y: o.y }); }
   }
+
+  // Plakietki układane po kolei: pierwsze miejsce (prawo/lewo, wyżej/niżej), które nie zasłania znacznika ani innej plakietki.
+  const SLOTS = [0, 1, -1, 2, -2, 3, -3];
+  function placeTag(items, it) {
+    const taken = items.filter(o => o.placed).map(o => o.placed).concat(items.map(o => ({ x: o.x - o.r, y: o.y - o.r, w: o.r * 2, h: o.r * 2 })));
+    const hit = r => taken.some(t => r.x < t.x + t.w + 4 && t.x < r.x + r.w + 4 && r.y < t.y + t.h + 4 && t.y < r.y + r.h + 4);
+    let best = null;
+    search: for (const k of SLOTS) for (const side of [1, -1]) {
+      const rect = { x: side > 0 ? it.x + it.r + 6 : it.x - it.r - 6 - it.w, y: it.y - 25 + k * 54, w: it.w, h: 50 };
+      if (!best) best = rect;
+      if (!hit(rect)) { best = rect; break search; }
+    }
+    it.placed = best;
+    return { x: best.x - it.x, y: best.y - it.y };
+  }
+  const tagWidth = (nick, role) => Math.round(34 + Math.max(nick.length * 10.5, role.length * 8.7) + 14);
 
   function mapHover(v, x, y) {
     if (!v.drawn) return;
     const c = v.drawn.cells.get(key(Math.floor((x - MAP_LEFT - v.fit.x) / v.fit.cell) + v.drawn.minX, v.drawn.maxZ - Math.floor((y - MAP_TOP - v.fit.y) / v.fit.cell))) || null;
+    if (c) Tf(v.tip, { x: Math.min(x + 24, 1600), y: y + 20 });
     if (c === v.hovered) return;
-    v.hovered = c;
-    Set(v.mapInfo.items[4].right, roomTitle(c));
+    v.hovered = c; Show(v.tip, !!c);
+    if (c) updateTip(v);
+  }
+  function updateTip(v) {
+    const inside = v.seen.filter(s => s.room === v.hovered).map(s => short(s.o.nick));
+    if (round.zone === v.shownZone && roomOf(round) === v.hovered) inside.unshift('TY');
+    Set(v.tipTitle, roomTitle(v.hovered));
+    Set(v.tipLine, !inside.length ? (round.visited.has(v.hovered) ? 'ODKRYTE  ·  PUSTO' : 'NIEODKRYTE') : inside.slice(0, 3).join(', ') + (inside.length > 3 ? ` +${inside.length - 3}` : ''));
   }
   // ======= Symulacja serwera: wejście, odliczanie, start rundy =======
   const overlay = document.getElementById('overlay');

@@ -55,6 +55,8 @@ namespace zCore
         /// <summary>Menu w trakcie rundy (minimapa, profil, misje, ranking) pod klawiszem z ustawień serwera albo .menu.</summary>
         public bool MenuInRoundEnabled { get; set; } = true;
         public KeyCode MenuSuggestedKey { get; set; } = KeyCode.K;
+        /// <summary>Czy minimapa pokazuje przeciwników (nick i rolę). Sojusznicy są widoczni zawsze, widzowie widzą wszystkich.</summary>
+        public bool MinimapShowEnemies { get; set; } = true;
         public bool TabletPointerEnabled { get; set; } = true;
         public List<string> TabletBlockedWords { get; set; } = new();
         public float TabletDistance { get; set; } = .66f;
