@@ -51,7 +51,7 @@ namespace zCore.Features
         {
             public DisplayElement Box;
             public RoomIdentifier A, B;
-            public bool Important, Tile;
+            public bool Tile;
             public float Shown, Goal;
         }
 
@@ -63,8 +63,8 @@ namespace zCore.Features
             public Vector2 At;
         }
 
-        private DisplayElement mapGroup, viewport, fogNote, world, plan, overlay, me, mePulse, north, tip;
-        private DisplayText mapZone, tierChip, allyCount, enemyCount, roomCount, roomBig, roomSub, listNote, progressValue, tipTitle, tipLine;
+        private DisplayElement mapGroup, viewport, fogNote, wp, wpPulse, wpTag, world, plan, overlay, me, mePulse, north, tip;
+        private DisplayText wpText, mapZone, tierChip, allyCount, enemyCount, roomCount, roomBig, roomSub, listNote, progressValue, tipTitle, tipLine;
         private readonly List<DisplayElement> tilePool = new(), linkPool = new(), progressParts = new();
         private readonly List<(DisplayElement Box, DisplayText Text)> labelPool = new();
         private readonly List<(DisplayElement Box, Vector2 At, float Below, Fog Room)> drawnLabels = new();
@@ -77,6 +77,12 @@ namespace zCore.Features
         private readonly List<Blip> blips = new();
         private readonly List<(Pickup Item, bool Valuable, Vector3 Position)> items = new();
         private int tier = 1;
+        private static readonly Color Gps = Hex("#b57bff");
+        private readonly List<RoomIdentifier> route = new();
+        private readonly HashSet<RoomIdentifier> routeSet = new();
+        private readonly HashSet<(RoomIdentifier, RoomIdentifier)> routePairs = new();
+        private RoomIdentifier routeFrom, routeTo;
+        private FacilityZone routeNext;
         private RoomIdentifier sightFrom;
         private int sightTier;
         private readonly List<Seen> seen = new(), pinned = new();
@@ -113,11 +119,12 @@ namespace zCore.Features
             overlay = Px(viewport, 0, 0, MapWidth, MapHeight);
             for (int i = 0; i < LabelPool; i++)
             {
-                var box = Hidden(Center(Fill(Px(overlay, 0, 0, 100, 20), TagBack, 1, Hex("#f2b84b", .45f), 3)));
-                labelPool.Add((box, Txt(box, "", 11, Gold, FontType.RobotoMonoBold, 1)));
+                var box = Hidden(Center(Fill(Px(overlay, 0, 0, 100, 20), TagBack, 1, PanelLine, 3)));
+                labelPool.Add((box, Txt(box, "", 11, Soft, FontType.RobotoMonoBold, 1)));
             }
             for (int i = 0; i < ItemPool; i++) blips.Add(BuildBlip());
             for (int i = 0; i < PinPool; i++) pins.Add(BuildPin());
+            wp = BuildWaypoint(overlay, out wpPulse, out wpTag, out wpText);
 
             me = Px(overlay, Middle.x, Middle.y, 0, 0);
             mePulse = Fill(Px(me, -26, -26, 52, 52), Clear, 2, accent, 26);
@@ -149,7 +156,7 @@ namespace zCore.Features
             Legend(foot, accent, Clear, 3, "TY");
             Legend(foot, Muted, Ally, 7, "SOJUSZNIK");
             Legend(foot, Muted, Enemy, 7, "WRÓG");
-            Legend(foot, Floor, Gold, 3, "WAŻNE");
+            Legend(foot, Gps, White, 3, "ZNACZNIK");
             Legend(foot, FloorLit, Clear, 3, "ODKRYTE");
             Legend(foot, Minimap.ItemColor(InventorySystem.Items.ItemCategory.Keycard), Dark, 3, "PRZEDMIOT");
             foreach (var (x, y) in new[] { (0f, 0f), (1f, 0f), (0f, 1f), (1f, 1f) })
@@ -266,6 +273,50 @@ namespace zCore.Features
             return p;
         }
 
+        /// <summary>Znacznik GPS: fioletowy romb z pulsującym pierścieniem i plakietką z nazwą celu i odległością.</summary>
+        private DisplayElement BuildWaypoint(DisplayElement parent, out DisplayElement pulse, out DisplayElement tag, out DisplayText text)
+        {
+            var box = Hidden(Px(parent, 0, 0, 0, 0));
+            pulse = Fill(Px(box, -20, -20, 40, 40), Clear, 2, Gps, 20);
+            Turn(Fill(Px(box, -10, -10, 20, 20), Gps, 3, White, 3), 45);
+            Fill(Px(box, -3, -3, 6, 6), White, 0, Clear, 3);
+            tag = Center(Fill(Px(box, -70, 18, 140, 22), TagBack, 1, Gps, 4));
+            text = Txt(tag, "", 11, White, FontType.RobotoMonoBold, 1);
+            return box;
+        }
+
+        /// <summary>Klawisz znacznika w menu: stawia znacznik na pokoju pod kursorem, a na tym samym pokoju go zdejmuje.</summary>
+        public void ToggleMarker()
+        {
+            if (!constructed || screen != Map || hovered == null || !Player.IsAlive) return;
+            if (Minimap.Waypoint(Player) == hovered) Minimap.SetWaypoint(Player, null);
+            else
+            {
+                if (Goal(hovered) <= 0) return; // pokoju we mgle nie da się oznaczyć
+                Minimap.SetWaypoint(Player, hovered);
+                EnsureGps();
+                var box = wp;
+                Animate(box, clock, .35f, k => Scale(box, 1.6f - .6f * k), true);
+            }
+            RefreshMap();
+        }
+
+        /// <summary>Plakietka wyśrodkowana pod znacznikiem, szerokość z długości tekstu.</summary>
+        private void Label(DisplayElement tag, DisplayText text, string value)
+        {
+            Set(text, value);
+            float width = Mathf.Round(16 + value.Length * 7f);
+            PlacePx(tag, -width / 2, 18, width, 22);
+        }
+
+        /// <summary>Odległość do celu po płaskim (metry), do plakietek.</summary>
+        private int Meters(RoomIdentifier room)
+        {
+            var d = room.transform.position - Player.Position;
+            d.y = 0;
+            return Mathf.RoundToInt(d.magnitude);
+        }
+
         /// <summary>Przedmiot: kwadracik w kolorze kategorii, wartościowy dostaje złotą obwódkę i nazwę.</summary>
         private Blip BuildBlip()
         {
@@ -374,27 +425,9 @@ namespace zCore.Features
             float wanted = follow ? FollowCell : Minimap.Fit(layout.Columns, layout.Rows, MapWidth, MapHeight - MapHead - MapFoot, 50, 80).Cell;
             if (layout != drawn || wanted != drawnAt || drawnTiles.Count == 0) Draw(layout, wanted);
 
-            // Zasięg liczony od pokoju gracza w jego strefie, tylko gdy zmienił się pokój albo tier.
-            if (here != sightFrom || tier != sightTier || sight.Count == 0)
-            {
-                sightFrom = here;
-                sightTier = tier;
-                if (here != null && Minimap.Zones.Contains(zone)) Minimap.Reach(Minimap.Get(zone), here, Minimap.TierReach[tier - 1], sight);
-                else sight.Clear();
-            }
-
-            foreach (var t in drawnTiles)
-            {
-                bool mine = t.A == here, lit = Minimap.Visited(Player, t.A);
-                t.Goal = Goal(t.A);
-                Tone(t.Box, mine ? Tint(.45f) : lit ? FloorLit : Floor);
-                Edge(t.Box, mine ? accent : t.Important ? Gold : Clear);
-            }
-            foreach (var l in drawnLinks)
-            {
-                l.Goal = Mathf.Min(tileOf.TryGetValue(l.A, out var a) ? a.Goal : 0, tileOf.TryGetValue(l.B, out var b) ? b.Goal : 0);
-                Tone(l.Box, Minimap.Visited(Player, l.A) && Minimap.Visited(Player, l.B) ? FloorLit : Floor);
-            }
+            UpdateSight(here);
+            UpdateRoute(here);
+            ShadePlan(drawnTiles, drawnLinks, tileOf, here);
 
             bool blind = !drawnTiles.Any(t => t.Goal > 0);
             if (Changed((fogNote, "on"), blind ? 1 : 0) && blind) Animate(fogNote, clock, .4f, k => Display(fogNote, k), true);
@@ -506,6 +539,9 @@ namespace zCore.Features
                 int count = seen.Count(s => s.Room.Zone == z) + (zone == z ? 1 : 0);
                 Set(zoneButtons[i].Label, count > 0 ? $"{Minimap.ZoneName(z)}  {count}" : Minimap.ZoneName(z));
             }
+            var target = Minimap.Waypoint(Player);
+            Show(wp, target != null && target.Zone == shownZone && drawn.Anchors.ContainsKey(target));
+            if (target != null) Label(wpTag, wpText, $"{Minimap.Title(target)}  ·  {Meters(target)} M");
             if (hovered != null) UpdateTip();
         }
 
@@ -519,38 +555,9 @@ namespace zCore.Features
             drawnLabels.Clear();
             tileOf.Clear();
             snap = true;
-            float room = cell * .5f, big = cell * .72f, arm = cell * .3f;
+            PlaceLayout(layout, cell, linkPool, tilePool, drawnTiles, drawnLinks, tileOf);
 
             int i = 0;
-            foreach (var (a, b) in layout.Links)
-            {
-                if (i >= linkPool.Count) break;
-                var start = PlanCell(a);
-                var end = PlanCell(b);
-                var link = linkPool[i++];
-                if (a.y == b.y) PlacePx(link, Mathf.Min(start.x, end.x), start.y - arm / 2, Mathf.Abs(end.x - start.x), arm);
-                else PlacePx(link, start.x - arm / 2, Mathf.Min(start.y, end.y), arm, Mathf.Abs(end.y - start.y));
-                drawnLinks.Add(new Fog { Box = link, A = layout.Cells[a], B = layout.Cells[b] });
-            }
-            for (; i < linkPool.Count; i++) Show(linkPool[i], false);
-
-            i = 0;
-            foreach (var pair in layout.Cells)
-            {
-                if (i >= tilePool.Count) break;
-                var center = PlanCell(pair.Key);
-                bool important = Minimap.Label(pair.Value.Name) != null;
-                float side = important ? big : room;
-                var box = tilePool[i++];
-                PlacePx(box, center.x - side / 2, center.y - side / 2, side, side);
-                var fog = new Fog { Box = box, A = pair.Value, Important = important, Tile = true };
-                drawnTiles.Add(fog);
-                tileOf[pair.Value] = fog; // pokój na kilku polach: wszystkie pola mają tę samą jasność, wystarczy jedno
-
-            }
-            for (; i < tilePool.Count; i++) Show(tilePool[i], false);
-
-            i = 0;
             foreach (var pair in layout.Anchors)
             {
                 string label = Minimap.Label(pair.Key.Name);
@@ -559,7 +566,7 @@ namespace zCore.Features
                 float width = 14 + label.Length * 7.6f;
                 PlacePx(box, -width / 2, 0, width, 20);
                 Set(text, label);
-                drawnLabels.Add((box, PlanCell(pair.Value), big / 2 + 6, tileOf.TryGetValue(pair.Key, out var owner) ? owner : null));
+                drawnLabels.Add((box, PlanCell(pair.Value), cell * .25f + 6, tileOf.TryGetValue(pair.Key, out var owner) ? owner : null));
             }
             for (; i < labelPool.Count; i++) Show(labelPool[i].Box, false);
 
@@ -617,6 +624,17 @@ namespace zCore.Features
                 Display(box, alpha);
                 var s = Screen(at, center, shown);
                 Shift(box, s.x, s.y + below);
+            }
+
+            var marked = Minimap.Waypoint(Player);
+            if (marked != null && drawn.Anchors.TryGetValue(marked, out var anchor))
+            {
+                var s = Screen(PlanCell(anchor), center, shown);
+                var edge = new Vector2(Mathf.Clamp(s.x, 26, MapWidth - 26), Mathf.Clamp(s.y, MapHead + 26, MapHeight - MapFoot - 50));
+                Shift(wp, edge.x, edge.y);
+                float pulse = Time.time * .9f % 1f;
+                Scale(wpPulse, .6f + pulse * .9f);
+                Display(wpPulse, 1 - pulse);
             }
 
             foreach (var blip in blips)
@@ -727,16 +745,94 @@ namespace zCore.Features
                 Set(tipLine, $"POZA ZASIĘGIEM  ·  TIER {tier}");
                 return;
             }
-            Set(tipTitle, Minimap.Title(hovered));
+            Set(tipTitle, Minimap.Title(hovered) + (Minimap.Waypoint(Player) == hovered ? "  ◆" : ""));
             Set(tipLine, inside.Count == 0
                 ? (Minimap.Visited(Player, hovered) ? "ODKRYTE  ·  PUSTO" : "NIEODKRYTE")
                 : string.Join(", ", inside.Take(3)) + (inside.Count > 3 ? $" +{inside.Count - 3}" : ""));
         }
 
-        private Vector2 PlanCell(Vector2Int c) => new((c.x - drawn.MinX + .5f) * cell, (drawn.MaxZ - c.y + .5f) * cell);
+        private Vector2 PlanCell(Vector2Int c) => Minimap.PlanPoint(drawn, cell, c);
 
-        private Vector2 ToPlan(Vector3 world) =>
-            new((world.x / RoomIdentifier.GridScale.x - drawn.MinX + .5f) * cell, (drawn.MaxZ - world.z / RoomIdentifier.GridScale.z + .5f) * cell);
+        /// <summary>Rozkłada pulę pod plan strefy (menu i mapka GPS używają tego samego). Wszystko startuje we mgle.</summary>
+        private void PlaceLayout(Minimap.Layout layout, float size, List<DisplayElement> links, List<DisplayElement> boxes,
+            List<Fog> tiles, List<Fog> joins, Dictionary<RoomIdentifier, Fog> owners)
+        {
+            tiles.Clear();
+            joins.Clear();
+            owners.Clear();
+            float side = size * .5f, arm = size * .3f;
+            int i = 0;
+            foreach (var (a, b) in layout.Links)
+            {
+                if (i >= links.Count) break;
+                var start = Minimap.PlanPoint(layout, size, a);
+                var end = Minimap.PlanPoint(layout, size, b);
+                var link = links[i++];
+                if (a.y == b.y) PlacePx(link, Mathf.Min(start.x, end.x), start.y - arm / 2, Mathf.Abs(end.x - start.x), arm);
+                else PlacePx(link, start.x - arm / 2, Mathf.Min(start.y, end.y), arm, Mathf.Abs(end.y - start.y));
+                joins.Add(new Fog { Box = link, A = layout.Cells[a], B = layout.Cells[b] });
+            }
+            for (; i < links.Count; i++) Show(links[i], false);
+            i = 0;
+            foreach (var pair in layout.Cells)
+            {
+                if (i >= boxes.Count) break;
+                var center = Minimap.PlanPoint(layout, size, pair.Key);
+                var box = boxes[i++];
+                PlacePx(box, center.x - side / 2, center.y - side / 2, side, side);
+                var fog = new Fog { Box = box, A = pair.Value, Tile = true };
+                tiles.Add(fog);
+                owners[pair.Value] = fog; // pokój na kilku polach: wszystkie pola mają tę samą jasność, wystarczy jedno
+            }
+            for (; i < boxes.Count; i++) Show(boxes[i], false);
+        }
+
+        /// <summary>Zasięg widzenia od pokoju gracza w jego strefie; liczony tylko przy zmianie pokoju albo tieru.</summary>
+        private void UpdateSight(RoomIdentifier here)
+        {
+            if (here == sightFrom && tier == sightTier && sight.Count > 0) return;
+            sightFrom = here;
+            sightTier = tier;
+            if (here != null && Minimap.Zones.Contains(here.Zone)) Minimap.Reach(Minimap.Get(here.Zone), here, Minimap.TierReach[tier - 1], sight);
+            else sight.Clear();
+        }
+
+        /// <summary>Kolory i jasność planu: twój pokój w akcencie, odkryte jaśniej, trasa GPS fioletowa i widoczna przez mgłę.</summary>
+        private void ShadePlan(List<Fog> tiles, List<Fog> joins, Dictionary<RoomIdentifier, Fog> owners, RoomIdentifier here)
+        {
+            foreach (var t in tiles)
+            {
+                bool mine = t.A == here, lit = Minimap.Visited(Player, t.A), onRoute = routeSet.Contains(t.A);
+                t.Goal = onRoute ? Mathf.Max(Goal(t.A), .6f) : Goal(t.A);
+                Tone(t.Box, mine ? Tint(.45f) : lit ? FloorLit : Floor);
+                Edge(t.Box, mine ? accent : onRoute ? Gps : Clear);
+            }
+            foreach (var l in joins)
+            {
+                bool onRoute = l.A == l.B ? routeSet.Contains(l.A) : routePairs.Contains((l.A, l.B)) || routePairs.Contains((l.B, l.A));
+                float goal = Mathf.Min(owners.TryGetValue(l.A, out var a) ? a.Goal : 0, owners.TryGetValue(l.B, out var b) ? b.Goal : 0);
+                l.Goal = onRoute ? 1 : goal;
+                Tone(l.Box, onRoute ? Gps : Minimap.Visited(Player, l.A) && Minimap.Visited(Player, l.B) ? FloorLit : Floor);
+            }
+        }
+
+        /// <summary>Trasa do znacznika, liczona od nowa tylko przy zmianie pokoju albo znacznika.</summary>
+        private void UpdateRoute(RoomIdentifier here)
+        {
+            var target = Minimap.Waypoint(Player);
+            if (here == routeFrom && target == routeTo) return;
+            routeFrom = here;
+            routeTo = target;
+            route.Clear();
+            routeSet.Clear();
+            routePairs.Clear();
+            routeNext = FacilityZone.None;
+            if (target == null || !Minimap.Route(here, target, route, out routeNext)) return;
+            foreach (var room in route) routeSet.Add(room);
+            for (int i = 1; i < route.Count; i++) routePairs.Add((route[i - 1], route[i]));
+        }
+
+        private Vector2 ToPlan(Vector3 world) => Minimap.PlanPoint(drawn, cell, world);
 
         private void Scale(DisplayElement e, float s)
         {

@@ -26,7 +26,7 @@ namespace zCore.Features
         private const int Home = -1, Play = 0, Profile = 1, MissionTab = 2, Queue = 3, Ranking = 4, Map = 5, Settings = 6;
         private const float LogoSize = 150f, SlashStep = 30f, SlashWidth = 17f, LogoGap = 30f;
         private static readonly string[] TabNames = { "GRAJ", "PROFIL", "MISJE", "KOLEJKA", "RANKING", "MINIMAPA", "USTAWIENIA" };
-        private static readonly string[] TabHints = { "LOBBY  ·  GOTOWOŚĆ  ·  START", "STATYSTYKI", "DZIENNE / TYGODNIOWE", "KTO CZEKA", "NAJLEPSI" };
+        private static readonly string[] TabHints = { "LOBBY  ·  GOTOWOŚĆ  ·  START", "STATYSTYKI", "DZIENNE / TYGODNIOWE", "KTO CZEKA", "NAJLEPSI", "", "TIERY  ·  MINIMAPA" };
         private static readonly string[][] Options =
         {
             Array.Empty<string>(), Array.Empty<string>(), new[] { "DZIENNE", "TYGODNIOWE" }, Array.Empty<string>(),
@@ -193,7 +193,8 @@ namespace zCore.Features
             Rule(chrome, 4, 89.6f, 92);
             var footer = Row(Abs(chrome, 4, 91.2f, 60, 3.4f));
             var keys = inRound
-                ? new[] { ("KAMERA", "Kursor"), ("ENTER", "Wybierz"), ("BACKSPACE", "Wstecz"), (plugin.Config.MenuSuggestedKey.ToString().ToUpperInvariant(), "Zamknij") }
+                ? new[] { ("KAMERA", "Kursor"), ("ENTER", "Wybierz"), ("BACKSPACE", "Wstecz"), (plugin.Config.MenuSuggestedKey.ToString().ToUpperInvariant(), "Zamknij"),
+                    (plugin.Config.MinimapMarkerKey.ToString().ToUpperInvariant(), "Znacznik") }
                 : new[] { ("LPM", "Wybierz"), ("PPM", "Wstecz"), (".menu", "Schowaj menu") };
             foreach (var (key, label) in keys)
             {
@@ -207,14 +208,15 @@ namespace zCore.Features
             Display(homeGroup, 0);
             homeStatus = Caption(Abs(homeGroup, 0, 39.6f, 100, 3.4f));
             homeSub = Txt(Center(Abs(homeGroup, 0, 43.6f, 100, 3)), "", 16, Muted, FontType.RobotoMonoMedium, 2);
-            homeButtons.Add(Button(homeGroup, 13, 51, 22.4f, 17, TabNames[0], TabHints[0], () => Open(Play), 56, Kind.Primary, "01"));
-            for (int i = 1; i < 5; i++)
+            homeButtons.Add(Button(homeGroup, 8, 51, 20, 17, TabNames[0], TabHints[0], () => Open(Play), 56, Kind.Primary, "01"));
+            var homeTabs = new[] { Profile, MissionTab, Queue, Ranking, Settings };
+            for (int i = 0; i < homeTabs.Length; i++)
             {
-                int tab = i;
-                homeButtons.Add(Button(homeGroup, 36.2f + (i - 1) * 12.8f, 51, 12, 17, TabNames[i], TabHints[i], () => Open(tab), 28, Kind.Card, $"0{i + 1}"));
+                int tab = homeTabs[i];
+                homeButtons.Add(Button(homeGroup, 28.8f + i * 12.8f, 51, 12, 17, TabNames[tab], TabHints[tab], () => Open(tab), 26, Kind.Card, $"0{i + 2}"));
             }
             homeCards = new[] { ("DOŚWIADCZENIE", accent), ("ZCOINY", Gold), ("MISJE DZIENNE", accent), ("MISJE TYGODNIOWE", accent) }
-                .Select((s, i) => StatCard(Abs(homeGroup, 13 + i * 18.55f, 71, 17.75f, 11.6f), s.Item1, s.Item2, i >= 2)).ToArray();
+                .Select((s, i) => StatCard(Abs(homeGroup, 8 + i * 21.2f, 71, 20.4f, 11.6f), s.Item1, s.Item2, i >= 2)).ToArray();
 
             // ---- zakładki: lewa kolumna jak raport rundy, prawa z treścią ----
             tabGroup = Abs(root, 0, 0, 100, 100);
@@ -283,12 +285,24 @@ namespace zCore.Features
             canvas.Spawn(player.ReferenceHub);
         }
 
-        public void Destroy() => canvas.Destroy();
+        public void Destroy()
+        {
+            canvas.Destroy();
+            gps?.Destroy();
+        }
 
         /// <summary>Wywoływane co klatkę serwera. Dane z profilu odświeża tylko, gdy <paramref name="slow"/>.</summary>
         public void Frame(float delta, bool slow)
         {
             if (!constructed) return;
+            Tick(delta);
+            MoveCursor();
+            if (screen == Map) MapFrame();
+            if (slow) Refresh();
+        }
+
+        private void Tick(float delta)
+        {
             clock += delta;
             for (int i = tweens.Count - 1; i >= 0; i--)
             {
@@ -298,9 +312,6 @@ namespace zCore.Features
                 t.Apply(t.Cubic ? 1 - inv * inv * inv : 1 - inv * inv);
                 if (k >= 1) tweens.Remove(t);
             }
-            MoveCursor();
-            if (screen == Map) MapFrame();
-            if (slow) Refresh();
         }
 
         public void Click()
@@ -335,10 +346,13 @@ namespace zCore.Features
         {
             Show(canvas, false);
             tweens.Clear();
+            hidden = true;
         }
 
         public void Reveal()
         {
+            hidden = false;
+            if (gps != null) Show(gps, false);
             Show(canvas, true);
             centerYaw = float.NaN;
             followZone = true;

@@ -41,7 +41,12 @@
   .btn.accent { background: #66E4C3; color: #0a0c0e; border-color: transparent; font-weight: 700; }
   #touchBack { position: absolute; left: 50%; bottom: 8px; transform: translateX(-50%); display: none; z-index: 3; opacity: .7; font-size: 11px; padding: 3px 10px; min-height: 0; }
   #screen:fullscreen #touchBack, #screen.fake-full #touchBack { display: block; }
-  @media (pointer: coarse) { #touchBack { display: block; } }
+  #touchMark { position: absolute; right: 8px; bottom: 8px; display: none; z-index: 3; opacity: .7; font-size: 11px; padding: 3px 10px; min-height: 0; }
+  #screen:fullscreen #touchMark, #screen.fake-full #touchMark { display: block; }
+  @media (pointer: coarse) { #touchBack, #touchMark { display: block; } }
+  #toast { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); background: rgba(181,123,255,.92); color: #0a0c0e; padding: 6px 14px;
+    border-radius: 8px; font: 500 14px Roboto, Arial, sans-serif; opacity: 0; transition: opacity .3s; pointer-events: none; z-index: 4; }
+  #toast.on { opacity: 1; }
 
   #rotate { display: none; width: 100%; max-width: 640px; font-size: 13px; color: #f8c96b; background: rgba(248,201,107,.08); border: 1px solid rgba(248,201,107,.25); border-radius: 8px; padding: 8px 12px; }
   @media (orientation: portrait) and (max-width: 820px) { #rotate { display: block; } }
@@ -71,6 +76,8 @@
     <div id="fit"><div id="stage"></div></div>
     <div id="overlay"></div>
     <button class="btn" id="touchBack" type="button" aria-label="Wstecz (PPM)">◀ PPM / Wstecz</button>
+    <button class="btn" id="touchMark" type="button" aria-label="Znacznik (B)">◆ Znacznik</button>
+    <div id="toast"></div>
   </div>
   <div class="bar">
     <label>Akcent
@@ -104,6 +111,7 @@
         <li><b>Komputer:</b> mysz = kursor (w grze kursor chodzi za kamerą), <kbd>LPM</kbd> wybierz, <kbd>PPM</kbd> wstecz.</li>
         <li><b>Klawiatura:</b> <kbd>←</kbd><kbd>↑</kbd> / <kbd>→</kbd><kbd>↓</kbd> zmiana przycisku, <kbd>Enter</kbd> wybierz, <kbd>Backspace</kbd> wstecz (w grze: klawisze z ustawień serwera).</li>
         <li><b>Runda:</b> przycisk „Runda: menu pod K” albo <kbd>K</kbd> otwiera menu z minimapą (w grze klawisz z ustawień serwera albo <code>.menu</code>). Mapa poniżej jest losowa, w grze powstaje z siatki pokoi.</li>
+        <li><b>Znacznik GPS:</b> w minimapie najedź kursorem na pokój i naciśnij <kbd>B</kbd> (albo środkowy przycisk myszy, na telefonie „◆ Znacznik”). Ten sam klawisz na tym samym pokoju zdejmuje znacznik. Po zamknięciu menu w lewym górnym rogu zostaje mapka z trasą.</li>
         <li><b>Tiery minimapy:</b> wybór „Tier minimapy” udaje poziom gracza (w grze: progi LVL 1/15/30/50/75 z configu). Zakładka <b>USTAWIENIA</b> pokazuje tier i przełączniki.</li>
         <li><b>Telefon:</b> dotknij przycisku = kursor + LPM, przycisk „PPM / Wstecz” w rogu.</li>
       </ul>
@@ -132,7 +140,7 @@
   const TITLE = 'zCORE';                      // Config.MenuTitle
   const HOME = -1, PLAY = 0, PROFILE = 1, MISSION_TAB = 2, QUEUE = 3, RANKING = 4, MAP = 5, SETTINGS = 6;
   const TAB_NAMES = ['GRAJ', 'PROFIL', 'MISJE', 'KOLEJKA', 'RANKING', 'MINIMAPA', 'USTAWIENIA'];
-  const TAB_HINTS = ['LOBBY  ·  GOTOWOŚĆ  ·  START', 'STATYSTYKI', 'DZIENNE / TYGODNIOWE', 'KTO CZEKA', 'NAJLEPSI'];
+  const TAB_HINTS = ['LOBBY  ·  GOTOWOŚĆ  ·  START', 'STATYSTYKI', 'DZIENNE / TYGODNIOWE', 'KTO CZEKA', 'NAJLEPSI', '', 'TIERY  ·  MINIMAPA'];
   const OPTIONS = [[], [], ['DZIENNE', 'TYGODNIOWE'], [], ['POZIOM', 'ZCOINY', 'ZABÓJSTWA', 'SEZON'], [], []];
   const rgb = (h, a = 1) => [parseInt(h.slice(1, 3), 16) / 255, parseInt(h.slice(3, 5), 16) / 255, parseInt(h.slice(5, 7), 16) / 255, a];
   // Tło canvasa ma alfę 1: przez menu nie widać świata (ani siebie z Micro-HID). Półprzezroczyste warstwy leżą tylko na nim.
@@ -283,7 +291,7 @@
 
     Rule(v.chrome, 4, 89.6, 92);
     const footer = Row(Abs(v.chrome, 4, 91.2, 60, 3.4));
-    for (const [key, label] of inRound ? [['KAMERA', 'Kursor'], ['ENTER', 'Wybierz'], ['BACKSPACE', 'Wstecz'], ['K', 'Zamknij']]
+    for (const [key, label] of inRound ? [['KAMERA', 'Kursor'], ['ENTER', 'Wybierz'], ['BACKSPACE', 'Wstecz'], ['K', 'Zamknij'], ['B', 'Znacznik']]
       : [['LPM', 'Wybierz'], ['PPM', 'Wstecz'], ['.menu', 'Schowaj menu']]) {
       Txt(footer, key, 17, accent, 'RobotoMonoBold').style.marginRight = '12px';
       Txt(footer, label, 17, MUTED, 'RobotoRegular').style.marginRight = '40px';
@@ -295,11 +303,11 @@
     Opacity(v.homeGroup, 0);
     v.homeStatus = Caption(Abs(v.homeGroup, 0, 39.6, 100, 3.4), '', accent);
     v.homeSub = Txt(Center(Abs(v.homeGroup, 0, 43.6, 100, 3)), '', 16, MUTED, 'RobotoMonoMedium', 2);
-    v.homeButtons.push(Button(v, v.homeGroup, 13, 51, 22.4, 17, TAB_NAMES[0], TAB_HINTS[0], () => open(v, 0), 56, 'primary', '01'));
-    for (let i = 1; i < 5; i++)
-      v.homeButtons.push(Button(v, v.homeGroup, 36.2 + (i - 1) * 12.8, 51, 12, 17, TAB_NAMES[i], TAB_HINTS[i], () => open(v, i), 28, 'card', '0' + (i + 1)));
+    v.homeButtons.push(Button(v, v.homeGroup, 8, 51, 20, 17, TAB_NAMES[0], TAB_HINTS[0], () => open(v, 0), 56, 'primary', '01'));
+    [PROFILE, MISSION_TAB, QUEUE, RANKING, SETTINGS].forEach((tab, i) =>
+      v.homeButtons.push(Button(v, v.homeGroup, 28.8 + i * 12.8, 51, 12, 17, TAB_NAMES[tab], TAB_HINTS[tab], () => open(v, tab), 26, 'card', '0' + (i + 2))));
     v.homeCards = [['DOŚWIADCZENIE', accent], ['ZCOINY', GOLD], ['MISJE DZIENNE', accent], ['MISJE TYGODNIOWE', accent]]
-      .map(([label, color], i) => StatCard(Abs(v.homeGroup, 13 + i * 18.55, 71, 17.75, 11.6), label, color, i >= 2));
+      .map(([label, color], i) => StatCard(Abs(v.homeGroup, 8 + i * 21.2, 71, 20.4, 11.6), label, color, i >= 2));
 
     // ---- zakładki: lewa kolumna (karta gracza jak raport rundy), prawa (treść) ----
     v.tabGroup = Abs(root, 0, 0, 100, 100);
@@ -786,7 +794,7 @@
   const round = { time: 0, alive: 18, zone: 'LIGHT', at: null, next: null, k: 0, yaw: 0, visited: new window.Set(), others: [], role: 'CLASS-D' };
   function resetRound() {
     const l = facility.LIGHT;
-    Object.assign(round, { time: 0, alive: 18, zone: 'LIGHT', at: l.list.find(c => c.label === 'KLASA D') || l.list[0], next: null, k: 0, visited: new window.Set() });
+    Object.assign(round, { wp: null, time: 0, alive: 18, zone: 'LIGHT', at: l.list.find(c => c.label === 'KLASA D') || l.list[0], next: null, k: 0, visited: new window.Set() });
     round.visited.add(round.at);
     const r = mulberry(5);
     round.others = [['Zielony_Kot', 'CLASS-D', 'LIGHT'], ['Klasa_D_007', 'CLASS-D', 'LIGHT'], ['Doktor_K', 'SCIENTIST', 'LIGHT'], ['Blaszak', 'FACILITY GUARD', 'LIGHT'],
@@ -795,6 +803,25 @@
       .map(([nick, role, zone]) => { const L = facility[zone]; return { nick, role, zone, at: L.list[Math.floor(r() * L.list.length)], next: null, k: 0 }; });
     // Dwóch sojuszników zaczyna obok ciebie, żeby było widać plakietki jedna pod drugą.
     round.others[0].at = round.at.links[0]; round.others[1].at = round.at.links[0];
+  }
+  // ======= GPS (Minimap.Route): BFS po pokojach strefy, do innej strefy przez windę (LIGHT–HEAVY) albo checkpoint (HEAVY–ENTRANCE) =======
+  const GPS = rgb('#b57bff');
+  const exitTo = (c, zone) => c.label && (zone === 'LIGHT' ? c.label.startsWith('WINDA') && 'HEAVY' : zone === 'ENTRANCE' ? c.label === 'CHECKPOINT' && 'HEAVY'
+    : c.label.startsWith('WINDA') ? 'LIGHT' : c.label === 'CHECKPOINT' && 'ENTRANCE') || null;
+  const toward = (from, to) => from === 'HEAVY' ? to : 'HEAVY';
+  function routeTo(at, zone, wp) {
+    if (!at || !wp) return { path: [], next: null };
+    const next = wp.zone === zone ? null : toward(zone, wp.zone), parent = new Map([[at, null]]), queue = [at];
+    while (queue.length) {
+      const c = queue.shift();
+      if (next ? exitTo(c, zone) === next : c === wp.c) { const path = []; for (let r = c; r; r = parent.get(r)) path.unshift(r); return { path, next }; }
+      for (const n of c.links) if (!parent.has(n)) { parent.set(n, c); queue.push(n); }
+    }
+    return { path: [], next };
+  }
+  function switchZone(w, to) {
+    const L = facility[to], name = exitTo(w.at, w.zone) === to ? w.at.label : null;
+    w.zone = to; w.at = L.list.find(c => c.label === name) || L.list.find(c => exitTo(c, to)) || L.list[0];
   }
   function walk(w, dt, speed, rnd) {
     if (!w.next) { w.next = w.at.links[Math.floor(rnd() * w.at.links.length)]; w.k = 0; }
@@ -808,13 +835,13 @@
     round.time += dt;
     if (!round.at) return;
     const prev = worldPos(round);
+    // Ze znacznikiem symulowany gracz idzie trasą GPS (żeby było widać, jak trasa się skraca).
+    if (!round.next && round.wp) { const r = routeTo(round.at, round.zone, round.wp); if (r.path.length > 1) { round.next = r.path[1]; round.k = 0; } }
     if (walk(round, dt, .45, Math.random)) {
       round.visited.add(round.at);
-      if (round.at.label && round.at.label.startsWith('WINDA') && Math.random() < .5) {
-        const z = round.zone === 'LIGHT' ? 'HEAVY' : round.zone === 'HEAVY' ? 'ENTRANCE' : 'HEAVY';
-        const L = facility[z]; round.zone = z; round.at = L.list.find(c => c.label && c.label.startsWith('WINDA')) || L.list[0];
-        round.visited.add(round.at);
-      }
+      const exit = exitTo(round.at, round.zone), r = round.wp && routeTo(round.at, round.zone, round.wp);
+      if (exit && (r ? r.next === exit && r.path.length === 1 : Math.random() < .5)) { switchZone(round, exit); round.visited.add(round.at); }
+      if (round.wp && round.wp.c === round.at) { round.wp = null; toast('GPS', 'Jesteś na miejscu'); }
     }
     const now = worldPos(round);
     if (now.x !== prev.x || now.z !== prev.z) round.yaw = Math.atan2(now.x - prev.x, now.z - prev.z) * 180 / Math.PI;
@@ -848,6 +875,43 @@
     return b;
   }
 
+  function buildWaypoint(parent) {
+    const box = Px(parent, 0, 0, 0, 0); Show(box, false);
+    const w = { box, pulse: Fill(Px(box, -20, -20, 40, 40), CLEAR, 2, GPS, 20) };
+    Tf(Fill(Px(box, -10, -10, 20, 20), GPS, 3, WHITE, 3), { r: 45 });
+    Fill(Px(box, -3, -3, 6, 6), WHITE, 0, null, 3);
+    w.tag = Center(Fill(Px(box, -70, 18, 140, 22), TAG_BACK, 1, GPS, 4));
+    w.text = Txt(w.tag, '', 11, WHITE, 'RobotoMonoBold', 1);
+    return w;
+  }
+  const meters = c => Math.round(Math.hypot(c.x - worldPos(round).x, c.z - worldPos(round).z) * 15);
+  function toggleMarker(v) {
+    if (!v || !v.constructed || v.screen !== MAP || !v.hovered) return;
+    if (round.wp && round.wp.c === v.hovered) round.wp = null;
+    else {
+      if (goal(v, v.hovered) <= 0) return;
+      round.wp = { c: v.hovered, zone: v.shownZone };
+      tween(v, v.wp.box, v.clock, .35, k => Tf(v.wp.box, { s: 1.6 - .6 * k }), 'out3');
+    }
+    refreshMap(v);
+  }
+  const routePair = (route, a, b) => { for (let i = 1; i < route.length; i++) if ((route[i - 1] === a && route[i] === b) || (route[i - 1] === b && route[i] === a)) return true; return false; };
+  // ShadePlan: twój pokój w akcencie, odkryte jaśniej, trasa GPS fioletowa i widoczna przez mgłę.
+  function shadePlan(v, tiles, links, tileOf, here, route) {
+    const on = new window.Set(route);
+    for (const t of tiles) {
+      const mine = t.c === here, onRoute = on.has(t.c);
+      t.goal = onRoute ? Math.max(goal(v, t.c), .6) : goal(v, t.c);
+      Color(t.e, mine ? alpha(v.accent, .45) : round.visited.has(t.c) ? FLOOR_LIT : FLOOR);
+      t.e.style.borderColor = css(mine ? v.accent : onRoute ? GPS : CLEAR);
+    }
+    for (const l of links) {
+      const onRoute = routePair(route, l.a, l.b);
+      l.goal = onRoute ? 1 : Math.min(tileOf.get(l.a)?.goal || 0, tileOf.get(l.b)?.goal || 0);
+      Color(l.e, onRoute ? GPS : round.visited.has(l.a) && round.visited.has(l.b) ? FLOOR_LIT : FLOOR);
+    }
+  }
+
   function buildMap(v) {
     v.mapGroup = Abs(v.content, 0, 0, 100, 100);
     v.viewport = Fill(Abs(v.mapGroup, 4, 13, 62, 74), GROUND, 1, PANEL_LINE, 8);
@@ -862,12 +926,13 @@
     Txt(v.fogNote, 'Plan pojawi się, gdy tu dotrzesz', 14, MUTED, 'RobotoMedium').style.marginTop = '10px';
     v.overlay = Px(v.viewport, 0, 0, MAP_W, MAP_H);
     for (let i = 0; i < 24; i++) {
-      const box = Center(Fill(Px(v.overlay, 0, 0, 100, 20), TAG_BACK, 1, alpha(GOLD, .45), 3)); Show(box, false);
-      v.labelPool.push({ box, text: Txt(box, '', 11, GOLD, 'RobotoMonoBold', 1) });
+      const box = Center(Fill(Px(v.overlay, 0, 0, 100, 20), TAG_BACK, 1, PANEL_LINE, 3)); Show(box, false);
+      v.labelPool.push({ box, text: Txt(box, '', 11, SOFT, 'RobotoMonoBold', 1) });
     }
     v.blips = [];
     for (let i = 0; i < 40; i++) v.blips.push(buildBlip(v));
     for (let i = 0; i < 16; i++) v.pins.push(buildPin(v));
+    v.wp = buildWaypoint(v.overlay);
     v.me = Px(v.overlay, MIDDLE.x, MIDDLE.y, 0, 0);
     v.mePulse = Fill(Px(v.me, -26, -26, 52, 52), CLEAR, 2, v.accent, 26);
     Tf(Fill(Px(v.me, -13, -15, 26, 26), v.accent, 3, DARK, 3), { r: 45 });
@@ -888,7 +953,7 @@
     v.allyCount = counter(ALLY, SOFT); v.enemyCount = counter(ENEMY, ENEMY);
     v.roomCount = Txt(counts, '', 13, MUTED, 'RobotoMonoBold', 2);
     const foot = Row(Fill(Px(v.viewport, 0, MAP_H - MAP_FOOT, MAP_W, MAP_FOOT), STRIP)); foot.style.paddingLeft = '28px';
-    for (const [c, ring, r, text] of [[v.accent, CLEAR, 3, 'TY'], [MUTED, ALLY, 7, 'SOJUSZNIK'], [MUTED, ENEMY, 7, 'WRÓG'], [FLOOR, GOLD, 3, 'WAŻNE'], [FLOOR_LIT, CLEAR, 3, 'ODKRYTE'], [ITEM_COLOR.Keycard, DARK, 3, 'PRZEDMIOT']]) {
+    for (const [c, ring, r, text] of [[v.accent, CLEAR, 3, 'TY'], [MUTED, ALLY, 7, 'SOJUSZNIK'], [MUTED, ENEMY, 7, 'WRÓG'], [GPS, WHITE, 3, 'ZNACZNIK'], [FLOOR_LIT, CLEAR, 3, 'ODKRYTE'], [ITEM_COLOR.Keycard, DARK, 3, 'PRZEDMIOT']]) {
       swatch(foot, c, ring, r, 14).style.marginRight = '9px';
       Txt(foot, text, 12, MUTED, 'RobotoMonoBold', 1.5).style.marginRight = '30px';
     }
@@ -948,7 +1013,7 @@
     });
     for (let i = layout.links.length; i < v.linkPool.length; i++) Show(v.linkPool[i], false);
     layout.list.forEach((c, i) => {
-      const e = v.tilePool[i], p = planCell(v, c), side = c.label ? big : room;
+      const e = v.tilePool[i], p = planCell(v, c), side = room;
       place(e, p.x - side / 2, p.y - side / 2, side, side);
       const f = { e, c, tile: true, shown: 0, goal: 0 };
       v.tiles.push(f); v.tileOf.set(c, f);
@@ -959,7 +1024,7 @@
       if (!c.label || i >= v.labelPool.length) continue;
       const { box, text } = v.labelPool[i++], w = 14 + c.label.length * 7.6;
       place(box, -w / 2, 0, w, 20); Set(text, c.label);
-      v.labels.push({ box, at: planCell(v, c), below: big / 2 + 6, room: v.tileOf.get(c) });
+      v.labels.push({ box, at: planCell(v, c), below: room / 2 + 6, room: v.tileOf.get(c) });
     }
     for (; i < v.labelPool.length; i++) Show(v.labelPool[i].box, false);
     tween(v, v.world, v.clock, .3, k => { v.worldScale = .94 + .06 * k; }, 'out3');
@@ -990,16 +1055,11 @@
     if (layout !== v.drawn || wanted !== v.drawnAt) drawMap(v, layout, wanted);
     const here = round.zone === v.shownZone ? round.at : null;
     if (round.at !== v.sightFrom || tier !== v.sightTier) { v.sightFrom = round.at; v.sightTier = tier; v.sight = reach(round.at, TIER_REACH[tier - 1]); }
-    for (const t of v.tiles) {
-      const { e, c } = t, mine = c === here;
-      t.goal = goal(v, c);
-      Color(e, mine ? alpha(v.accent, .45) : round.visited.has(c) ? FLOOR_LIT : FLOOR);
-      e.style.borderColor = css(mine ? v.accent : c.label ? GOLD : CLEAR);
-    }
-    for (const l of v.links) {
-      l.goal = Math.min(v.tileOf.get(l.a)?.goal || 0, v.tileOf.get(l.b)?.goal || 0);
-      Color(l.e, round.visited.has(l.a) && round.visited.has(l.b) ? FLOOR_LIT : FLOOR);
-    }
+    v.route = round.zone === v.shownZone ? routeTo(round.at, round.zone, round.wp).path : [];
+    shadePlan(v, v.tiles, v.links, v.tileOf, here, v.route);
+    const wpShown = !!round.wp && round.wp.zone === v.shownZone;
+    Show(v.wp.box, wpShown);
+    if (round.wp) { const t = `${roomTitle(round.wp.c)}  ·  ${meters(round.wp.c)} M`, w = Math.round(16 + t.length * 7); Set(v.wp.text, t); place(v.wp.tag, -w / 2, 18, w, 22); }
 
     const blind = !v.tiles.some(t => t.goal > 0);
     if (blind && !v.blind) fade(v, v.fogNote, v.clock, .4);
@@ -1100,6 +1160,11 @@
       Opacity(l.box, a);
       const s = toScreen(v, l.at, center, deg); Tf(l.box, { x: s.x, y: s.y + l.below });
     }
+    if (round.wp && round.wp.zone === v.shownZone) {
+      const s = toScreen(v, planCell(v, round.wp.c), center, deg);
+      Tf(v.wp.box, { x: Math.min(MAP_W - 26, Math.max(26, s.x)), y: Math.min(MAP_H - MAP_FOOT - 50, Math.max(MAP_HEAD + 26, s.y)) });
+      const t = performance.now() / 1000 * .9 % 1; Tf(v.wp.pulse, { s: .6 + t * .9 }); Opacity(v.wp.pulse, 1 - t);
+    }
     for (const b of v.blips) { if (!b.item) continue; const s = toScreen(v, b.at, center, deg); Tf(b.box, { x: s.x, y: s.y }); }
     const taken = v.follow ? [{ x: center.x - 18, y: center.y - 18, w: 36, h: 36 }] : [];
     v.pinned.forEach((s, i) => {
@@ -1151,7 +1216,7 @@
     const inside = v.seen.filter(s => s.room === v.hovered).map(s => short(s.o.nick));
     if (round.zone === v.shownZone && roomOf(round) === v.hovered) inside.unshift('TY');
     if (goal(v, v.hovered) <= 0) { Set(v.tipTitle, 'NIEZNANE'); Set(v.tipLine, `POZA ZASIĘGIEM  ·  TIER ${simTier()}`); return; }
-    Set(v.tipTitle, roomTitle(v.hovered));
+    Set(v.tipTitle, roomTitle(v.hovered) + (round.wp && round.wp.c === v.hovered ? '  ◆' : ''));
     Set(v.tipLine, !inside.length ? (round.visited.has(v.hovered) ? 'ODKRYTE  ·  PUSTO' : 'NIEODKRYTE') : inside.slice(0, 3).join(', ') + (inside.length > 3 ? ` +${inside.length - 3}` : ''));
   }
 
@@ -1240,6 +1305,96 @@
       Ink(b.label, MUTED); Ink(b.sub, TRACK); Ink(b.arrow, GOLD);
     });
   }
+
+
+  // ======= Mapka GPS w rogu (MenuView.Gps.cs): widać ją, gdy jest znacznik, a menu jest schowane =======
+  const GPS_W = 360, GPS_H = 250, GPS_STRIP = 46, GPS_CELL = 40, GPS_CENTER = { x: GPS_W / 2, y: (GPS_H - GPS_STRIP) * .62 };
+  function buildGps(v) {
+    const g = v.gps = { tiles: [], links: [], tileOf: new Map(), focus: { x: 0, y: 0 }, yaw: 0, snap: true, layout: null };
+    g.canvas = add(document.getElementById('stage'));
+    Object.assign(g.canvas.style, { position: 'absolute', inset: 0, display: 'none' });
+    // Tło "z gry" tylko w podglądzie, żeby było widać, że menu jest zamknięte.
+    g.scene = Abs(g.canvas, 0, 0, 100, 100);
+    g.scene.style.background = 'radial-gradient(ellipse at 50% 70%, #2a3238 0%, #12171b 55%, #07090b 100%)';
+    Txt(Center(Abs(g.scene, 0, 44, 100, 6)), 'widok z gry (symulacja)', 22, rgb('#3b4650'), 'RobotoMonoMedium', 4);
+    Txt(Center(Abs(g.scene, 0, 50, 100, 4)), 'K – menu  ·  gracz idzie trasą GPS', 16, rgb('#3b4650'), 'RobotoMonoMedium', 2);
+    g.frame = Fill(Px(g.canvas, 28, 28, GPS_W, GPS_H), rgb('#081016', .88), 1, alpha(v.accent, .45), 10);
+    g.frame.style.overflow = 'hidden';
+    g.world = Px(g.frame, GPS_CENTER.x, GPS_CENTER.y, 0, 0);
+    g.plan = Px(g.world, 0, 0, 0, 0);
+    g.linkPool = []; g.tilePool = [];
+    for (let i = 0; i < 160; i++) { const e = Fill(Px(g.plan, 0, 0, 0, 0), FLOOR); Show(e, false); g.linkPool.push(e); }
+    for (let i = 0; i < 100; i++) { const e = Fill(Px(g.plan, 0, 0, 0, 0), FLOOR, 2, CLEAR, 3); Show(e, false); g.tilePool.push(e); }
+    g.wp = buildWaypoint(g.frame); Show(g.wp.tag, false);
+    const me = Px(g.frame, GPS_CENTER.x, GPS_CENTER.y, 0, 0);
+    Tf(Fill(Px(me, -9, -11, 18, 18), v.accent, 2, DARK, 2), { r: 45 });
+    Tf(Fill(Px(me, -5, 1, 10, 10), GROUND), { r: 45 });
+    const strip = Row(Fill(Px(g.frame, 0, GPS_H - GPS_STRIP, GPS_W, GPS_STRIP), STRIP), 'space-between');
+    Object.assign(strip.style, { padding: '0 16px 0 12px' });
+    const left = Row(add(strip));
+    const bar = Fill(add(left), GPS, 0, null, 2); Object.assign(bar.style, { width: '4px', height: '28px', marginRight: '10px' });
+    const col = add(left);
+    g.title = Txt(col, '', 15, WHITE, 'RobotoBold'); g.hint = Txt(col, '', 10, GPS, 'RobotoMonoBold', 1);
+    g.dist = Txt(strip, '', 18, GPS, 'RobotoBold');
+    for (const x of [0, 1]) { Fill(Px(g.frame, x * (GPS_W - 22) + 4, 4, 18, 2), v.accent); Fill(Px(g.frame, x * (GPS_W - 6) + 3, 4, 2, 18), v.accent); }
+  }
+  function showGps(v, on) {
+    if (!v.gps) buildGps(v);
+    Show(v.gps.canvas, on);
+    if (on) { v.gps.snap = true; refreshGps(v); tween(v, v.gps.frame, v.clock, .35, k => { Opacity(v.gps.frame, k); Tf(v.gps.frame, { x: -24 * (1 - k) }); }, 'out3'); }
+  }
+  function refreshGps(v) {
+    const g = v.gps, layout = facility[round.zone];
+    if (!g || !round.wp) return;
+    if (g.layout !== layout) {
+      g.layout = layout; g.tiles = []; g.links = []; g.tileOf = new Map(); g.snap = true;
+      const cp = c => ({ x: (c.x - layout.minX + .5) * GPS_CELL, y: (layout.maxZ - c.z + .5) * GPS_CELL }), arm = GPS_CELL * .3, side = GPS_CELL * .5;
+      layout.links.forEach(([a, b], i) => {
+        const e = g.linkPool[i], s = cp(a), t = cp(b);
+        if (a.z === b.z) place(e, Math.min(s.x, t.x), s.y - arm / 2, Math.abs(t.x - s.x), arm); else place(e, s.x - arm / 2, Math.min(s.y, t.y), arm, Math.abs(t.y - s.y));
+        g.links.push({ e, a, b, shown: 0, goal: 0 });
+      });
+      for (let i = layout.links.length; i < g.linkPool.length; i++) Show(g.linkPool[i], false);
+      layout.list.forEach((c, i) => { const e = g.tilePool[i], p = cp(c); place(e, p.x - side / 2, p.y - side / 2, side, side); const f = { e, c, tile: true, shown: 0, goal: 0 }; g.tiles.push(f); g.tileOf.set(c, f); });
+      for (let i = layout.list.length; i < g.tilePool.length; i++) Show(g.tilePool[i], false);
+    }
+    const tier = simTier();
+    if (round.at !== v.sightFrom || tier !== v.sightTier) { v.sightFrom = round.at; v.sightTier = tier; v.sight = reach(round.at, TIER_REACH[tier - 1]); }
+    const r = routeTo(round.at, round.zone, round.wp);
+    g.route = r.path; g.next = r.next;
+    shadePlan(v, g.tiles, g.links, g.tileOf, round.at, r.path);
+    const end = r.next ? r.path[r.path.length - 1] : round.wp.c;
+    Set(g.title, roomTitle(round.wp.c));
+    Set(g.hint, !r.path.length ? 'GPS  ·  BRAK TRASY' : r.next ? `GPS  ·  DO ${r.next}  ·  ${r.path.length - 1} POK.` : `GPS  ·  ${round.wp.zone}  ·  ${r.path.length - 1} POK.`);
+    Set(g.dist, end ? `${meters(end)} M` : '');
+    g.end = end;
+  }
+  function hudFrame(v, dt) {
+    const g = v.gps;
+    tick(v, dt);
+    if (!g || !g.layout) return;
+    const k = g.snap ? 1 : 1 - Math.exp(-SMOOTH * Math.min(dt, .1)), fk = g.snap ? 1 : 1 - Math.exp(-FOG_SPEED * Math.min(dt, .1));
+    g.snap = false;
+    for (const f of g.tiles) fadeFog(f, fk);
+    for (const f of g.links) fadeFog(f, fk);
+    const pos = worldPos(round), L = g.layout;
+    const target = { x: (pos.x - L.minX + .5) * GPS_CELL, y: (L.maxZ - pos.z + .5) * GPS_CELL };
+    g.focus = { x: lerp(g.focus.x, target.x, k), y: lerp(g.focus.y, target.y, k) };
+    g.yaw = lerpAngle(g.yaw, opt('rotate') ? round.yaw : 0, k);
+    const deg = Math.round(g.yaw);
+    g.world.style.transform = `rotate(${-deg}deg)`;
+    Tf(g.plan, { x: -g.focus.x, y: -g.focus.y });
+    Show(g.wp.box, !!g.end);
+    if (!g.end) return;
+    const dx = (g.end.x - L.minX + .5) * GPS_CELL - g.focus.x, dy = (L.maxZ - g.end.z + .5) * GPS_CELL - g.focus.y, a = -deg * Math.PI / 180;
+    const sx = GPS_CENTER.x + dx * Math.cos(a) - dy * Math.sin(a), sy = GPS_CENTER.y + dx * Math.sin(a) + dy * Math.cos(a);
+    Tf(g.wp.box, { x: Math.min(GPS_W - 16, Math.max(16, sx)), y: Math.min(GPS_H - GPS_STRIP - 16, Math.max(16, sy)) });
+    const t = performance.now() / 1000 * .9 % 1; Tf(g.wp.pulse, { s: .6 + t * .9 }); Opacity(g.wp.pulse, 1 - t);
+  }
+  function toast(title, body) {
+    const t = document.getElementById('toast'); if (!t) return;
+    t.innerHTML = `<b>${title}</b> ${body}`; t.classList.add('on'); clearTimeout(toast.timer); toast.timer = setTimeout(() => t.classList.remove('on'), 2500);
+  }
   // ======= Symulacja serwera: wejście, odliczanie, start rundy =======
   const overlay = document.getElementById('overlay');
   function say(html, buttons) {
@@ -1255,6 +1410,7 @@
     if (view && view.inRound) {
       // W grze canvas zostaje u klienta schowany; ponowne K tylko go pokazuje.
       parked = view; view = null; parked.canvasEl.style.display = 'none';
+      if (round.wp) { showGps(parked, true); return; } // jak w grze: menu znika, w rogu zostaje mapka GPS
       say(`<b>${why}</b><span>Trwa runda. <kbd>K</kbd> (albo <kbd>.menu</kbd>) otwiera menu z minimapą jeszcze raz.</span>`,
         [['K – otwórz menu', () => openRound(), 'accent'], ['Nowe lobby', () => newLobby()]]);
       return;
@@ -1277,6 +1433,7 @@
     if (view && view.inRound) { closeMenu('Menu schowane.'); return; }
     if (parked) {
       view = parked; parked = null; view.canvasEl.style.display = 'flex';
+      if (view.gps) Show(view.gps.canvas, false);
       view.centerYaw = NaN; view.followZone = true; refresh(view); fadeIn(view);
       return;
     }
@@ -1306,6 +1463,10 @@
     const v = view;
     if (inRound) stepRound(dt);
     if (v && v.constructed) { tick(v, dt); if (v.screen === MAP) mapFrame(v, dt); }
+    if (parked && parked.gps && parked.gps.canvas.style.display !== 'none') {
+      if (!round.wp) { Show(parked.gps.canvas, false); say('<b>GPS: jesteś na miejscu</b><span>Znacznik zniknął. <kbd>K</kbd> otwiera menu.</span>', [['K – otwórz menu', () => openRound(), 'accent']]); }
+      else hudFrame(parked, dt);
+    }
     requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);
@@ -1319,7 +1480,7 @@
     const others = lobby.slice(1);
     if (others.length && Math.random() < .35) { const p = others[Math.floor(Math.random() * others.length)]; p.ready = !p.ready; }
   }, 1000);
-  setInterval(() => { if (view) refresh(view); }, 500);
+  setInterval(() => { if (view) refresh(view); if (parked && parked.gps) refreshGps(parked); }, 500);
 
   // ======= Wejście: mysz, dotyk, klawiatura =======
   const screen = document.getElementById('screen'), stage = document.getElementById('stage'), fit = document.getElementById('fit');
@@ -1331,9 +1492,10 @@
     if (!view || overlay.classList.contains('on') || e.target.closest('button')) return;
     const [x, y] = point(e);
     if (e.pointerType !== 'mouse') { moveCursor(view, x, y); click(view); return; }
-    if (e.button === 0) click(view); else if (e.button === 2) back(view);
+    if (e.button === 0) click(view); else if (e.button === 1) { toggleMarker(view); e.preventDefault(); } else if (e.button === 2) back(view);
   });
   screen.addEventListener('contextmenu', e => e.preventDefault());
+  document.getElementById('touchMark').addEventListener('click', e => { e.stopPropagation(); toggleMarker(view); });
   document.getElementById('touchBack').addEventListener('click', e => { e.stopPropagation(); if (view) back(view); });
   window.addEventListener('keydown', e => {
     if (e.target.matches('input, select')) return;
@@ -1344,6 +1506,7 @@
     else if (k === 'ArrowRight' || k === 'ArrowDown') move(view, 1);
     else if (k === 'Enter') activate(view);
     else if (k === 'Backspace') back(view);
+    else if (k === 'b' || k === 'B') toggleMarker(view);
     else return;
     e.preventDefault();
   });

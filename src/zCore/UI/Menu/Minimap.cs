@@ -34,6 +34,7 @@ namespace zCore.Features
 
         private static readonly Dictionary<FacilityZone, Layout> layouts = new();
         private static readonly Dictionary<Player, HashSet<RoomIdentifier>> visited = new();
+        private static readonly Dictionary<Player, RoomIdentifier> waypoints = new();
 
         public static void Register() => Exiled.Events.Handlers.Player.RoomChanged += OnRoomChanged;
 
@@ -44,9 +45,24 @@ namespace zCore.Features
         {
             layouts.Clear();
             visited.Clear();
+            waypoints.Clear();
         }
 
-        public static void Forget(Player player) => visited.Remove(player);
+        public static void Forget(Player player)
+        {
+            visited.Remove(player);
+            waypoints.Remove(player);
+        }
+
+        // ---- znacznik (jeden na gracza, jak w GTA) ----
+
+        public static RoomIdentifier Waypoint(Player player) => player != null && waypoints.TryGetValue(player, out var room) ? room : null;
+
+        public static void SetWaypoint(Player player, RoomIdentifier room)
+        {
+            if (room == null) waypoints.Remove(player);
+            else waypoints[player] = room;
+        }
 
         public static bool Visited(Player player, RoomIdentifier room) => visited.TryGetValue(player, out var set) && set.Contains(room);
 
@@ -58,6 +74,69 @@ namespace zCore.Features
             if (ev.Player == null || ev.NewRoom == null) return;
             if (!visited.TryGetValue(ev.Player, out var set)) visited[ev.Player] = set = new HashSet<RoomIdentifier>();
             set.Add(ev.NewRoom.Identifier);
+            if (Waypoint(ev.Player) != ev.NewRoom.Identifier) return;
+            waypoints.Remove(ev.Player);
+            Ui.Notify(ev.Player, Hints.Purple, "GPS", $"Jesteś na miejscu: {Title(ev.NewRoom.Identifier)}");
+        }
+
+        /// <summary>
+        /// Trasa GPS po pokojach strefy, w której stoi gracz (BFS po <see cref="Layout.Neighbors"/>). Gdy cel jest w innej strefie,
+        /// trasa prowadzi do najbliższego wyjścia w jej stronę (winda albo checkpoint), a <paramref name="next"/> mówi, dokąd.
+        /// </summary>
+        public static bool Route(RoomIdentifier from, RoomIdentifier to, List<RoomIdentifier> path, out FacilityZone next)
+        {
+            path.Clear();
+            next = FacilityZone.None;
+            if (from == null || to == null || !Zones.Contains(from.Zone)) return false;
+            var layout = Get(from.Zone);
+            if (!layout.Anchors.ContainsKey(from)) return false;
+            if (from.Zone != to.Zone) next = Toward(from.Zone, to.Zone);
+            var parent = new Dictionary<RoomIdentifier, RoomIdentifier> { [from] = null };
+            var queue = new Queue<RoomIdentifier>();
+            queue.Enqueue(from);
+            while (queue.Count > 0)
+            {
+                var room = queue.Dequeue();
+                if (next == FacilityZone.None ? room == to : IsExit(room, next))
+                {
+                    for (var r = room; r != null; r = parent[r]) path.Add(r);
+                    path.Reverse();
+                    return true;
+                }
+                if (!layout.Neighbors.TryGetValue(room, out var around)) continue;
+                foreach (var other in around)
+                    if (!parent.ContainsKey(other))
+                    {
+                        parent[other] = room;
+                        queue.Enqueue(other);
+                    }
+            }
+            return false;
+        }
+
+        /// <summary>Strefy łączą się LIGHT – HEAVY – ENTRANCE, więc z LIGHT do ENTRANCE jedzie się przez HEAVY.</summary>
+        private static FacilityZone Toward(FacilityZone from, FacilityZone to) => from switch
+        {
+            FacilityZone.LightContainment => FacilityZone.HeavyContainment,
+            FacilityZone.Entrance => FacilityZone.HeavyContainment,
+            _ => to == FacilityZone.LightContainment ? FacilityZone.LightContainment : FacilityZone.Entrance,
+        };
+
+        /// <summary>Windy LIGHT/HEAVY mają nazwy, a przejście HEAVY/ENTRANCE to pokój połączony z drugą strefą.</summary>
+        private static bool IsExit(RoomIdentifier room, FacilityZone toward)
+        {
+            switch (room.Name)
+            {
+                case RoomName.LczCheckpointA or RoomName.LczCheckpointB or RoomName.LczCheckpointC:
+                    return toward == FacilityZone.HeavyContainment;
+                case RoomName.HczCheckpointA or RoomName.HczCheckpointB or RoomName.HczCheckpointC:
+                    return toward == FacilityZone.LightContainment;
+                case RoomName.HczCheckpointToEntranceZone:
+                    return toward == FacilityZone.Entrance;
+            }
+            foreach (var other in room.ConnectedRooms)
+                if (other != null && other.Zone == toward) return true;
+            return false;
         }
 
         /// <summary>Mapa strefy; pusta, dopóki gra nie zarejestruje pól (wtedy nic nie trafia do pamięci podręcznej).</summary>
@@ -216,6 +295,13 @@ namespace zCore.Features
             _ when type.ToString().StartsWith("SCP") => "SCP-" + type.ToString().Substring(3).ToUpperInvariant(),
             _ => type.ToString().Replace("Gun", "").Replace("Keycard", "").ToUpperInvariant(),
         };
+
+        /// <summary>Środek pola siatki na planie (piksele od lewego górnego rogu strefy, północ w górę).</summary>
+        public static Vector2 PlanPoint(Layout layout, float cell, Vector2Int c) =>
+            new((c.x - layout.MinX + .5f) * cell, (layout.MaxZ - c.y + .5f) * cell);
+
+        public static Vector2 PlanPoint(Layout layout, float cell, Vector3 world) =>
+            new((world.x / RoomIdentifier.GridScale.x - layout.MinX + .5f) * cell, (layout.MaxZ - world.z / RoomIdentifier.GridScale.z + .5f) * cell);
 
         private static Vector2Int Flat(Vector3Int c) => new(c.x, c.z);
 

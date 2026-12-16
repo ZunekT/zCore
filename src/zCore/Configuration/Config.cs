@@ -57,6 +57,8 @@ namespace zCore
         public KeyCode MenuSuggestedKey { get; set; } = KeyCode.K;
         /// <summary>Czy minimapa pokazuje przeciwników (nick i rolę). Sojusznicy są widoczni zawsze, widzowie widzą wszystkich.</summary>
         public bool MinimapShowEnemies { get; set; } = true;
+        /// <summary>Sugerowany klawisz znacznika: w menu najedź na pokój i naciśnij, żeby postawić albo zdjąć znacznik z trasą GPS.</summary>
+        public KeyCode MinimapMarkerKey { get; set; } = KeyCode.B;
         /// <summary>Poziom potrzebny do tierów minimapy 1–5 (prestiż odblokowuje wszystkie, widz widzi jak tier 5).</summary>
         public List<int> MinimapTierLevels { get; set; } = new() { 1, 15, 30, 50, 75 };
         /// <summary>Przedmioty uznawane za wartościowe (złota obwódka na mapie i filtr "tylko wartościowe" od tieru 4).</summary>

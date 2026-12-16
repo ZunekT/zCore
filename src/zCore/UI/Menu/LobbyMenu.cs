@@ -159,6 +159,12 @@ namespace zCore.Features
             return true;
         }
 
+        /// <summary>Klawisz znacznika: działa w otwartym menu, na pokoju pod kursorem.</summary>
+        public void Marker(Player player)
+        {
+            if (player != null && views.TryGetValue(player, out var view)) view.ToggleMarker();
+        }
+
         /// <summary>Bajt z <see cref="MicroHidInputPatch"/>. Klikiem jest tylko moment wciśnięcia.</summary>
         internal void Buttons(ReferenceHub hub, byte state)
         {
@@ -267,7 +273,8 @@ namespace zCore.Features
         private IEnumerator<float> Loop()
         {
             double nextSlow = 0;
-            while (views.Count > 0)
+            // Po zamknięciu menu w rundzie pętla zostaje, dopóki ktoś ma znacznik: mała minimapa GPS w rogu ekranu.
+            while (views.Count > 0 || parked.Values.Any(v => v.NeedsHud))
             {
                 double now = NetworkTime.time;
                 bool slow = now >= nextSlow;
@@ -281,6 +288,19 @@ namespace zCore.Features
                     catch (Exception e)
                     {
                         Exiled.API.Features.Log.Error($"Menu lobby: {e}");
+                        Forget(pair.Key);
+                    }
+                }
+                foreach (var pair in parked.ToList())
+                {
+                    if (!pair.Value.NeedsHud) continue;
+                    try
+                    {
+                        pair.Value.HudFrame(Timing.DeltaTime, slow);
+                    }
+                    catch (Exception e)
+                    {
+                        Exiled.API.Features.Log.Error($"Minimapa GPS: {e}");
                         Forget(pair.Key);
                     }
                 }
