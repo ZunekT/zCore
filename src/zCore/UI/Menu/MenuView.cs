@@ -20,17 +20,17 @@ namespace zCore.Features
     /// każde przypisanie. Tło canvasa jest w pełni kryjące: przez menu nie widać świata ani siebie z Micro-HID.
     /// Podgląd 1:1 tego pliku: docs/menu-preview.html.
     /// </summary>
-    internal sealed class MenuView
+    internal sealed partial class MenuView
     {
         public const float SpanX = 50f, SpanY = 30f;
-        private const int Home = -1, Play = 0, Profile = 1, MissionTab = 2, Queue = 3, Ranking = 4;
+        private const int Home = -1, Play = 0, Profile = 1, MissionTab = 2, Queue = 3, Ranking = 4, Map = 5;
         private const float LogoSize = 150f, SlashStep = 30f, SlashWidth = 17f, LogoGap = 30f;
-        private static readonly string[] TabNames = { "GRAJ", "PROFIL", "MISJE", "KOLEJKA", "RANKING" };
+        private static readonly string[] TabNames = { "GRAJ", "PROFIL", "MISJE", "KOLEJKA", "RANKING", "MINIMAPA" };
         private static readonly string[] TabHints = { "LOBBY  ·  GOTOWOŚĆ  ·  START", "STATYSTYKI", "DZIENNE / TYGODNIOWE", "KTO CZEKA", "NAJLEPSI" };
         private static readonly string[][] Options =
         {
             Array.Empty<string>(), Array.Empty<string>(), new[] { "DZIENNE", "TYGODNIOWE" }, Array.Empty<string>(),
-            new[] { "POZIOM", "ZCOINY", "ZABÓJSTWA", "SEZON" }
+            new[] { "POZIOM", "ZCOINY", "ZABÓJSTWA", "SEZON" }, Array.Empty<string>()
         };
 
         private static readonly Color Background = Hex("#060b10"), Panel = Hex("#0f1b24", .94f), PanelLine = Hex("#203240"),
@@ -47,6 +47,7 @@ namespace zCore.Features
             public DisplayText Label, Sub, Index, Arrow;
             public Action Run;
             public int State = -1;
+            public int Target = int.MinValue;
         }
 
         private sealed class Rows
@@ -98,20 +99,28 @@ namespace zCore.Features
         private bool constructed;
         private float clock, centerYaw = float.NaN, centerPitch, cursorX = .5f, cursorY = .5f;
         public byte Buttons;
+        /// <summary>Menu w trakcie rundy: bez ekranu głównego i intro logo, zakładki z minimapą, sterowanie klawiszami.</summary>
+        public readonly bool InRound;
+        private readonly int[] screens;
+        private readonly DisplayElement cardGroup, sideGroup;
         private PlayerRoles.RoleTypeId role;
 
-        public MenuView(Plugin plugin, LobbyMenu menu, Player player)
+        public MenuView(Plugin plugin, LobbyMenu menu, Player player, bool inRound = false)
         {
             this.plugin = plugin;
             this.menu = menu;
             Player = player;
+            InRound = inRound;
+            screens = inRound ? new[] { Map, Profile, MissionTab, Ranking } : new[] { Play, Profile, MissionTab, Queue, Ranking };
+            screen = inRound ? Map : Home;
             accent = ColorUtility.TryParseHtmlString(PlayerSettings.Accent(player), out var c) ? c : new Color(.4f, .89f, .76f);
             string brandTitle = plugin.Config.MenuTitle;
 
             canvas = DisplayCanvas.Create();
             canvas.SortOrder = 500;
             canvas.Flex.Grow = 1f;
-            canvas.Background.Color = Background;
+            // W rundzie tło lekko prześwituje, żeby było widać, że coś się dzieje; w lobby jest kryjące (Micro-HID w ręce).
+            canvas.Background.Color = inRound ? new Color(Background.r, Background.g, Background.b, .9f) : Background;
             canvas.Text.Color = White;
             canvas.Text.Font = FontType.RobotoRegular;
             var root = Abs(canvas, 0, 0, 100, 100);
@@ -183,7 +192,10 @@ namespace zCore.Features
 
             Rule(chrome, 4, 89.6f, 92);
             var footer = Row(Abs(chrome, 4, 91.2f, 60, 3.4f));
-            foreach (var (key, label) in new[] { ("LPM", "Wybierz"), ("PPM", "Wstecz"), (".menu", "Schowaj menu") })
+            var keys = inRound
+                ? new[] { ("KAMERA", "Kursor"), ("ENTER", "Wybierz"), ("BACKSPACE", "Wstecz"), (plugin.Config.MenuSuggestedKey.ToString().ToUpperInvariant(), "Zamknij") }
+                : new[] { ("LPM", "Wybierz"), ("PPM", "Wstecz"), (".menu", "Schowaj menu") };
+            foreach (var (key, label) in keys)
             {
                 Txt(footer, key, 17, accent, FontType.RobotoMonoBold).Spacing.MarginRight = 12f;
                 Txt(footer, label, 17, Muted, FontType.RobotoRegular).Spacing.MarginRight = 40f;
@@ -206,23 +218,27 @@ namespace zCore.Features
 
             // ---- zakładki: lewa kolumna jak raport rundy, prawa z treścią ----
             tabGroup = Abs(root, 0, 0, 100, 100);
-            back = Button(tabGroup, 27.4f, 4.4f, 6.4f, 3.8f, "◂ MENU", null, () => Back(), 15, Kind.Flat);
-            for (int i = 0; i < 5; i++)
+            back = Button(tabGroup, 27.4f, 4.4f, 6.4f, 3.8f, inRound ? "◂ ZAMKNIJ" : "◂ MENU", null, () => Back(true), 15, Kind.Flat);
+            for (int i = 0; i < screens.Length; i++)
             {
-                int tab = i;
-                tabs.Add(Button(tabGroup, 34.2f + i * 6.8f, 4.4f, 6.4f, 3.8f, TabNames[i], null, () => Open(tab), 15, Kind.Flat));
+                int tab = screens[i];
+                var button = Button(tabGroup, 34.2f + i * 6.8f, 4.4f, 6.4f, 3.8f, TabNames[tab], null, () => Open(tab), 15, Kind.Flat);
+                button.Target = tab;
+                tabs.Add(button);
             }
             content = Abs(tabGroup, 0, 0, 100, 100);
-            title = Txt(Abs(content, 4, 13, 46, 13), "", 112, White, FontType.RobotoBold, -1);
-            var nameRow = Row(Abs(content, 4, 27, 46, 4));
+            cardGroup = Abs(content, 0, 0, 100, 100);
+            sideGroup = Abs(content, 0, 0, 100, 100);
+            title = Txt(Abs(cardGroup, 4, 13, 46, 13), "", 112, White, FontType.RobotoBold, -1);
+            var nameRow = Row(Abs(cardGroup, 4, 27, 46, 4));
             name = Txt(nameRow, "", 30, accent, FontType.RobotoBold);
             name.Spacing.MarginRight = 26f;
             meta = Txt(nameRow, "", 18, Muted, FontType.RobotoMonoRegular, 1);
-            cards = new[] { ("DOŚWIADCZENIE", accent), ("ZCOINY", Gold), ("RUNDA ZA", White) }
-                .Select((s, i) => StatCard(Abs(content, 4 + i * 15.2f, 33, 14.4f, 10.6f), s.Item1, s.Item2, false)).ToArray();
+            cards = new[] { ("DOŚWIADCZENIE", accent), ("ZCOINY", Gold), (inRound ? "CZAS RUNDY" : "RUNDA ZA", White) }
+                .Select((s, i) => StatCard(Abs(cardGroup, 4 + i * 15.2f, 33, 14.4f, 10.6f), s.Item1, s.Item2, false)).ToArray();
             stats = new[] { 4f, 27.4f }.Select(x =>
             {
-                var col = Abs(content, x, 46.6f, 21.6f, 22);
+                var col = Abs(cardGroup, x, 46.6f, 21.6f, 22);
                 return Enumerable.Range(0, 4).Select(_ =>
                 {
                     var row = Row(col.AddElement(), Justify.SpaceBetween);
@@ -232,23 +248,24 @@ namespace zCore.Features
                     return (Txt(row, "", 21, Soft, FontType.RobotoRegular), Txt(row, "", 21, White, FontType.RobotoMonoBold));
                 }).ToArray();
             }).ToArray();
-            bars = new[] { 4f, 27.4f }.Select(x => Segments(Abs(content, x, 72, 21.6f, 7), 21, null)).ToArray();
+            bars = new[] { 4f, 27.4f }.Select(x => Segments(Abs(cardGroup, x, 72, 21.6f, 7), 21, null)).ToArray();
 
-            caption = Caption(Abs(content, 53, 13.2f, 43, 3.2f));
-            big = Txt(Center(Abs(content, 53, 16.6f, 43, 7.4f)), "", 60, White, FontType.RobotoBold);
-            sub = Txt(Center(Abs(content, 53, 24.2f, 43, 3)), "", 19, Gold, FontType.RobotoBold);
+            caption = Caption(Abs(sideGroup, 53, 13.2f, 43, 3.2f));
+            big = Txt(Center(Abs(sideGroup, 53, 16.6f, 43, 7.4f)), "", 60, White, FontType.RobotoBold);
+            sub = Txt(Center(Abs(sideGroup, 53, 24.2f, 43, 3)), "", 19, Gold, FontType.RobotoBold);
             for (int i = 0; i < 4; i++)
             {
                 int index = i;
-                options.Add(Button(content, 53 + i * 10.95f, 30, 10.15f, 4.8f, "", null, () => SetOption(index), 15, Kind.Normal));
+                options.Add(Button(sideGroup, 53 + i * 10.95f, 30, 10.15f, 4.8f, "", null, () => SetOption(index), 15, Kind.Normal));
             }
-            list = RowPanel(content, 53, 36.8f, 43, 50, 12);
+            list = RowPanel(sideGroup, 53, 36.8f, 43, 50, 12);
             playGroup = Abs(content, 0, 0, 100, 100);
             var track = Fill(Abs(playGroup, 53, 30.4f, 43, 0), Track);
             track.Size.Height = 4f;
             progress = Fill(Abs(track, 0, 0, 100, 100), accent);
             ready = Button(playGroup, 53, 78.4f, 21.1f, 8.8f, "GOTOWY", null, () => menu.ToggleReady(Player), 28, Kind.Primary);
             hide = Button(playGroup, 74.9f, 78.4f, 21.1f, 8.8f, "UKRYJ MENU", null, () => menu.Close(Player), 22, Kind.Card);
+            BuildMap();
 
             // Kursor: warstwa na cały ekran, przesuwana transformacją, więc klient nie przelicza układu przy każdym ruchu.
             cursor = Abs(root, 0, 0, 100, 100);
@@ -257,7 +274,7 @@ namespace zCore.Features
             Display(cursor, 0);
             cursor.Transform.Translate = new Translate(Length.Percent(50), Length.Percent(50));
 
-            Show(tabGroup, false);
+            ShowScreen();
             UpdateActive();
             Refresh();
 
@@ -281,6 +298,7 @@ namespace zCore.Features
                 if (k >= 1) tweens.Remove(t);
             }
             MoveCursor();
+            if (screen == Map) MapFrame();
             if (slow) Refresh();
         }
 
@@ -302,11 +320,39 @@ namespace zCore.Features
             Paint();
         }
 
-        public void Back()
+        /// <summary>Wstecz: z zakładki do ekranu głównego (w rundzie do pierwszej zakładki), stamtąd zamyka menu.</summary>
+        public void Back(bool close = false)
         {
             if (!constructed) return;
-            if (screen == Home) menu.Close(Player);
-            else Open(Home);
+            int top = InRound ? screens[0] : Home;
+            if (close || screen == top) menu.Close(Player);
+            else Open(top);
+        }
+
+        /// <summary>Menu w rundzie zostaje u klienta po zamknięciu, więc ponowne otwarcie to jedna zmiana, bez wysyłania całości.</summary>
+        public void Hide()
+        {
+            Show(canvas, false);
+            tweens.Clear();
+        }
+
+        public void Reveal()
+        {
+            Show(canvas, true);
+            centerYaw = float.NaN;
+            followZone = true;
+            Refresh();
+            if (constructed) FadeIn();
+        }
+
+        private void FadeIn()
+        {
+            foreach (var e in new[] { bg, chrome, tabGroup, cursor })
+            {
+                var element = e;
+                Animate(element, clock, .25f, k => Display(element, k));
+            }
+            Animate(content, clock, .3f, k => Shift(content, 0, 18 * (1 - k)), true);
         }
 
         // Kolejność jak na filmiku: ukośniki rosną jeden po drugim, zjeżdżają w lewo, napis ściąga rozstrzelone litery,
@@ -315,6 +361,11 @@ namespace zCore.Features
         {
             constructed = true;
             clock = 0;
+            if (InRound)
+            {
+                FadeIn();
+                return;
+            }
             Slide(0);
             Word(0);
             for (int i = 0; i < 3; i++)
@@ -354,6 +405,7 @@ namespace zCore.Features
             cursor.Transform.Translate = new Translate(Length.Percent(x * 100), Length.Percent(y * 100));
             var hit = Hit();
             if (hit != null && hit != focus) { focus = hit; Paint(); }
+            if (screen == Map) MapHover(x * 1920, y * 1080);
         }
 
         private Btn Hit()
@@ -370,20 +422,28 @@ namespace zCore.Features
             int from = screen;
             screen = target;
             option = 0;
-            Show(homeGroup, screen == Home);
-            Show(logo, screen == Home);
-            Show(tabGroup, screen != Home);
-            Show(playGroup, screen == Play);
-            Set(title, screen == Home ? "" : TabNames[screen]);
-            Set(crumb, screen == Home ? "MENU GŁÓWNE" : TabNames[screen]);
-            bool hasOptions = Options[Math.Max(0, screen)].Length > 0;
-            Place(list.Box, hasOptions ? 36.8f : screen == Play ? 34.6f : 30.4f, hasOptions ? 50 : screen == Play ? 41.6f : 56.4f);
+            ShowScreen();
             var group = screen == Home ? homeGroup : content;
             bool sideways = from != Home && screen != Home;
             Animate("screen", clock, .24f, k => { Display(group, k); Shift(group, sideways ? 30 * (1 - k) : 0, sideways ? 0 : 18 * (1 - k)); }, true);
             if (screen == Home) Animate(logo, clock, .24f, k => Display(logo, k));
             UpdateActive();
             Refresh();
+        }
+
+        private void ShowScreen()
+        {
+            Show(homeGroup, screen == Home);
+            Show(logo, screen == Home);
+            Show(tabGroup, screen != Home);
+            Show(playGroup, screen == Play);
+            Show(cardGroup, screen != Home && screen != Map);
+            Show(sideGroup, screen != Home && screen != Map);
+            Show(mapGroup, screen == Map);
+            Set(title, screen == Home ? "" : TabNames[screen]);
+            Set(crumb, screen == Home ? "MENU GŁÓWNE" : TabNames[screen]);
+            bool hasOptions = Options[Math.Max(0, screen)].Length > 0;
+            Place(list.Box, hasOptions ? 36.8f : screen == Play ? 34.6f : 30.4f, hasOptions ? 50 : screen == Play ? 41.6f : 56.4f);
         }
 
         private void SetOption(int index)
@@ -410,6 +470,7 @@ namespace zCore.Features
                     active.Add(options[i]);
                 }
                 if (screen == Play) { active.Add(ready); active.Add(hide); }
+                if (screen == Map) active.AddRange(zoneButtons);
             }
             focus = active.Contains(focus) ? focus : screen == Home ? homeButtons[0] : null;
             Paint();
@@ -420,7 +481,7 @@ namespace zCore.Features
         {
             foreach (var b in active)
             {
-                int state = b == focus ? 2 : screen >= 0 && (b == tabs[screen] || (Options[screen].Length > 0 && b == options[option])) ? 1 : 0;
+                int state = b == focus ? 2 : b.Target == screen || (screen >= 0 && Options[screen].Length > 0 && b == options[option]) || IsShownZone(b) ? 1 : 0;
                 if (b.State == state) continue;
                 b.State = state;
                 bool flat = b.Kind == Kind.Flat, primary = b.Kind == Kind.Primary, on = state == 2;
@@ -454,8 +515,14 @@ namespace zCore.Features
             string status = counting ? $"START ZA {wait} S" : Round.IsLobbyLocked ? "LOBBY ZABLOKOWANE" : "CZEKAMY NA GRACZY";
             var midnight = DateTime.Today.AddDays(1) - DateTime.Now;
 
-            Set(page, $"LOBBY {lobby.Count} / {Server.MaxPlayerCount}     {plugin.Config.MenuTitle}  /  {screen + 2:00}");
-            if (profile == null) return;
+            var elapsed = Round.ElapsedTime;
+            Set(page, (InRound ? $"RUNDA {(int)elapsed.TotalMinutes:00}:{elapsed.Seconds:00}" : $"LOBBY {lobby.Count} / {Server.MaxPlayerCount}") +
+                $"     {plugin.Config.MenuTitle}  /  {Array.IndexOf(screens, screen) + 2:00}");
+            if (profile == null)
+            {
+                if (screen == Map) RefreshMap();
+                return;
+            }
 
             bool max = plugin.Levels.IsMaxLevel(profile);
             long need = max ? 0 : plugin.Levels.GetRequiredXp(profile.Level);
@@ -469,6 +536,11 @@ namespace zCore.Features
             Set(badge, Player.Nickname.Length > 0 ? Player.Nickname.Substring(0, 1).ToUpperInvariant() : "?");
             Width(chipXp, xp);
 
+            if (screen == Map)
+            {
+                RefreshMap();
+                return;
+            }
             if (screen == Home)
             {
                 Set(homeStatus, $"NASTĘPNA RUNDA  ·  {status}");
@@ -488,13 +560,14 @@ namespace zCore.Features
             Set(cards[0].Value, $"{profile.Xp:N0} XP");
             Width(cards[0].Bar, xp);
             Set(cards[1].Value, $"{profile.Coins:N0} zC");
-            Set(cards[2].Value, counting ? $"{wait} s" : "--");
-            Width(cards[2].Bar, counting ? countdown : 0);
+            Set(cards[2].Value, InRound ? $"{(int)elapsed.TotalMinutes}:{elapsed.Seconds:00}" : counting ? $"{wait} s" : "--");
+            Width(cards[2].Bar, InRound ? 100 : counting ? countdown : 0);
             var rows = new[]
             {
                 new[] { ("Zabójstwa", profile.Kills.ToString()), ("Honor", profile.Career.Reputation.ToString()),
                     ("Kontrakty", profile.Career.Contracts.ToString()), ("Karta", profile.Career.CardNumber ?? "prywatna") },
-                new[] { ("Gracze w lobby", $"{lobby.Count} / {Server.MaxPlayerCount}"), ("Gotowi do gry", readyCount.ToString()),
+                new[] { (InRound ? "Gracze na serwerze" : "Gracze w lobby", $"{lobby.Count} / {Server.MaxPlayerCount}"),
+                    InRound ? ("Żywi gracze", lobby.Count(p => p.IsAlive).ToString()) : ("Gotowi do gry", readyCount.ToString()),
                     ("XP sezonu", $"{profile.SeasonXp:N0}"), ("Bonus powrotu", profile.ReturnRounds > 0 ? $"x2  /  {profile.ReturnRounds}" : "-") },
             };
             for (int c = 0; c < 2; c++)
@@ -597,7 +670,7 @@ namespace zCore.Features
 
         // ---- budowanie ----
 
-        private DisplayText Caption(DisplayElement box)
+        private DisplayText Caption(DisplayElement box, float dash = 140f)
         {
             Row(box, Justify.Center);
             void Diamond()
@@ -610,7 +683,7 @@ namespace zCore.Features
             void Dash()
             {
                 var l = Fill(box.AddElement(), PanelLine);
-                l.Size.Width = 140f;
+                l.Size.Width = dash;
                 l.Size.Height = 1f;
                 l.Spacing.MarginLeft = 18f;
                 l.Spacing.MarginRight = 18f;

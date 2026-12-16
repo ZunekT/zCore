@@ -162,6 +162,7 @@ namespace zCore
                 harmony = new HarmonyLib.Harmony("zcore.menu");
                 harmony.CreateClassProcessor(typeof(MicroHidInputPatch)).Patch();
                 Menu.Register();
+                if (Config.MenuInRoundEnabled) Minimap.Register();
             }
 
             base.OnEnabled();
@@ -173,6 +174,7 @@ namespace zCore
             handlers?.Unregister();
             settings?.Unregister();
             Menu?.Unregister();
+            Minimap.Unregister();
             harmony?.UnpatchAll(harmony.Id);
             harmony = null;
             Hacking?.ResetRound();

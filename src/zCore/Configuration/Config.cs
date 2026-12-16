@@ -52,6 +52,9 @@ namespace zCore
         /// <summary>Menu lobby na DisplayKit (wymaga serwera z DisplayKit, obecnie gałąź public-beta).</summary>
         public bool MenuEnabled { get; set; } = true;
         public string MenuTitle { get; set; } = "zCORE";
+        /// <summary>Menu w trakcie rundy (minimapa, profil, misje, ranking) pod klawiszem z ustawień serwera albo .menu.</summary>
+        public bool MenuInRoundEnabled { get; set; } = true;
+        public KeyCode MenuSuggestedKey { get; set; } = KeyCode.K;
         public bool TabletPointerEnabled { get; set; } = true;
         public List<string> TabletBlockedWords { get; set; } = new();
         public float TabletDistance { get; set; } = .66f;

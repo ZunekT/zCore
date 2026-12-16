@@ -23,6 +23,8 @@ namespace zCore.Features
         private const byte Primary = 1, Secondary = 2;
         private readonly Plugin plugin;
         private readonly Dictionary<Player, MenuView> views = new();
+        // Menu z rundy po zamknięciu zostaje u klienta schowane, żeby ponowne otwarcie nie wysyłało setek elementów.
+        private readonly Dictionary<Player, MenuView> parked = new();
         private readonly HashSet<Player> tutorials = new();
         private readonly Dictionary<RankingType, (double Until, List<RankingEntry> List)> rankings = new();
         internal readonly HashSet<Player> Ready = new();
@@ -50,11 +52,14 @@ namespace zCore.Features
 
         public bool IsOpen(Player player) => player != null && views.ContainsKey(player);
 
-        public bool IsOpen(ReferenceHub hub) => Player.TryGet(hub, out var player) && views.ContainsKey(player);
+        /// <summary>Tylko menu lobby zabiera wejście Micro-HID; w rundzie broń gracza działa normalnie.</summary>
+        public bool CapturesMicroHid(ReferenceHub hub) =>
+            Player.TryGet(hub, out var player) && views.TryGetValue(player, out var view) && !view.InRound;
 
-        /// <summary>.menu: otwiera albo chowa menu w lobby.</summary>
+        /// <summary>.menu: otwiera albo chowa menu w lobby, a w trakcie rundy menu z minimapą.</summary>
         public bool Toggle(Player player, out string response)
         {
+            if (!Round.IsLobby) return ToggleGame(player, out response);
             if (IsOpen(player))
             {
                 Close(player);
@@ -66,10 +71,53 @@ namespace zCore.Features
             return opened;
         }
 
+        /// <summary>Klawisz menu w rundzie (minimapa, profil, misje, ranking).</summary>
+        public bool ToggleGame(Player player, out string response)
+        {
+            if (Round.IsLobby) return Toggle(player, out response);
+            if (IsOpen(player))
+            {
+                Close(player);
+                response = "Menu schowane.";
+                return true;
+            }
+            if (!plugin.Config.MenuEnabled || !plugin.Config.MenuInRoundEnabled || !Round.IsStarted || player == null ||
+                !player.IsVerified || player.IsHost || player.IsNPC)
+            {
+                response = "Menu w trakcie rundy jest wyłączone.";
+                return false;
+            }
+            try
+            {
+                if (parked.TryGetValue(player, out var view))
+                {
+                    parked.Remove(player);
+                    view.Reveal();
+                }
+                else view = new MenuView(plugin, this, player, true);
+                views[player] = view;
+            }
+            catch (Exception e)
+            {
+                Exiled.API.Features.Log.Error($"Menu w rundzie: {e}");
+                response = "Nie udało się otworzyć menu.";
+                return false;
+            }
+            if (!loop.IsRunning) loop = Timing.RunCoroutine(Loop());
+            response = "Menu otwarte.";
+            return true;
+        }
+
         public void Close(Player player)
         {
             if (player == null || !views.TryGetValue(player, out var view)) return;
             views.Remove(player);
+            if (view.InRound)
+            {
+                view.Hide();
+                parked[player] = view;
+                return;
+            }
             view.Destroy();
             if (Round.IsLobby && player.IsConnected && player.IsAlive)
                 player.RemoveItem(item => item.Type == ItemType.MicroHID, true);
@@ -78,6 +126,8 @@ namespace zCore.Features
         public void CloseAll()
         {
             foreach (var player in views.Keys.ToList()) Close(player);
+            foreach (var view in parked.Values) view.Destroy();
+            parked.Clear();
             Ready.Clear();
             rankings.Clear();
             longestWait = 0;
@@ -87,7 +137,9 @@ namespace zCore.Features
         {
             if (player == null) return;
             if (views.TryGetValue(player, out var view)) view.Destroy();
+            if (parked.TryGetValue(player, out view)) view.Destroy();
             views.Remove(player);
+            parked.Remove(player);
             tutorials.Remove(player);
             Ready.Remove(player);
         }

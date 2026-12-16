@@ -17,7 +17,7 @@ namespace zCore.Features
         {
             var menu = Plugin.Instance?.Menu;
             var owner = __instance.Item != null ? __instance.Item.Owner : null;
-            if (menu == null || owner == null || !menu.IsOpen(owner)) return true;
+            if (menu == null || owner == null || !menu.CapturesMicroHid(owner)) return true;
             menu.Buttons(owner, reader.ReadByte());
             return false;
         }

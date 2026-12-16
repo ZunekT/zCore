@@ -85,6 +85,7 @@
     <label>Gracze w lobby <input id="players" type="number" min="1" max="25" value="7" style="width:52px"></label>
     <label><input id="locked" type="checkbox"> Lobby zablokowane</label>
     <button class="btn" id="replay" type="button">Powtórz wejście na serwer</button>
+    <button class="btn" id="roundBtn" type="button">Runda: menu pod K</button>
     <button class="btn accent" id="full" type="button">Pełny ekran</button>
   </div>
   <div class="info">
@@ -93,6 +94,7 @@
       <ul>
         <li><b>Komputer:</b> mysz = kursor (w grze kursor chodzi za kamerą), <kbd>LPM</kbd> wybierz, <kbd>PPM</kbd> wstecz.</li>
         <li><b>Klawiatura:</b> <kbd>←</kbd><kbd>↑</kbd> / <kbd>→</kbd><kbd>↓</kbd> zmiana przycisku, <kbd>Enter</kbd> wybierz, <kbd>Backspace</kbd> wstecz (w grze: klawisze z ustawień serwera).</li>
+        <li><b>Runda:</b> przycisk „Runda: menu pod K” albo <kbd>K</kbd> otwiera menu z minimapą (w grze klawisz z ustawień serwera albo <code>.menu</code>). Mapa poniżej jest losowa, w grze powstaje z siatki pokoi.</li>
         <li><b>Telefon:</b> dotknij przycisku = kursor + LPM, przycisk „PPM / Wstecz” w rogu.</li>
       </ul>
     </div>
@@ -118,10 +120,10 @@
   'use strict';
   // ======= Stałe przeniesione z MenuView.cs =======
   const TITLE = 'zCORE';                      // Config.MenuTitle
-  const HOME = -1, PLAY = 0, PROFILE = 1, MISSION_TAB = 2, QUEUE = 3, RANKING = 4;
-  const TAB_NAMES = ['GRAJ', 'PROFIL', 'MISJE', 'KOLEJKA', 'RANKING'];
+  const HOME = -1, PLAY = 0, PROFILE = 1, MISSION_TAB = 2, QUEUE = 3, RANKING = 4, MAP = 5;
+  const TAB_NAMES = ['GRAJ', 'PROFIL', 'MISJE', 'KOLEJKA', 'RANKING', 'MINIMAPA'];
   const TAB_HINTS = ['LOBBY  ·  GOTOWOŚĆ  ·  START', 'STATYSTYKI', 'DZIENNE / TYGODNIOWE', 'KTO CZEKA', 'NAJLEPSI'];
-  const OPTIONS = [[], [], ['DZIENNE', 'TYGODNIOWE'], [], ['POZIOM', 'ZCOINY', 'ZABÓJSTWA', 'SEZON']];
+  const OPTIONS = [[], [], ['DZIENNE', 'TYGODNIOWE'], [], ['POZIOM', 'ZCOINY', 'ZABÓJSTWA', 'SEZON'], []];
   const rgb = (h, a = 1) => [parseInt(h.slice(1, 3), 16) / 255, parseInt(h.slice(3, 5), 16) / 255, parseInt(h.slice(5, 7), 16) / 255, a];
   // Tło canvasa ma alfę 1: przez menu nie widać świata (ani siebie z Micro-HID). Półprzezroczyste warstwy leżą tylko na nim.
   const BG = rgb('#060b10'), PANEL = rgb('#0f1b24', .94), PANEL_LINE = rgb('#203240'), HOVER = rgb('#172a36'), LINE = rgb('#1b2a35'),
@@ -206,15 +208,16 @@
 
   let view = null;
 
-  function build(accentHex) {
+  function build(accentHex, inRound) {
     const stage = document.getElementById('stage');
     stage.innerHTML = '';
     const accent = rgb(accentHex), tint = a => [accent[0], accent[1], accent[2], a];
-    const v = { accent, screen: HOME, option: 0, focus: null, constructed: false, clock: 0, tweens: [], active: [],
+    const v = { accent, inRound: !!inRound, screens: inRound ? [MAP, PROFILE, MISSION_TAB, RANKING] : [PLAY, PROFILE, MISSION_TAB, QUEUE, RANKING],
+      screen: inRound ? MAP : HOME, option: 0, focus: null, constructed: false, clock: 0, tweens: [], active: [],
       cursorX: .5, cursorY: .5, homeButtons: [], tabs: [], options: [] };
 
     const canvas = add(stage);
-    Object.assign(canvas.style, { position: 'absolute', inset: 0, background: css(BG), color: '#fff' });
+    Object.assign(canvas.style, { position: 'absolute', inset: 0, background: css(inRound ? [BG[0], BG[1], BG[2], .9] : BG), color: '#fff' });
     const root = Abs(canvas, 0, 0, 100, 100);
 
     // ---- tło: poświata, ukośne pasy jak na filmiku, winieta ----
@@ -270,7 +273,8 @@
 
     Rule(v.chrome, 4, 89.6, 92);
     const footer = Row(Abs(v.chrome, 4, 91.2, 60, 3.4));
-    for (const [key, label] of [['LPM', 'Wybierz'], ['PPM', 'Wstecz'], ['.menu', 'Schowaj menu']]) {
+    for (const [key, label] of inRound ? [['KAMERA', 'Kursor'], ['ENTER', 'Wybierz'], ['BACKSPACE', 'Wstecz'], ['K', 'Zamknij']]
+      : [['LPM', 'Wybierz'], ['PPM', 'Wstecz'], ['.menu', 'Schowaj menu']]) {
       Txt(footer, key, 17, accent, 'RobotoMonoBold').style.marginRight = '12px';
       Txt(footer, label, 17, MUTED, 'RobotoRegular').style.marginRight = '40px';
     }
@@ -289,37 +293,44 @@
 
     // ---- zakładki: lewa kolumna (karta gracza jak raport rundy), prawa (treść) ----
     v.tabGroup = Abs(root, 0, 0, 100, 100);
-    v.back = Button(v, v.tabGroup, 27.4, 4.4, 6.4, 3.8, '◂ MENU', null, () => back(v), 15, 'flat');
-    for (let i = 0; i < 5; i++) v.tabs.push(Button(v, v.tabGroup, 34.2 + i * 6.8, 4.4, 6.4, 3.8, TAB_NAMES[i], null, () => open(v, i), 15, 'flat'));
+    v.back = Button(v, v.tabGroup, 27.4, 4.4, 6.4, 3.8, inRound ? '◂ ZAMKNIJ' : '◂ MENU', null, () => back(v, inRound), 15, 'flat');
+    v.screens.forEach((target, i) => {
+      const t = Button(v, v.tabGroup, 34.2 + i * 6.8, 4.4, 6.4, 3.8, TAB_NAMES[target], null, () => open(v, target), 15, 'flat');
+      t.target = target; v.tabs.push(t);
+    });
     v.content = Abs(v.tabGroup, 0, 0, 100, 100);
-    v.title = Txt(Abs(v.content, 4, 13, 46, 13), '', 112, WHITE, 'RobotoBold', -1);
-    const name = Row(Abs(v.content, 4, 27, 46, 4));
+    v.cardGroup = Abs(v.content, 0, 0, 100, 100);
+    v.sideGroup = Abs(v.content, 0, 0, 100, 100);
+    v.title = Txt(Abs(v.cardGroup, 4, 13, 46, 13), '', 112, WHITE, 'RobotoBold', -1);
+    const name = Row(Abs(v.cardGroup, 4, 27, 46, 4));
     v.name = Txt(name, '', 30, accent, 'RobotoBold');
     v.name.style.marginRight = '26px';
     v.meta = Txt(name, '', 18, MUTED, 'RobotoMonoRegular', 1);
-    v.cards = [['DOŚWIADCZENIE', accent], ['ZCOINY', GOLD], ['RUNDA ZA', WHITE]]
-      .map(([label, color], i) => StatCard(Abs(v.content, 4 + i * 15.2, 33, 14.4, 10.6), label, color, false));
+    v.cards = [['DOŚWIADCZENIE', accent], ['ZCOINY', GOLD], [inRound ? 'CZAS RUNDY' : 'RUNDA ZA', WHITE]]
+      .map(([label, color], i) => StatCard(Abs(v.cardGroup, 4 + i * 15.2, 33, 14.4, 10.6), label, color, false));
     v.stats = [4, 27.4].map(x => {
-      const col = Abs(v.content, x, 46.6, 21.6, 22);
+      const col = Abs(v.cardGroup, x, 46.6, 21.6, 22);
       return [0, 1, 2, 3].map(() => {
         const row = Row(add(col), 'space-between');
         Object.assign(row.style, { flexGrow: 1, borderBottom: `1px solid ${css(LINE)}` });
         return { left: Txt(row, '', 21, SOFT, 'RobotoRegular'), right: Txt(row, '', 21, WHITE, 'RobotoMonoBold') };
       });
     });
-    v.bars = [4, 27.4].map(x => Segments(Abs(v.content, x, 72, 21.6, 7), accent, 21));
+    v.bars = [4, 27.4].map(x => Segments(Abs(v.cardGroup, x, 72, 21.6, 7), accent, 21));
 
-    v.caption = Caption(Abs(v.content, 53, 13.2, 43, 3.2), '', accent);
-    v.big = Txt(Center(Abs(v.content, 53, 16.6, 43, 7.4)), '', 60, WHITE, 'RobotoBold');
-    v.sub = Txt(Center(Abs(v.content, 53, 24.2, 43, 3)), '', 19, GOLD, 'RobotoBold');
-    for (let i = 0; i < 4; i++) v.options.push(Button(v, v.content, 53 + i * 10.95, 30, 10.15, 4.8, '', null, () => setOption(v, i), 15));
-    v.list = RowPanel(v, v.content, 53, 36.8, 43, 50, 12);
-    v.playGroup = Abs(v.content, 0, 0, 100, 100);
+    v.caption = Caption(Abs(v.sideGroup, 53, 13.2, 43, 3.2), '', accent);
+    v.big = Txt(Center(Abs(v.sideGroup, 53, 16.6, 43, 7.4)), '', 60, WHITE, 'RobotoBold');
+    v.sub = Txt(Center(Abs(v.sideGroup, 53, 24.2, 43, 3)), '', 19, GOLD, 'RobotoBold');
+    for (let i = 0; i < 4; i++) v.options.push(Button(v, v.sideGroup, 53 + i * 10.95, 30, 10.15, 4.8, '', null, () => setOption(v, i), 15));
+    v.list = RowPanel(v, v.sideGroup, 53, 36.8, 43, 50, 12);
+    v.playGroup = Abs(v.sideGroup, 0, 0, 100, 100);
     const track = Fill(Abs(v.playGroup, 53, 30.4, 43, 0), TRACK);
     track.style.height = '4px';
     v.progress = Fill(Abs(track, 0, 0, 100, 100), accent);
     v.ready = Button(v, v.playGroup, 53, 78.4, 21.1, 8.8, 'GOTOWY', null, () => toggleReady(), 28, 'primary');
     v.hide = Button(v, v.playGroup, 74.9, 78.4, 21.1, 8.8, 'UKRYJ MENU', null, () => closeMenu('Menu schowane.'), 22, 'card');
+
+    buildMap(v);
 
     v.cursor = Abs(root, 0, 0, 100, 100);
     const mark = Center(Px(v.cursor, -14, -17, 28, 28));
@@ -328,15 +339,16 @@
     v.cursor.style.transform = 'translate(50%, 50%)';
 
     Show(v.tabGroup, false);
+    if (inRound) { Show(v.logo, false); Show(v.homeGroup, false); showScreen(v); }
     updateActive(v);
     refresh(v);
     return v;
   }
 
-  function Caption(box, text, accent) {
+  function Caption(box, text, accent, dash) {
     Row(box, 'center');
     const diamond = () => { const d = add(box); Object.assign(d.style, { width: '8px', height: '8px' }); Tf(Fill(d, accent), { r: 45 }); };
-    const line = () => { const l = add(box); Object.assign(l.style, { width: '140px', height: '1px', background: css(PANEL_LINE), margin: '0 18px' }); };
+    const line = () => { const l = add(box); Object.assign(l.style, { width: (dash || 140) + 'px', height: '1px', background: css(PANEL_LINE), margin: '0 18px' }); };
     diamond(); line();
     const t = Txt(box, text, 16, accent, 'RobotoMonoBold', 4);
     line(); diamond();
@@ -436,6 +448,7 @@
 
   function intro(v, first) {
     v.constructed = true; v.clock = 0;
+    if (v.inRound) { fadeIn(v); return; }
     if (!first) {
       v.slashes.forEach(s => Tf(s, { sy: 1 })); slide(v, 1); word(v, 1);
       for (const e of [v.bg, v.chrome, v.homeGroup, v.cursor]) fade(v, e, 0, .2);
@@ -451,19 +464,32 @@
     fade(v, v.cursor, 1.8, .3);
   }
 
-  function open(v, target) {
-    if (target === v.screen) return;
-    const from = v.screen;
-    v.screen = target; v.option = 0;
+  // Menu z rundy: bez logo, całość wjeżdża krótkim przenikaniem (też po ponownym otwarciu).
+  function fadeIn(v) {
+    for (const e of [v.bg, v.chrome, v.tabGroup, v.cursor]) fade(v, e, v.clock, .25);
+    tween(v, v.content, v.clock, .3, k => { Opacity(v.content, k); Tf(v.content, { y: 18 * (1 - k) }); }, 'out3');
+  }
+
+  function showScreen(v) {
     Show(v.homeGroup, v.screen === HOME);
     Show(v.logo, v.screen === HOME);
     Show(v.tabGroup, v.screen !== HOME);
     Show(v.playGroup, v.screen === PLAY);
+    Show(v.cardGroup, v.screen !== MAP);
+    Show(v.sideGroup, v.screen !== MAP);
+    Show(v.mapGroup, v.screen === MAP);
     Set(v.title, v.screen === HOME ? '' : TAB_NAMES[v.screen]);
     Set(v.crumb, v.screen === HOME ? 'MENU GŁÓWNE' : TAB_NAMES[v.screen]);
     const hasOptions = OPTIONS[Math.max(0, v.screen)].length > 0;
     v.list.box.style.top = (hasOptions ? 36.8 : v.screen === PLAY ? 34.6 : 30.4) + '%';
     v.list.box.style.height = (hasOptions ? 50 : v.screen === PLAY ? 41.6 : 56.4) + '%';
+  }
+
+  function open(v, target) {
+    if (target === v.screen) return;
+    const from = v.screen;
+    v.screen = target; v.option = 0;
+    showScreen(v);
     const group = v.screen === HOME ? v.homeGroup : v.content;
     tween(v, 'screen', v.clock, .24, k => { Opacity(group, k); Tf(group, { x: from === HOME || v.screen === HOME ? 0 : 30 * (1 - k), y: from === HOME || v.screen === HOME ? 18 * (1 - k) : 0 }); }, 'out3');
     if (v.screen === HOME) fade(v, v.logo, v.clock, .24);
@@ -486,6 +512,7 @@
         v.active.push(o);
       });
       if (v.screen === PLAY) v.active.push(v.ready, v.hide);
+      if (v.screen === MAP) v.active.push(...v.zoneButtons);
     }
     v.focus = v.active.includes(v.focus) ? v.focus : v.screen === HOME ? v.homeButtons[0] : null;
     paint(v);
@@ -494,7 +521,7 @@
   // Stan: 0 zwykły, 1 aktualna zakładka / opcja, 2 pod kursorem. Pod kursorem karta zalewa się akcentem od lewej.
   function paint(v) {
     for (const b of v.active) {
-      const state = b === v.focus ? 2 : v.screen >= 0 && (b === v.tabs[v.screen] || (OPTIONS[v.screen].length && b === v.options[v.option])) ? 1 : 0;
+      const state = b === v.focus ? 2 : b.target === v.screen || (v.screen >= 0 && OPTIONS[v.screen].length && b === v.options[v.option]) || isShownZone(v, b) ? 1 : 0;
       if (b.state === state) continue;
       const was = b.state;
       b.state = state;
@@ -522,6 +549,7 @@
     v.cursor.style.transform = `translate(${v.cursorX * 100}%, ${v.cursorY * 100}%)`;
     const h = hit(v);
     if (h && h !== v.focus) { v.focus = h; paint(v); }
+    if (v.screen === MAP) mapHover(v, v.cursorX * 1920, v.cursorY * 1080);
   }
 
   function move(v, dir) {
@@ -531,7 +559,11 @@
   }
   function click(v) { if (v.constructed) { const h = hit(v); if (h) h.run(); } }
   function activate(v) { if (v.constructed && v.focus) v.focus.run(); }
-  function back(v) { if (!v.constructed) return; if (v.screen === HOME) closeMenu('Menu schowane.'); else open(v, HOME); }
+  function back(v, close) {
+    if (!v.constructed) return;
+    const top = v.inRound ? v.screens[0] : HOME;
+    if (close || v.screen === top) closeMenu('Menu schowane.'); else open(v, top);
+  }
 
   function fill(rows, head, note, items) {
     Set(rows.title, head); Set(rows.note, note);
@@ -566,12 +598,14 @@
     const level = `${me.prestige > 0 ? `P${me.prestige}  ·  ` : ''}LVL ${me.level}`;
     const [dh, dm] = untilMidnight();
 
-    Set(v.page, `LOBBY ${lobby.length} / 25     ${TITLE}  /  ${pad2(v.screen + 2)}`);
+    const t = Math.floor(round.time);
+    Set(v.page, `${v.inRound ? `RUNDA ${pad2(Math.floor(t / 60))}:${pad2(t % 60)}` : `LOBBY ${lobby.length} / 25`}     ${TITLE}  /  ${pad2(v.screens.indexOf(v.screen) + 2)}`);
     Set(v.chipName, me.nick);
     Set(v.chipMeta, `${level}  ·  ${n0(me.coins)} zC`);
     Set(v.badge, me.nick.slice(0, 1).toUpperCase());
     Width(v.chipXp, xp);
 
+    if (v.screen === MAP) { refreshMap(v); return; }
     if (v.screen === HOME) {
       Set(v.homeStatus, `NASTĘPNA RUNDA  ·  ${status}`);
       Set(v.homeSub, `${lobby.length} GRACZY ONLINE   ·   ${readyCount} GOTOWYCH   ·   RESET MISJI ${dh}H ${pad2(dm)}M`);
@@ -588,9 +622,11 @@
     Set(v.cards[0].value, `${n0(me.xp)} XP`);
     Width(v.cards[0].bar, xp);
     Set(v.cards[1].value, `${n0(me.coins)} zC`);
-    Set(v.cards[2].value, counting ? `${wait} s` : '--');
-    Width(v.cards[2].bar, counting ? progress : 0);
+    Set(v.cards[2].value, v.inRound ? `${pad2(Math.floor(t / 60))}:${pad2(t % 60)}` : counting ? `${wait} s` : '--');
+    Width(v.cards[2].bar, v.inRound ? 0 : counting ? progress : 0);
     [[['Zabójstwa', String(me.kills)], ['Honor', String(me.honor)], ['Kontrakty', String(me.contracts)], ['Karta', me.card]],
+     v.inRound ? [['Gracze na serwerze', `${lobby.length} / 25`], ['Żywi gracze', String(round.alive)], ['XP sezonu', n0(me.season)],
+      ['Bonus powrotu', me.returnRounds > 0 ? `x2  /  ${me.returnRounds}` : '-']] :
      [['Gracze w lobby', `${lobby.length} / 25`], ['Gotowi do gry', String(readyCount)], ['XP sezonu', n0(me.season)],
       ['Bonus powrotu', me.returnRounds > 0 ? `x2  /  ${me.returnRounds}` : '-']]]
       .forEach((col, c) => col.forEach(([l, r], i) => { Set(v.stats[c][i].left, l); Set(v.stats[c][i].right, r); }));
@@ -622,6 +658,196 @@
     }
   }
 
+
+  // ======= MINIMAPA (MenuView.Map.cs + Minimap.cs) =======
+  // W grze układ bierze się z siatki pokoi (RoomIdentifier.RoomsByCoords, ConnectedRooms). Tu jest losowa placówka o tym samym kształcie danych.
+  const ZONES = ['LIGHT', 'HEAVY', 'ENTRANCE'];
+  const MAP_LEFT = 76.8, MAP_TOP = 140.4, MAP_W = 1190.4, MAP_H = 799.2;
+  const UNVISITED = rgb('#1a2a35'), VISITED = rgb('#2f4b5d'), LINK_DIM = rgb('#1d2d39'), LINK_LIT = rgb('#33536a'), MATE = rgb('#8ec9ff');
+  const IMPORTANT = {
+    LIGHT: ['KLASA D', '914', '173', '330', 'ZBROJOWNIA', 'GR-18', 'PC', 'WINDA A', 'WINDA B', 'CHECKPOINT'],
+    HEAVY: ['049', '079', '096', '106', '939', 'MICRO-HID', 'GŁOWICA', 'SERWERY', 'WINDA A', 'WINDA B', 'CHECKPOINT'],
+    ENTRANCE: ['BRAMA A', 'BRAMA B', 'INTERKOM', 'SCHRON', 'CHECKPOINT', 'WINDA'],
+  };
+  const key = (x, z) => x + ',' + z;
+  function makeZone(zone, seed) {
+    const rnd = mulberry(seed), cells = new Map(), links = [], target = 46;
+    const add1 = (x, z) => { const c = { x, z, links: [] }; cells.set(key(x, z), c); return c; };
+    let frontier = [add1(6, 4)];
+    const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+    while (cells.size < target && frontier.length) {
+      const from = frontier[Math.floor(rnd() * frontier.length)];
+      const [dx, dz] = dirs[Math.floor(rnd() * 4)], x = from.x + dx, z = from.z + dz;
+      if (x < 0 || x > 12 || z < 0 || z > 8 || cells.has(key(x, z))) { if (rnd() < .08) frontier = frontier.filter(c => c !== from); continue; }
+      const c = add1(x, z); links.push([from, c]); from.links.push(c); c.links.push(from); frontier.push(c);
+    }
+    for (const c of cells.values()) for (const [dx, dz] of [[1, 0], [0, 1]]) {
+      const n = cells.get(key(c.x + dx, c.z + dz));
+      if (n && !c.links.includes(n) && rnd() < .18) { links.push([c, n]); c.links.push(n); n.links.push(c); }
+    }
+    const list = [...cells.values()], names = IMPORTANT[zone].slice();
+    for (const c of list.filter(c => c.links.length === 1).sort(() => rnd() - .5)) { if (!names.length) break; c.label = names.shift(); }
+    for (const c of list.sort(() => rnd() - .5)) { if (!names.length) break; if (!c.label) c.label = names.shift(); }
+    const xs = list.map(c => c.x), zs = list.map(c => c.z);
+    return { zone, cells, links, list, minX: Math.min(...xs), maxX: Math.max(...xs), minZ: Math.min(...zs), maxZ: Math.max(...zs),
+      get columns() { return this.maxX - this.minX + 1; }, get rows() { return this.maxZ - this.minZ + 1; } };
+  }
+  const facility = Object.fromEntries(ZONES.map((z, i) => [z, makeZone(z, 1337 + i * 71)]));
+  function roomTitle(c) {
+    if (!c) return '-';
+    if (c.label) return /^\d/.test(c.label) ? 'SCP-' + c.label : c.label;
+    const n = c.links.length;
+    if (n <= 1) return 'ŚLEPY KONIEC';
+    if (n === 3) return 'ROZWIDLENIE';
+    if (n >= 4) return 'SKRZYŻOWANIE';
+    const [a, b] = c.links;
+    return a.x === b.x || a.z === b.z ? 'KORYTARZ' : 'ZAKRĘT';
+  }
+  function fitMap(layout) {
+    const cell = Math.min(64, Math.min((MAP_W - 140) / layout.columns, (MAP_H - 140) / layout.rows));
+    return { cell, x: (MAP_W - layout.columns * cell) / 2, y: (MAP_H - layout.rows * cell) / 2 };
+  }
+
+  // Ruch po placówce: gracz idzie od pokoju do pokoju, co jakiś czas zjeżdża windą do innej strefy. Drużyna chodzi losowo.
+  const round = { time: 0, alive: 18, zone: 'LIGHT', at: null, next: null, k: 0, yaw: 0, visited: new window.Set(), mates: [] };
+  function resetRound() {
+    const l = facility.LIGHT;
+    Object.assign(round, { time: 0, alive: 18, zone: 'LIGHT', at: l.list.find(c => c.label === 'KLASA D') || l.list[0], next: null, k: 0, visited: new window.Set() });
+    round.visited.add(round.at);
+    const r = mulberry(5);
+    round.mates = [0, 1, 2, 3].map(i => { const z = ZONES[i % 2 ? 0 : 1]; const L = facility[z]; const at = L.list[Math.floor(r() * L.list.length)]; return { zone: z, at, next: null, k: 0 }; });
+  }
+  function walk(w, dt, speed, rnd) {
+    if (!w.next) { w.next = w.at.links[Math.floor(rnd() * w.at.links.length)]; w.k = 0; }
+    w.k += dt * speed;
+    if (w.k >= 1) { w.at = w.next; w.next = null; w.k = 0; return true; }
+    return false;
+  }
+  function worldPos(w) { const a = w.at, b = w.next || a; return { x: a.x + (b.x - a.x) * w.k, z: a.z + (b.z - a.z) * w.k }; }
+  function stepRound(dt) {
+    round.time += dt;
+    if (!round.at) return;
+    const prev = worldPos(round);
+    if (walk(round, dt, .55, Math.random)) {
+      round.visited.add(round.at);
+      if (round.at.label && round.at.label.startsWith('WINDA') && Math.random() < .5) {
+        const z = round.zone === 'LIGHT' ? 'HEAVY' : round.zone === 'HEAVY' ? 'ENTRANCE' : 'HEAVY';
+        const L = facility[z]; round.zone = z; round.at = L.list.find(c => c.label && c.label.startsWith('WINDA')) || L.list[0];
+        round.visited.add(round.at);
+      }
+    }
+    const now = worldPos(round);
+    if (now.x !== prev.x || now.z !== prev.z) round.yaw = Math.atan2(now.x - prev.x, now.z - prev.z) * 180 / Math.PI;
+    for (const m of round.mates) walk(m, dt, .35, Math.random);
+  }
+  resetRound();
+
+  function buildMap(v) {
+    v.mapGroup = Abs(v.content, 0, 0, 100, 100);
+    const panel = Fill(Abs(v.mapGroup, 4, 13, 62, 74), PANEL, 1, PANEL_LINE, 6);
+    for (let i = 1; i < 12; i++) { const l = Fill(Abs(panel, i * 100 / 12, 0, 0, 100), LINE); l.style.width = '1px'; }
+    for (let i = 1; i < 8; i++) { const l = Fill(Abs(panel, 0, i * 12.5, 100, 0), LINE); l.style.height = '1px'; }
+    for (const [x, y] of [[0, 0], [1, 0], [0, 1], [1, 1]]) {
+      Fill(Px(panel, x * (MAP_W - 34) + 8, y * (MAP_H - 12) + 4 + (y > 0 ? 0 : 4), 26, 3), v.accent);
+      Fill(Px(panel, x * (MAP_W - 19) + 8 + (x > 0 ? 6 : 0), y * (MAP_H - 34) + 8, 3, 26), v.accent);
+    }
+    v.mapZone = Txt(Px(panel, 30, 22, 700, 26), '', 15, MUTED, 'RobotoMonoBold', 3);
+    Txt(Row(Px(panel, MAP_W - 230, 22, 200, 26), 'flex-end'), 'N ↑', 15, MUTED, 'RobotoMonoBold', 3);
+    v.mapArea = Px(panel, 0, 0, MAP_W, MAP_H);
+    v.linkPool = []; v.tilePool = []; v.labelPool = []; v.dotPool = [];
+    for (let i = 0; i < 160; i++) { const e = Fill(Px(v.mapArea, 0, 0, 0, 0), LINK_DIM); Show(e, false); v.linkPool.push(e); }
+    for (let i = 0; i < 100; i++) { const e = Fill(Px(v.mapArea, 0, 0, 0, 0), UNVISITED, 2, CLEAR, 3); Show(e, false); v.tilePool.push(e); }
+    for (let i = 0; i < 24; i++) { const box = Center(Px(v.mapArea, 0, 0, 160, 22)); Show(box, false); v.labelPool.push({ box, text: Txt(box, '', 13, GOLD, 'RobotoMonoBold', 1) }); }
+    for (let i = 0; i < 24; i++) { const e = Fill(Px(v.mapArea, -7, -7, 14, 14), MATE, 2, DARK, 7); Show(e, false); v.dotPool.push(e); }
+    v.marker = Px(v.mapArea, -20, -20, 40, 40);
+    Tf(Fill(Px(v.marker, 13, -1, 14, 14), v.accent), { r: 45 });
+    Fill(Px(v.marker, 6, 6, 28, 28), DARK, 3, v.accent, 14);
+    Fill(Px(v.marker, 14, 14, 12, 12), v.accent, 0, null, 6);
+    Show(v.marker, false);
+
+    Caption(Abs(v.mapGroup, 68, 13.2, 28, 3.2), 'MINIMAPA', v.accent, 80);
+    v.mapBig = Txt(Center(Abs(v.mapGroup, 68, 16.6, 28, 7.4)), '', 46, WHITE, 'RobotoBold');
+    v.mapSub = Txt(Center(Abs(v.mapGroup, 68, 24.2, 28, 3)), '', 18, GOLD, 'RobotoBold');
+    v.zoneButtons = ZONES.map((z, i) => { const b = Button(v, v.mapGroup, 68 + i * 9.47, 30, 8.87, 4.8, z, null, () => showZone(v, z), 15, 'normal'); b.zone = z; return b; });
+    v.mapInfo = RowPanel(v, v.mapGroup, 68, 36.8, 28, 31, 5);
+    const legend = Fill(Abs(v.mapGroup, 68, 69.8, 28, 17.2), PANEL, 1, PANEL_LINE, 6);
+    Object.assign(legend.style, { paddingLeft: '26px', paddingTop: '18px' });
+    Txt(legend, 'LEGENDA', 15, MUTED, 'RobotoMonoBold', 2).style.marginBottom = '8px';
+    for (const [color, edge, text] of [[v.accent, CLEAR, 'Twój pokój'], [VISITED, CLEAR, 'Odwiedzone'], [UNVISITED, CLEAR, 'Nieodwiedzone'],
+      [UNVISITED, GOLD, 'Ważne miejsca'], [MATE, CLEAR, 'Twoja drużyna']]) {
+      const row = Row(add(legend)); row.style.marginTop = '5px';
+      const sw = Fill(add(row), color, 2, edge, 3); Object.assign(sw.style, { width: '16px', height: '16px', marginRight: '14px' });
+      Txt(row, text, 17, SOFT, 'RobotoRegular');
+    }
+    v.shownZone = round.zone; v.followZone = true; v.drawn = null; v.hovered = null;
+  }
+  const isShownZone = (v, b) => v.screen === MAP && b.zone != null && b.zone === v.shownZone;
+  function showZone(v, z) { v.shownZone = z; v.followZone = z === round.zone; paint(v); refreshMap(v); }
+  const place = (e, x, y, w, h) => Object.assign(e.style, { left: Math.round(x) + 'px', top: Math.round(y) + 'px', width: Math.round(w) + 'px', height: Math.round(h) + 'px' });
+  const cellPos = (v, c) => ({ x: v.fit.x + (c.x - v.drawn.minX + .5) * v.fit.cell, y: v.fit.y + (v.drawn.maxZ - c.z + .5) * v.fit.cell });
+
+  function drawMap(v, layout) {
+    v.drawn = layout; v.fit = fitMap(layout); v.tiles = []; v.links = [];
+    const tile = v.fit.cell * .62, thick = Math.max(4, v.fit.cell * .22);
+    layout.links.forEach(([a, b], i) => {
+      const e = v.linkPool[i], s = cellPos(v, a), t = cellPos(v, b);
+      Show(e, true);
+      if (a.z === b.z) place(e, Math.min(s.x, t.x), s.y - thick / 2, Math.abs(t.x - s.x), thick);
+      else place(e, s.x - thick / 2, Math.min(s.y, t.y), thick, Math.abs(t.y - s.y));
+      v.links.push({ e, a, b });
+    });
+    for (let i = layout.links.length; i < v.linkPool.length; i++) Show(v.linkPool[i], false);
+    layout.list.forEach((c, i) => {
+      const e = v.tilePool[i], p = cellPos(v, c);
+      Show(e, true); place(e, p.x - tile / 2, p.y - tile / 2, tile, tile);
+      e.style.borderColor = css(c.label ? GOLD : CLEAR);
+      v.tiles.push({ e, c });
+    });
+    for (let i = layout.list.length; i < v.tilePool.length; i++) Show(v.tilePool[i], false);
+    let i = 0;
+    for (const c of layout.list) {
+      if (!c.label || i >= v.labelPool.length) continue;
+      const { box, text } = v.labelPool[i++], p = cellPos(v, c);
+      Show(box, true); Tf(box, { x: p.x - 80, y: p.y + tile / 2 + 2 }); Set(text, c.label);
+    }
+    for (; i < v.labelPool.length; i++) Show(v.labelPool[i].box, false);
+  }
+
+  function refreshMap(v) {
+    if (v.followZone && round.zone !== v.shownZone) { v.shownZone = round.zone; paint(v); }
+    const layout = facility[v.shownZone];
+    if (layout !== v.drawn) drawMap(v, layout);
+    const here = round.zone === v.shownZone ? round.at : null;
+    for (const { e, c } of v.tiles) Color(e, c === here ? v.accent : round.visited.has(c) ? VISITED : UNVISITED);
+    for (const { e, a, b } of v.links) Color(e, round.visited.has(a) || round.visited.has(b) ? LINK_LIT : LINK_DIM);
+    const mates = round.mates.filter(m => m.zone === v.shownZone);
+    v.dotPool.forEach((d, i) => {
+      Show(d, i < mates.length);
+      if (i < mates.length) { const w = worldPos(mates[i]), p = cellPos(v, w); Tf(d, { x: p.x, y: p.y }); }
+    });
+    const visited = layout.list.filter(c => round.visited.has(c)).length;
+    Set(v.mapZone, `${v.shownZone}   ·   ${layout.list.length} POMIESZCZEŃ`);
+    Set(v.mapBig, round.zone === v.shownZone ? roomTitle(round.at) : v.shownZone);
+    Set(v.mapSub, round.zone === v.shownZone ? round.zone : `Jesteś w: ${round.zone}`);
+    fill(v.mapInfo, 'INFORMACJE', '', [['Strefa', v.shownZone], ['Odwiedzone pokoje', `${visited} / ${layout.list.length}`],
+      ['Twój pokój', roomTitle(round.at)], ['Drużyna w strefie', String(mates.length)], ['Pod kursorem', roomTitle(v.hovered)]]);
+  }
+
+  function mapFrame(v) {
+    const visible = v.drawn && round.zone === v.shownZone;
+    Show(v.marker, visible);
+    if (!visible) return;
+    const p = cellPos(v, worldPos(round));
+    Tf(v.marker, { x: p.x, y: p.y, r: Math.round(round.yaw / 2) * 2 });
+  }
+
+  function mapHover(v, x, y) {
+    if (!v.drawn) return;
+    const c = v.drawn.cells.get(key(Math.floor((x - MAP_LEFT - v.fit.x) / v.fit.cell) + v.drawn.minX, v.drawn.maxZ - Math.floor((y - MAP_TOP - v.fit.y) / v.fit.cell))) || null;
+    if (c === v.hovered) return;
+    v.hovered = c;
+    Set(v.mapInfo.items[4].right, roomTitle(c));
+  }
   // ======= Symulacja serwera: wejście, odliczanie, start rundy =======
   const overlay = document.getElementById('overlay');
   function say(html, buttons) {
@@ -632,16 +858,41 @@
     }
     overlay.classList.add('on');
   }
+  let inRound = false, parked = null;
   function closeMenu(why) {
+    if (view && view.inRound) {
+      // W grze canvas zostaje u klienta schowany; ponowne K tylko go pokazuje.
+      parked = view; view = null; parked.canvasEl.style.display = 'none';
+      say(`<b>${why}</b><span>Trwa runda. <kbd>K</kbd> (albo <kbd>.menu</kbd>) otwiera menu z minimapą jeszcze raz.</span>`,
+        [['K – otwórz menu', () => openRound(), 'accent'], ['Nowe lobby', () => newLobby()]]);
+      return;
+    }
     view = null; document.getElementById('stage').innerHTML = '';
     lobby[0].inMenu = false;
     say(`<b>${why}</b><span>W grze gracz zostaje w lobby jako Tutorial. Menu wraca po wpisaniu <kbd>.menu</kbd> w konsoli.</span>`,
       [['.menu – otwórz ponownie', () => join(false), 'accent']]);
   }
   function roundStart() {
-    view = null; document.getElementById('stage').innerHTML = '';
-    say('<b>Runda wystartowała</b><span>Menu znika samo. Gracze z menu wracają do widzów tuż przed przydziałem ról, więc gra normalnie daje im role.</span>',
-      [['Nowe lobby', () => { wait = 30; longestWait = 0; lobby.forEach(p => p.ready = false); join(true); }, 'accent']]);
+    view = null; parked = null; document.getElementById('stage').innerHTML = '';
+    inRound = true; resetRound();
+    say('<b>Runda wystartowała</b><span>Menu lobby znika samo. W trakcie rundy klawisz <kbd>K</kbd> (do zmiany w ustawieniach serwera) otwiera menu z minimapą, profilem, misjami i rankingiem.</span>',
+      [['K – menu w rundzie', () => openRound(), 'accent'], ['Nowe lobby', () => newLobby()]]);
+  }
+  function newLobby() { inRound = false; parked = null; wait = 30; longestWait = 0; lobby.forEach(p => p.ready = false); join(true); }
+  function openRound() {
+    if (!inRound) roundStart();
+    overlay.classList.remove('on');
+    if (view && view.inRound) { closeMenu('Menu schowane.'); return; }
+    if (parked) {
+      view = parked; parked = null; view.canvasEl.style.display = 'flex';
+      view.centerYaw = NaN; view.followZone = true; refresh(view); fadeIn(view);
+      return;
+    }
+    document.getElementById('stage').innerHTML = '';
+    view = build(document.getElementById('accent').value, true);
+    view.canvasEl = document.getElementById('stage').firstChild;
+    const v = view;
+    setTimeout(() => { if (view === v) intro(v, false); }, 120);
   }
   function toggleReady() { lobby[0].ready = !lobby[0].ready; if (view) refresh(view); }
 
@@ -661,13 +912,15 @@
   function frame(now) {
     const dt = Math.min(.1, (now - last) / 1000); last = now;
     const v = view;
-    if (v && v.constructed) tick(v, dt);
+    if (inRound) stepRound(dt);
+    if (v && v.constructed) { tick(v, dt); if (v.screen === MAP) mapFrame(v); }
     requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);
 
   // Zegar lobby: co sekundę jak w grze; dane menu odświeżane 2× na sekundę.
   setInterval(() => {
+    if (inRound) return;
     if (!locked && lobby.length >= 2) { if (wait < 0) wait = 30; wait--; } else if (lobby.length < 2) wait = -1;
     if (wait === 0 && !locked) { wait = -1; roundStart(); return; }
     // Inni gracze czasem zmieniają gotowość, żeby lista żyła.
@@ -691,7 +944,9 @@
   screen.addEventListener('contextmenu', e => e.preventDefault());
   document.getElementById('touchBack').addEventListener('click', e => { e.stopPropagation(); if (view) back(view); });
   window.addEventListener('keydown', e => {
-    if (!view || e.target.matches('input, select')) return;
+    if (e.target.matches('input, select')) return;
+    if ((e.key === 'k' || e.key === 'K') && (inRound || view)) { openRound(); e.preventDefault(); return; }
+    if (!view) return;
     const k = e.key;
     if (k === 'ArrowLeft' || k === 'ArrowUp') move(view, -1);
     else if (k === 'ArrowRight' || k === 'ArrowDown') move(view, 1);
@@ -702,8 +957,9 @@
   });
 
   // ======= Panel symulacji =======
-  document.getElementById('accent').addEventListener('change', () => join(false));
-  document.getElementById('replay').addEventListener('click', () => join(true));
+  document.getElementById('accent').addEventListener('change', () => { if (inRound) { parked = null; view = null; openRound(); } else join(false); });
+  document.getElementById('replay').addEventListener('click', () => newLobby());
+  document.getElementById('roundBtn').addEventListener('click', () => openRound());
   document.getElementById('players').addEventListener('input', e => { setLobby(Math.max(1, Math.min(25, +e.target.value || 1))); if (view) refresh(view); });
   document.getElementById('locked').addEventListener('change', e => { locked = e.target.checked; if (view) refresh(view); });
   document.getElementById('full').addEventListener('click', async () => {

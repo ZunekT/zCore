@@ -177,6 +177,7 @@ namespace zCore
             plugin.Duels.Forget(ev.Player);
             plugin.Tablet.Forget(ev.Player);
             plugin.Menu.Forget(ev.Player);
+            Minimap.Forget(ev.Player);
             plugin.Support.Forget(ev.Player);
             plugin.Hacking.Mines.Forget(ev.Player);
             plugin.Hacking.ForgetDoors(ev.Player?.UserId);
@@ -538,6 +539,7 @@ namespace zCore
             plugin.RoundEvents.ResetRound();
             plugin.Hud.ResetRound();
             plugin.Menu.CloseAll();
+            Minimap.Reset();
             Hints.ResetRound();
             StartTicking();
         }
