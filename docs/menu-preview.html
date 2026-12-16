@@ -30,7 +30,7 @@
 
   /* Odpowiednik UI Toolkit: każdy element to flexbox w kolumnie, teksty bez zawijania. */
   #stage .e { display: flex; flex-direction: column; flex-shrink: 1; position: relative; pointer-events: none; }
-  #stage .t { white-space: nowrap; line-height: 1.2; }
+  #stage .t { white-space: pre; line-height: 1.2; }
 
   #overlay { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; flex-direction: column; gap: 12px;
     background: rgba(5,6,8,.86); text-align: center; padding: 20px; font-size: clamp(12px, 2.2vw, 16px); }
@@ -39,7 +39,7 @@
   .btn { background: var(--ui2); color: #e9edf2; border: 1px solid var(--line); border-radius: 8px; padding: 9px 14px; font: 500 14px Roboto, Arial, sans-serif; cursor: pointer; min-height: 40px; }
   .btn:active { transform: translateY(1px); }
   .btn.accent { background: #66E4C3; color: #0a0c0e; border-color: transparent; font-weight: 700; }
-  #touchBack { position: absolute; left: 50%; bottom: 8px; transform: translateX(-50%); display: none; z-index: 3; opacity: .85; font-size: 13px; padding: 6px 14px; }
+  #touchBack { position: absolute; left: 50%; bottom: 8px; transform: translateX(-50%); display: none; z-index: 3; opacity: .7; font-size: 11px; padding: 3px 10px; min-height: 0; }
   #screen:fullscreen #touchBack, #screen.fake-full #touchBack { display: block; }
   @media (pointer: coarse) { #touchBack { display: block; } }
 
@@ -62,7 +62,7 @@
   <img src="data:image/png;base64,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" alt="Logo zCore">
   <div>
     <h1>Podgląd menu lobby zCore</h1>
-    <p>Symulacja 1:1 tego, co aktualnie robi <code>MenuView.cs</code> (DisplayKit, ekran 1920×1080)</p>
+    <p>Symulacja 1:1 tego, co robi <code>MenuView.cs</code> (DisplayKit, ekran 1920×1080)</p>
   </div>
 </header>
 <main>
@@ -117,28 +117,35 @@
 (() => {
   'use strict';
   // ======= Stałe przeniesione z MenuView.cs =======
-  const SPAN_TITLE = 'zCORE';                 // Config.MenuTitle
+  const TITLE = 'zCORE';                      // Config.MenuTitle
   const HOME = -1, PLAY = 0, PROFILE = 1, MISSION_TAB = 2, QUEUE = 3, RANKING = 4;
   const TAB_NAMES = ['GRAJ', 'PROFIL', 'MISJE', 'KOLEJKA', 'RANKING'];
-  const TAB_HINTS = ['Lobby i start rundy', 'Poziom, zCoiny, statystyki', 'Dzienne i tygodniowe', 'Kto czeka na rundę', 'Najlepsi na serwerze'];
+  const TAB_HINTS = ['LOBBY  ·  GOTOWOŚĆ  ·  START', 'STATYSTYKI', 'DZIENNE / TYGODNIOWE', 'KTO CZEKA', 'NAJLEPSI'];
   const OPTIONS = [[], [], ['DZIENNE', 'TYGODNIOWE'], [], ['POZIOM', 'ZCOINY', 'ZABÓJSTWA', 'SEZON']];
-  const BACKDROP = [.035, .04, .05, .985], PANEL = [.075, .085, .1, .96], LINE = [1, 1, 1, .1], MUTED = [.6, .64, .7, 1],
-    DARK = [.04, .045, .05, 1], CLEAR = [0, 0, 0, 0], WHITE = [1, 1, 1, 1];
-  const FONT = { RobotoRegular: 400, RobotoMedium: 500, RobotoBold: 700, RobotoLight: 300 };
+  const rgb = (h, a = 1) => [parseInt(h.slice(1, 3), 16) / 255, parseInt(h.slice(3, 5), 16) / 255, parseInt(h.slice(5, 7), 16) / 255, a];
+  // Tło canvasa ma alfę 1: przez menu nie widać świata (ani siebie z Micro-HID). Półprzezroczyste warstwy leżą tylko na nim.
+  const BG = rgb('#060b10'), PANEL = rgb('#0f1b24', .94), PANEL_LINE = rgb('#203240'), HOVER = rgb('#172a36'), LINE = rgb('#1b2a35'),
+    TRACK = rgb('#22323e'), MUTED = rgb('#7f909e'), SOFT = rgb('#cdd7de'), WHITE = rgb('#f1f5f8'), GOLD = rgb('#f2b84b'),
+    DARK = rgb('#05100f'), CLEAR = [0, 0, 0, 0], SHADE = rgb('#000000');
+  const MONO = "'Roboto Mono', 'DejaVu Sans Mono', Consolas, monospace";
+  const FONT = { RobotoRegular: ['Roboto, Arial, sans-serif', 400], RobotoMedium: ['Roboto, Arial, sans-serif', 500], RobotoBold: ['Roboto, Arial, sans-serif', 700], RobotoLight: ['Roboto, Arial, sans-serif', 300],
+    RobotoMonoRegular: [MONO, 400], RobotoMonoMedium: [MONO, 500], RobotoMonoBold: [MONO, 700] };
+  const LOGO_SIZE = 150, SLASH_STEP = 30, SLASH_W = 17, LOGO_GAP = 30;
 
   // ======= Przykładowe dane (w grze: profile zCore) =======
   const NICKS = ['Zielony_Kot', 'MTF_Kowal', 'Szpieg049', 'Doktor_K', 'NocnaZmiana', 'Klasa_D_007', 'Blaszak', 'Ravenn', 'pixel_ninja', 'Hubi',
     'Tomeczek', 'xXSnajperXx', 'Ola_912', 'BigMac', 'Kasztan', 'Gruby_Ziemniak', 'Matrix', 'Wiewiór', 'Ryba', 'Zenek_173', 'Mrok', 'Lis', 'Bartas', 'Kojot'];
-  const me = { nick: 'Ty', level: 12, prestige: 1, xp: 640, need: 1350, coins: 2480, kills: 37, honor: 14, contracts: 3, card: 'ZC-0042',
-    returnRounds: 0, guild: 'Nocna Zmiana', spec: 'Bez specjalizacji' };
-  const daily = [['Zabij 5 graczy', 2, 5, 50], ['Ucieknij z placówki', 1, 1, 75], ['Graj przez 30 minut', 18, 30, 40]];
-  const weekly = [['Graj aktywnie przez 180 minut', 64, 180, 220], ['Wygraj 8 rund', 3, 8, 240], ['Ukończ 12 hakowań', 12, 12, 200]];
+  const me = { nick: 'Zunek', level: 43, prestige: 2, xp: 2140, need: 3600, coins: 2480, kills: 137, honor: 14, contracts: 3, card: 'ZC-0042',
+    returnRounds: 0, season: 3120, guild: 'Dyżur nocny', spec: 'Medyk' };
+  const daily = [['Zabij 5 graczy', 5, 5, 50], ['Ucieknij z placówki', 1, 1, 75], ['Graj przez 30 minut', 18, 30, 40]];
+  const weekly = [['Graj aktywnie przez 180 minut', 180, 180, 220], ['Wygraj 8 rund', 8, 8, 240], ['Ukończ 12 hakowań', 12, 12, 200],
+    ['Ulecz 1500 HP', 1500, 1500, 180], ['Zabij 40 graczy', 23, 40, 260], ['Eskortuj 10 naukowców', 4, 10, 200], ['Ucieknij 5 razy', 2, 5, 220]];
   const ranking = {};
   (function makeRanking() {
-    const names = NICKS.concat(['Ty']);
+    const names = NICKS.concat([me.nick]);
     const rnd = mulberry(7);
-    const base = names.map(n => ({ n, lvl: n === 'Ty' ? 12 : 1 + Math.floor(rnd() * 60), p: n === 'Ty' ? 1 : Math.floor(rnd() * 3),
-      coins: n === 'Ty' ? 2480 : Math.floor(rnd() * 9000), kills: n === 'Ty' ? 37 : Math.floor(rnd() * 400), season: n === 'Ty' ? 3120 : Math.floor(rnd() * 9000) }));
+    const base = names.map(n => ({ n, lvl: n === me.nick ? me.level : 1 + Math.floor(rnd() * 60), p: n === me.nick ? me.prestige : Math.floor(rnd() * 3),
+      coins: n === me.nick ? me.coins : Math.floor(rnd() * 9000), kills: n === me.nick ? me.kills : Math.floor(rnd() * 400), season: n === me.nick ? me.season : Math.floor(rnd() * 9000) }));
     ranking[0] = base.slice().sort((a, b) => b.p - a.p || b.lvl - a.lvl);
     ranking[1] = base.slice().sort((a, b) => b.coins - a.coins);
     ranking[2] = base.slice().sort((a, b) => b.kills - a.kills);
@@ -149,7 +156,7 @@
   let lobby = [];          // [{nick, level, ready, inMenu}]
   function setLobby(count) {
     const old = new Map(lobby.map(p => [p.nick, p]));
-    lobby = [old.get('Ty') || { nick: 'Ty', level: me.level, ready: false, inMenu: true }];
+    lobby = [old.get(me.nick) || { nick: me.nick, level: me.level, ready: false, inMenu: true }];
     for (let i = 0; i < count - 1; i++) {
       const n = NICKS[i];
       lobby.push(old.get(n) || { nick: n, level: 1 + ((i * 17 + 5) % 48), ready: i % 3 === 0, inMenu: i % 2 === 0 });
@@ -160,188 +167,306 @@
 
   // ======= Mini DisplayKit: te same pomocnicze funkcje co w MenuView.cs =======
   const css = c => `rgba(${Math.round(c[0] * 255)},${Math.round(c[1] * 255)},${Math.round(c[2] * 255)},${c[3]})`;
-  const hex = h => [parseInt(h.slice(1, 3), 16) / 255, parseInt(h.slice(3, 5), 16) / 255, parseInt(h.slice(5, 7), 16) / 255, 1];
   function add(parent) { const d = document.createElement('div'); d.className = 'e'; parent.appendChild(d); return d; }
   function Abs(parent, x, y, w, h) {
     const e = add(parent);
     Object.assign(e.style, { position: 'absolute', left: x + '%', top: y + '%', width: w + '%', height: h + '%' });
     return e;
   }
+  function Px(parent, x, y, w, h) {
+    const e = add(parent);
+    Object.assign(e.style, { position: 'absolute', left: x + 'px', top: y + 'px', width: w + 'px', height: h + 'px' });
+    return e;
+  }
+  function Fill(e, color, border, borderColor, radius) {
+    Object.assign(e.style, { background: css(color), border: `${border || 0}px solid ${css(borderColor || CLEAR)}`, borderRadius: (radius || 0) + 'px' });
+    return e;
+  }
+  function Row(e, justify) { Object.assign(e.style, { flexDirection: 'row', alignItems: 'center', justifyContent: justify || 'flex-start' }); return e; }
   function Center(e) { Object.assign(e.style, { flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }); return e; }
-  function Frame(e) { Object.assign(e.style, { background: css(PANEL), border: `1px solid ${css(LINE)}`, flexDirection: 'column' }); }
-  function Txt(parent, text, size, color, font) {
+  // Transform w UI Toolkit: osobno translate (px), rotate, scale; tu składane w tej samej kolejności.
+  function Tf(e, p) {
+    const t = e._t = Object.assign(e._t || { x: 0, y: 0, r: 0, sy: 1 }, p);
+    e.style.transform = `translate(${t.x}px, ${t.y}px) rotate(${t.r}deg) scale(1, ${t.sy})`;
+    return e;
+  }
+  function Txt(parent, text, size, color, font, spacing) {
     const t = add(parent); t.classList.add('t'); t.textContent = text;
-    Object.assign(t.style, { fontSize: size + 'px', color: css(color), fontWeight: FONT[font] });
+    Object.assign(t.style, { fontSize: size + 'px', color: css(color), fontFamily: FONT[font][0], fontWeight: FONT[font][1], letterSpacing: (spacing || 0) + 'px' });
     return t;
   }
+  function Rule(parent, x, y, w, color) { const r = Abs(parent, x, y, w, 0); r.style.height = '1px'; r.style.background = css(color || LINE); return r; }
   const Set = (t, v) => { if (t.textContent !== v) t.textContent = v; };
   const Show = (e, v) => { e.style.display = v ? 'flex' : 'none'; };
   const Opacity = (e, v) => { e.style.opacity = v; };
   const Width = (e, p) => { e.style.width = p + '%'; };
+  const Color = (e, c) => { e.style.background = css(c); };
+  const Ink = (t, c) => { t.style.color = css(c); };
+  const Spacing = (t, px) => { t.style.letterSpacing = px + 'px'; };
 
   let view = null;
 
   function build(accentHex) {
     const stage = document.getElementById('stage');
     stage.innerHTML = '';
-    const accent = hex(accentHex), glow = [accent[0], accent[1], accent[2], .35];
-    const v = { accent, glow, screen: HOME, option: 0, focus: null, constructed: false, clock: 0, tweens: [], active: [],
+    const accent = rgb(accentHex), tint = a => [accent[0], accent[1], accent[2], a];
+    const v = { accent, screen: HOME, option: 0, focus: null, constructed: false, clock: 0, tweens: [], active: [],
       cursorX: .5, cursorY: .5, homeButtons: [], tabs: [], options: [] };
 
-    // canvas: SortOrder 500, Flex.Grow 1, tło, domyślny kolor tekstu
     const canvas = add(stage);
-    Object.assign(canvas.style, { position: 'absolute', inset: 0, background: css(BACKDROP), color: '#fff', fontWeight: 400 });
+    Object.assign(canvas.style, { position: 'absolute', inset: 0, background: css(BG), color: '#fff' });
     const root = Abs(canvas, 0, 0, 100, 100);
 
-    for (let i = 0; i < 4; i++) {
-      const s = Abs(root, 18 + i * 17, -20, .18, 140);
-      s.style.background = css([accent[0], accent[1], accent[2], .16 - i * .03]);
-      s.style.transform = 'rotate(24deg)';
+    // ---- tło: poświata, ukośne pasy jak na filmiku, winieta ----
+    v.bg = Abs(root, 0, 0, 100, 100);
+    Opacity(v.bg, 0);
+    for (let i = 0; i < 12; i++) Fill(Abs(v.bg, 12 + i * 3.2, 2 + i * 2.5, 76 - i * 6.4, 66 - i * 5), tint(.011), 0, null, 2000);
+    [[6, 10, .05], [21, 7, .03], [33, 12, .065], [50, 6, .035], [61, 11, .05], [79, 8, .028]].forEach(([x, w, a]) =>
+      Tf(Fill(Abs(v.bg, x, -30, w, 160), tint(a)), { r: 24 }));
+    [[29.5, .22], [58, .16]].forEach(([x, a]) => { const l = Tf(Fill(Abs(v.bg, x, -30, 0, 160), tint(a)), { r: 24 }); l.style.width = '2px'; });
+    for (let i = 0; i < 6; i++) {
+      Fill(Abs(root, 0, i * 1.6, 100, 1.6), [0, 0, 0, .3 - i * .05]);
+      Fill(Abs(root, 0, 98.4 - i * 1.6, 100, 1.6), [0, 0, 0, .34 - i * .055]);
+      Fill(Abs(root, i * 1.2, 0, 1.2, 100), [0, 0, 0, .3 - i * .05]);
+      Fill(Abs(root, 98.8 - i * 1.2, 0, 1.2, 100), [0, 0, 0, .3 - i * .05]);
     }
 
-    v.homeGroup = Abs(root, 0, 0, 100, 100);
-    v.logo = Abs(root, 0, 24, 100, 18);
-    Object.assign(v.logo.style, { flexDirection: 'row', justifyContent: 'center', alignItems: 'center' });
-    Txt(v.logo, '///', 120, accent, 'RobotoBold').style.marginRight = '14px';
-    Txt(v.logo, SPAN_TITLE, 120, WHITE, 'RobotoBold');
-    Opacity(v.logo, 0);
-    Opacity(v.homeGroup, 0);
+    // ---- logo: trzy ukośniki rosną, potem wjeżdża napis ----
+    const wordW = TITLE.length * LOGO_SIZE * .6, slashesW = 2 * SLASH_STEP + SLASH_W + 40;
+    const left = 960 - (slashesW + LOGO_GAP + wordW) / 2;
+    v.logo = Abs(root, 0, 20, 100, 18);
+    v.slashGroup = Px(v.logo, left, 0, slashesW, 194);
+    v.slashOffset = 960 - slashesW / 2 - left;
+    v.slashes = [0, 1, 2].map(i => {
+      const s = Fill(Px(v.slashGroup, 20 + i * SLASH_STEP, 52, SLASH_W, 112), accent);
+      s.style.transformOrigin = '50% 100%';
+      return Tf(s, { r: 20, sy: 0 });
+    });
+    v.word = Txt(Row(Px(v.logo, left + slashesW + LOGO_GAP, 0, 1000, 194)), TITLE, LOGO_SIZE, WHITE, 'RobotoBold');
+    Opacity(v.word, 0);
 
+    // ---- stałe: nagłówek, profil, stopka ----
     v.chrome = Abs(root, 0, 0, 100, 100);
     Opacity(v.chrome, 0);
-    const subtitle = Center(Abs(v.homeGroup, 0, 44.5, 100, 3));
-    Txt(subtitle, 'WYBIERZ, CO CHCESZ ZROBIĆ', 15, WHITE, 'RobotoBold').style.letterSpacing = '2px';
-    v.online = Txt(Center(Abs(v.homeGroup, 0, 48, 100, 3)), '', 13, accent, 'RobotoMedium');
-    for (let i = 0; i < 5; i++) v.homeButtons.push(Button(v, v.homeGroup, 12.6 + i * 15.2, 72, 14, 9, TAB_NAMES[i], TAB_HINTS[i], () => open(v, i), 22));
+    const crumb = Row(Abs(v.chrome, 4, 4.6, 30, 3.4));
+    Txt(crumb, '///', 20, accent, 'RobotoMonoBold').style.marginRight = '16px';
+    Txt(crumb, TITLE, 17, SOFT, 'RobotoMonoMedium', 1);
+    Txt(crumb, '/', 17, MUTED, 'RobotoMonoRegular').style.margin = '0 16px';
+    v.crumb = Txt(crumb, 'MENU GŁÓWNE', 17, MUTED, 'RobotoMonoMedium', 1.5);
 
-    v.tabGroup = Abs(root, 0, 0, 100, 100);
-    v.back = Button(v, v.tabGroup, 1.2, 3, 2.4, 4.6, '<', null, () => back(v), 22);
-    for (let i = 0; i < 5; i++) v.tabs.push(Button(v, v.tabGroup, 30 + i * 8.2, 3.4, 7.6, 3.6, TAB_NAMES[i], null, () => open(v, i), 14, true));
+    const chip = Row(Abs(v.chrome, 66, 3.4, 30, 6.2), 'flex-end');
+    const who = add(chip);
+    Object.assign(who.style, { alignItems: 'flex-end', marginRight: '18px' });
+    v.chipName = Txt(who, '', 22, WHITE, 'RobotoBold');
+    v.chipMeta = Txt(who, '', 14, MUTED, 'RobotoMonoMedium', 1);
+    const xpTrack = Fill(add(who), TRACK);
+    Object.assign(xpTrack.style, { width: '230px', height: '3px', marginTop: '7px' });
+    v.chipXp = Fill(add(xpTrack), accent);
+    v.chipXp.style.height = '100%';
+    const badge = Center(Fill(add(chip), PANEL, 2, accent, 6));
+    Object.assign(badge.style, { width: '58px', height: '58px' });
+    v.badge = Txt(badge, '', 28, accent, 'RobotoBold');
+    Rule(v.chrome, 4, 10.6, 92);
 
-    v.brand = Abs(v.chrome, 1.5, 2.4, 25, 7);
-    v.brand.style.flexDirection = 'column';
-    Txt(v.brand, SPAN_TITLE.toUpperCase(), 13, accent, 'RobotoBold').style.letterSpacing = '2px';
-    v.title = Txt(v.brand, 'MENU GŁÓWNE', 32, WHITE, 'RobotoBold');
-    const underline = add(v.brand);
-    Object.assign(underline.style, { width: '96px', height: '2px', background: css(accent) });
-
-    const card = Abs(v.chrome, 74, 2.4, 24.5, 9.2);
-    Frame(card);
-    Object.assign(card.style, { paddingLeft: '14px', paddingRight: '14px', paddingTop: '8px' });
-    v.cardName = Txt(card, '', 17, WHITE, 'RobotoBold');
-    v.cardXp = Txt(card, '', 12, MUTED, 'RobotoMedium');
-    const bar = add(card);
-    Object.assign(bar.style, { height: '3px', marginTop: '5px', marginBottom: '5px', background: css(LINE) });
-    v.cardFill = add(bar);
-    Object.assign(v.cardFill.style, { height: '100%', background: css(accent) });
-    v.cardStats = Txt(card, '', 12, WHITE, 'RobotoMedium');
-
-    const footer = Abs(v.chrome, 1.5, 95.6, 97, 3);
-    Object.assign(footer.style, { flexDirection: 'row', alignItems: 'center' });
-    for (const [key, label] of [['MYSZ', 'Kursor'], ['LPM', 'Wybierz'], ['PPM', 'Wstecz'], ['STRZAŁKI', 'Nawigacja']]) {
-      const chip = add(footer);
-      Object.assign(chip.style, { background: css([1, 1, 1, .08]), border: `1px solid ${css(LINE)}`, padding: '2px 8px' });
-      Txt(chip, key, 11, WHITE, 'RobotoBold');
-      Txt(footer, label, 13, MUTED, 'RobotoMedium').style.marginLeft = '8px';
-      add(footer).style.width = '22px';
+    Rule(v.chrome, 4, 89.6, 92);
+    const footer = Row(Abs(v.chrome, 4, 91.2, 60, 3.4));
+    for (const [key, label] of [['LPM', 'Wybierz'], ['PPM', 'Wstecz'], ['.menu', 'Schowaj menu']]) {
+      Txt(footer, key, 17, accent, 'RobotoMonoBold').style.marginRight = '12px';
+      Txt(footer, label, 17, MUTED, 'RobotoRegular').style.marginRight = '40px';
     }
+    v.page = Txt(Row(Abs(v.chrome, 66, 91.2, 30, 3.4), 'flex-end'), '', 16, MUTED, 'RobotoMonoMedium', 1.5);
 
-    v.playGroup = Abs(root, 0, 0, 100, 100);
-    v.countdownBox = Abs(v.playGroup, 38, .6, 24, 2.4);
-    v.countdownBox.style.alignItems = 'center';
-    v.countdownTop = Txt(v.countdownBox, '', 12, WHITE, 'RobotoBold');
-    const topBar = add(v.countdownBox);
-    Object.assign(topBar.style, { width: '100%', height: '2px', marginTop: '3px', background: css(LINE) });
-    v.countdownFill = add(topBar);
-    Object.assign(v.countdownFill.style, { height: '100%', background: css(accent) });
-    v.missionRows = RowPanel(v, v.playGroup, 1.5, 12, 22, 33, 6, 12);
-    v.lobbyRows = RowPanel(v, v.playGroup, 76, 12, 22.5, 50, 14, 12);
-    const match = Abs(v.playGroup, 1.5, 74, 26, 11);
-    Frame(match);
-    Object.assign(match.style, { borderLeft: `3px solid ${css(accent)}`, paddingLeft: '14px', paddingTop: '10px' });
-    v.cardCaption = Txt(match, '', 11, accent, 'RobotoBold');
-    Txt(match, SPAN_TITLE.toUpperCase(), 28, WHITE, 'RobotoBold');
-    v.cardSub = Txt(match, '', 12, MUTED, 'RobotoMedium');
-    const big = Abs(match, 70, 0, 30, 100);
-    big.style.borderLeft = `1px solid ${css(LINE)}`;
-    Center(big);
-    v.countdownBig = Txt(big, '', 46, WHITE, 'RobotoBold');
-    v.ready = Button(v, v.playGroup, 1.5, 87, 12.6, 4.8, 'GOTOWY', null, () => toggleReady(), 16);
-    v.hide = Button(v, v.playGroup, 76, 87, 22.5, 4.4, 'UKRYJ MENU', null, () => closeMenu('Menu schowane.'), 14);
+    // ---- ekran główny ----
+    v.homeGroup = Abs(root, 0, 0, 100, 100);
+    Opacity(v.homeGroup, 0);
+    v.homeStatus = Caption(Abs(v.homeGroup, 0, 39.6, 100, 3.4), '', accent);
+    v.homeSub = Txt(Center(Abs(v.homeGroup, 0, 43.6, 100, 3)), '', 16, MUTED, 'RobotoMonoMedium', 2);
+    v.homeButtons.push(Button(v, v.homeGroup, 13, 51, 22.4, 17, TAB_NAMES[0], TAB_HINTS[0], () => open(v, 0), 56, 'primary', '01'));
+    for (let i = 1; i < 5; i++)
+      v.homeButtons.push(Button(v, v.homeGroup, 36.2 + (i - 1) * 12.8, 51, 12, 17, TAB_NAMES[i], TAB_HINTS[i], () => open(v, i), 28, 'card', '0' + (i + 1)));
+    v.homeCards = [['DOŚWIADCZENIE', accent], ['ZCOINY', GOLD], ['MISJE DZIENNE', accent], ['MISJE TYGODNIOWE', accent]]
+      .map(([label, color], i) => StatCard(Abs(v.homeGroup, 13 + i * 18.55, 71, 17.75, 11.6), label, color, i >= 2));
 
-    v.detailGroup = Abs(root, 0, 0, 100, 100);
-    v.heading = Txt(Abs(v.detailGroup, 1.5, 13, 30, 4), '', 26, WHITE, 'RobotoBold');
-    for (let i = 0; i < 4; i++) v.options.push(Button(v, v.detailGroup, 1.5, 18 + i * 5.4, 15, 4.6, '', null, () => setOption(v, i), 15));
-    const detail = Abs(v.detailGroup, 40, 12, 58.5, 26);
-    detail.style.alignItems = 'flex-end';
-    v.detailPath = Txt(detail, '', 12, MUTED, 'RobotoBold');
-    v.detailTitle = Txt(detail, '', 48, WHITE, 'RobotoBold');
-    const rule = add(detail);
-    Object.assign(rule.style, { width: '100%', height: '1px', marginTop: '6px', marginBottom: '8px', background: css(LINE) });
-    v.detailText = Txt(detail, '', 15, WHITE, 'RobotoRegular');
-    v.detailText.style.textAlign = 'right';
-    v.detailTags = Txt(detail, '', 13, accent, 'RobotoBold');
-    v.detailTags.style.marginTop = '8px';
-    v.listRows = RowPanel(v, v.detailGroup, 40, 40, 58.5, 52, 14, 15);
+    // ---- zakładki: lewa kolumna (karta gracza jak raport rundy), prawa (treść) ----
+    v.tabGroup = Abs(root, 0, 0, 100, 100);
+    v.back = Button(v, v.tabGroup, 27.4, 4.4, 6.4, 3.8, '◂ MENU', null, () => back(v), 15, 'flat');
+    for (let i = 0; i < 5; i++) v.tabs.push(Button(v, v.tabGroup, 34.2 + i * 6.8, 4.4, 6.4, 3.8, TAB_NAMES[i], null, () => open(v, i), 15, 'flat'));
+    v.content = Abs(v.tabGroup, 0, 0, 100, 100);
+    v.title = Txt(Abs(v.content, 4, 13, 46, 13), '', 112, WHITE, 'RobotoBold', -1);
+    const name = Row(Abs(v.content, 4, 27, 46, 4));
+    v.name = Txt(name, '', 30, accent, 'RobotoBold');
+    v.name.style.marginRight = '26px';
+    v.meta = Txt(name, '', 18, MUTED, 'RobotoMonoRegular', 1);
+    v.cards = [['DOŚWIADCZENIE', accent], ['ZCOINY', GOLD], ['RUNDA ZA', WHITE]]
+      .map(([label, color], i) => StatCard(Abs(v.content, 4 + i * 15.2, 33, 14.4, 10.6), label, color, false));
+    v.stats = [4, 27.4].map(x => {
+      const col = Abs(v.content, x, 46.6, 21.6, 22);
+      return [0, 1, 2, 3].map(() => {
+        const row = Row(add(col), 'space-between');
+        Object.assign(row.style, { flexGrow: 1, borderBottom: `1px solid ${css(LINE)}` });
+        return { left: Txt(row, '', 21, SOFT, 'RobotoRegular'), right: Txt(row, '', 21, WHITE, 'RobotoMonoBold') };
+      });
+    });
+    v.bars = [4, 27.4].map(x => Segments(Abs(v.content, x, 72, 21.6, 7), accent, 21));
+
+    v.caption = Caption(Abs(v.content, 53, 13.2, 43, 3.2), '', accent);
+    v.big = Txt(Center(Abs(v.content, 53, 16.6, 43, 7.4)), '', 60, WHITE, 'RobotoBold');
+    v.sub = Txt(Center(Abs(v.content, 53, 24.2, 43, 3)), '', 19, GOLD, 'RobotoBold');
+    for (let i = 0; i < 4; i++) v.options.push(Button(v, v.content, 53 + i * 10.95, 30, 10.15, 4.8, '', null, () => setOption(v, i), 15));
+    v.list = RowPanel(v, v.content, 53, 36.8, 43, 50, 12);
+    v.playGroup = Abs(v.content, 0, 0, 100, 100);
+    const track = Fill(Abs(v.playGroup, 53, 30.4, 43, 0), TRACK);
+    track.style.height = '4px';
+    v.progress = Fill(Abs(track, 0, 0, 100, 100), accent);
+    v.ready = Button(v, v.playGroup, 53, 78.4, 21.1, 8.8, 'GOTOWY', null, () => toggleReady(), 28, 'primary');
+    v.hide = Button(v, v.playGroup, 74.9, 78.4, 21.1, 8.8, 'UKRYJ MENU', null, () => closeMenu('Menu schowane.'), 22, 'card');
 
     v.cursor = Abs(root, 0, 0, 100, 100);
-    const mark = add(v.cursor);
-    Object.assign(mark.style, { position: 'absolute', left: '-14px', top: '-17px', width: '28px', height: '28px' });
-    Center(mark);
-    const plus = Txt(mark, '+', 30, WHITE, 'RobotoLight');
-    plus.style.textShadow = '1px 1px 2px #000';
+    const mark = Center(Px(v.cursor, -14, -17, 28, 28));
+    Txt(mark, '+', 30, WHITE, 'RobotoLight').style.textShadow = '1px 1px 2px #000';
     Opacity(v.cursor, 0);
     v.cursor.style.transform = 'translate(50%, 50%)';
 
     Show(v.tabGroup, false);
-    Show(v.playGroup, false);
-    Show(v.detailGroup, false);
     updateActive(v);
     refresh(v);
     return v;
   }
 
-  function Button(v, parent, x, y, w, h, label, sub, run, size, flat = false) {
-    const b = { area: { x, y, w, h }, box: Abs(parent, x, y, w, h), run, flat, lit: false };
-    Center(b.box);
-    Object.assign(b.box.style, { border: flat ? '0' : `1px solid ${css(LINE)}`, background: css(flat ? CLEAR : PANEL) });
-    b.label = Txt(b.box, label, size, WHITE, 'RobotoBold');
-    if (sub != null) b.sub = Txt(b.box, sub, 12, MUTED, 'RobotoMedium');
+  function Caption(box, text, accent) {
+    Row(box, 'center');
+    const diamond = () => { const d = add(box); Object.assign(d.style, { width: '8px', height: '8px' }); Tf(Fill(d, accent), { r: 45 }); };
+    const line = () => { const l = add(box); Object.assign(l.style, { width: '140px', height: '1px', background: css(PANEL_LINE), margin: '0 18px' }); };
+    diamond(); line();
+    const t = Txt(box, text, 16, accent, 'RobotoMonoBold', 4);
+    line(); diamond();
+    return t;
+  }
+
+  function StatCard(box, label, color, segments) {
+    Fill(box, PANEL, 1, PANEL_LINE, 5);
+    Object.assign(box.style, { paddingLeft: '22px', paddingRight: '22px', paddingTop: '20px' });
+    const bar = Fill(Abs(box, 0, 0, 34, 0), color === WHITE ? MUTED : color);
+    bar.style.height = '3px';
+    const c = { bar };
+    if (segments) {
+      const s = Segments(add(box), color, 14, label);
+      Object.assign(c, s, { value: s.value });
+      return c;
+    }
+    Txt(box, label, 14, MUTED, 'RobotoMonoMedium', 1.5);
+    c.value = Txt(box, '', 40, color, 'RobotoBold');
+    c.value.style.marginTop = '8px';
+    return c;
+  }
+
+  function Segments(col, accent, size, fixed) {
+    const head = Row(add(col), 'space-between');
+    const label = fixed ? Txt(head, fixed, size, MUTED, 'RobotoMonoMedium', 1.5) : Txt(head, '', size, WHITE, 'RobotoBold');
+    const value = Txt(head, '', fixed ? 30 : 19, accent, fixed ? 'RobotoBold' : 'RobotoMonoBold', fixed ? 0 : 2);
+    const strip = Row(add(col));
+    Object.assign(strip.style, { height: '7px', marginTop: fixed ? '20px' : '16px' });
+    const parts = [];
+    for (let i = 0; i < 8; i++) {
+      const p = add(strip);
+      Object.assign(p.style, { flexGrow: 1, height: '100%', marginRight: i < 7 ? '6px' : '0' });
+      parts.push(p);
+    }
+    return { label, value, parts };
+  }
+
+  // kind: flat (zakładka w nagłówku), normal, card (duża karta), primary (karta z ramką akcentu).
+  function Button(v, parent, x, y, w, h, label, sub, run, size, kind, index) {
+    const b = { area: { x, y, w, h }, box: Abs(parent, x, y, w, h), run, kind: kind || 'normal', state: -1 };
+    const big = b.kind === 'card' || b.kind === 'primary';
+    if (b.kind === 'flat') { Center(b.box); Object.assign(b.box.style, { borderStyle: 'solid', borderWidth: '0 0 2px 0' }); }
+    else Object.assign(b.box.style, { borderStyle: 'solid', borderWidth: b.kind === 'primary' ? '2px' : '1px', borderRadius: '6px' });
+    if (b.kind !== 'flat') {
+      b.fill = Abs(b.box, 0, 0, 0, 100);
+      b.fill.style.background = css(v.accent);
+    }
+    if (big) {
+      Object.assign(b.box.style, { justifyContent: 'flex-end', padding: '0 26px 24px 26px' });
+      b.stripe = Fill(Abs(b.box, 0, 0, 0, 100), b.kind === 'primary' ? v.accent : TRACK);
+      b.stripe.style.width = '5px';
+      if (index) b.index = Txt(Px(b.box, 26, 20, 60, 24), index, 15, MUTED, 'RobotoMonoBold', 2);
+      b.arrow = Txt(Row(Abs(b.box, 0, 0, 100, 0), 'flex-end'), '→', 26, MUTED, 'RobotoMonoBold');
+      Object.assign(b.arrow.parentNode.style, { top: '14px', height: '34px', paddingRight: '22px' });
+    } else if (b.kind !== 'flat') Center(b.box);
+    b.label = Txt(b.box, label, size, WHITE, b.kind === 'flat' || b.kind === 'normal' ? 'RobotoMonoBold' : 'RobotoBold', b.kind === 'flat' ? 1 : 0);
+    if (sub != null) { b.sub = Txt(b.box, sub, b.kind === 'primary' ? 15 : 12, MUTED, 'RobotoMonoMedium', 1); b.sub.style.marginTop = '6px'; }
     return b;
   }
 
-  function RowPanel(v, parent, x, y, w, h, count, size) {
-    const r = { box: Abs(parent, x, y, w, h), items: [] };
-    Frame(r.box);
-    Object.assign(r.box.style, { paddingLeft: '14px', paddingRight: '14px', paddingTop: '10px' });
-    const head = add(r.box);
-    Object.assign(head.style, { flexDirection: 'row', justifyContent: 'space-between', paddingBottom: '6px' });
-    r.title = Txt(head, '', 12, WHITE, 'RobotoBold');
-    r.note = Txt(head, '', 12, MUTED, 'RobotoBold');
+  function RowPanel(v, parent, x, y, w, h, count) {
+    const r = { box: Fill(Abs(parent, x, y, w, h), PANEL, 1, PANEL_LINE, 6), items: [] };
+    Object.assign(r.box.style, { padding: '20px 26px 0 26px' });
+    const head = Row(add(r.box), 'space-between');
+    head.style.paddingBottom = '12px';
+    r.title = Txt(head, '', 15, MUTED, 'RobotoMonoBold', 2);
+    r.note = Txt(head, '', 15, MUTED, 'RobotoMonoMedium', 1);
     for (let i = 0; i < count; i++) {
-      const row = add(r.box);
-      Object.assign(row.style, { flexDirection: 'row', justifyContent: 'space-between', paddingTop: '6px', paddingBottom: '6px', borderTop: `1px solid ${css(LINE)}` });
-      r.items.push({ row, left: Txt(row, '', size, WHITE, 'RobotoMedium'), right: Txt(row, '', size, v.accent, 'RobotoBold') });
+      const row = Row(add(r.box), 'space-between');
+      Object.assign(row.style, { padding: '9px 0', borderTop: `1px solid ${css(LINE)}` });
+      r.items.push({ row, left: Txt(row, '', 20, SOFT, 'RobotoRegular'), right: Txt(row, '', 19, v.accent, 'RobotoMonoBold') });
       Show(row, false);
     }
     return r;
   }
 
-  // ======= Logika (MenuView.Open, UpdateActive, Paint, Refresh…) =======
-  function fade(v, e, from, to, start, length) { v.tweens = v.tweens.filter(t => t.e !== e); v.tweens.push({ e, from, to, start, length }); }
+  // ======= Animacje: każda to funkcja od 0..1, liczona co klatkę serwera =======
+  const EASE = { out2: k => 1 - (1 - k) * (1 - k), out3: k => 1 - Math.pow(1 - k, 3), lin: k => k };
+  function tween(v, key, start, length, fn, ease) {
+    v.tweens = v.tweens.filter(t => t.key !== key);
+    v.tweens.push({ key, start, length, fn, ease: EASE[ease || 'out2'] });
+  }
+  const fade = (v, e, start, length) => tween(v, e, start, length, k => Opacity(e, k));
+  function tick(v, dt) {
+    v.clock += dt;
+    for (let i = v.tweens.length - 1; i >= 0; i--) {
+      const t = v.tweens[i], k = Math.min(1, Math.max(0, (v.clock - t.start) / t.length));
+      if (v.clock >= t.start) t.fn(t.ease(k));
+      if (k >= 1) v.tweens.splice(i, 1);
+    }
+  }
+
+  // Jak na filmiku: ukośniki zjeżdżają w lewo, dopiero potem napis wchodzi z rozstrzelonymi literami, które się ściągają.
+  const slide = (v, k) => Tf(v.slashGroup, { x: v.slashOffset * (1 - k) });
+  const word = (v, k) => { Opacity(v.word, k); Spacing(v.word, 44 * (1 - k)); };
+
+  function intro(v, first) {
+    v.constructed = true; v.clock = 0;
+    if (!first) {
+      v.slashes.forEach(s => Tf(s, { sy: 1 })); slide(v, 1); word(v, 1);
+      for (const e of [v.bg, v.chrome, v.homeGroup, v.cursor]) fade(v, e, 0, .2);
+      return;
+    }
+    slide(v, 0); word(v, 0);
+    v.slashes.forEach((s, i) => tween(v, s, .15 + i * .13, .26, k => Tf(s, { sy: k }), 'out3'));
+    tween(v, v.slashGroup, .72, .32, k => slide(v, k), 'out3');
+    tween(v, v.word, .9, .65, k => word(v, k), 'out3');
+    fade(v, v.bg, 1.0, .8);
+    fade(v, v.chrome, 1.3, .5);
+    tween(v, v.homeGroup, 1.4, .55, k => { Opacity(v.homeGroup, k); Tf(v.homeGroup, { y: 26 * (1 - k) }); }, 'out3');
+    fade(v, v.cursor, 1.8, .3);
+  }
 
   function open(v, target) {
     if (target === v.screen) return;
+    const from = v.screen;
     v.screen = target; v.option = 0;
     Show(v.homeGroup, v.screen === HOME);
     Show(v.logo, v.screen === HOME);
     Show(v.tabGroup, v.screen !== HOME);
     Show(v.playGroup, v.screen === PLAY);
-    Show(v.detailGroup, v.screen > PLAY);
-    Set(v.title, v.screen === HOME ? 'MENU GŁÓWNE' : TAB_NAMES[v.screen]);
-    v.brand.style.left = (v.screen === HOME ? 1.5 : 4.4) + '%';
-    fade(v, v.screen === HOME ? v.homeGroup : v.screen === PLAY ? v.playGroup : v.detailGroup, 0, 1, v.clock, .18);
-    if (v.screen === HOME) fade(v, v.logo, 0, 1, v.clock, .18);
+    Set(v.title, v.screen === HOME ? '' : TAB_NAMES[v.screen]);
+    Set(v.crumb, v.screen === HOME ? 'MENU GŁÓWNE' : TAB_NAMES[v.screen]);
+    const hasOptions = OPTIONS[Math.max(0, v.screen)].length > 0;
+    v.list.box.style.top = (hasOptions ? 36.8 : v.screen === PLAY ? 34.6 : 30.4) + '%';
+    v.list.box.style.height = (hasOptions ? 50 : v.screen === PLAY ? 41.6 : 56.4) + '%';
+    const group = v.screen === HOME ? v.homeGroup : v.content;
+    tween(v, 'screen', v.clock, .24, k => { Opacity(group, k); Tf(group, { x: from === HOME || v.screen === HOME ? 0 : 30 * (1 - k), y: from === HOME || v.screen === HOME ? 18 * (1 - k) : 0 }); }, 'out3');
+    if (v.screen === HOME) fade(v, v.logo, v.clock, .24);
     updateActive(v);
     refresh(v);
   }
@@ -349,33 +474,41 @@
   function setOption(v, i) { v.option = i; paint(v); refresh(v); }
 
   function updateActive(v) {
-    for (const b of v.active) b.wasActive = true;
     v.active = [];
     if (v.screen === HOME) v.active.push(...v.homeButtons);
     else {
       v.active.push(v.back, ...v.tabs);
-      if (v.screen === PLAY) v.active.push(v.ready, v.hide);
       v.options.forEach((o, i) => {
-        const used = v.screen > PLAY && i < OPTIONS[v.screen].length;
+        const used = i < OPTIONS[v.screen].length;
         Show(o.box, used);
         if (!used) return;
         Set(o.label, OPTIONS[v.screen][i]);
         v.active.push(o);
       });
+      if (v.screen === PLAY) v.active.push(v.ready, v.hide);
     }
     v.focus = v.active.includes(v.focus) ? v.focus : v.screen === HOME ? v.homeButtons[0] : null;
     paint(v);
   }
 
+  // Stan: 0 zwykły, 1 aktualna zakładka / opcja, 2 pod kursorem. Pod kursorem karta zalewa się akcentem od lewej.
   function paint(v) {
     for (const b of v.active) {
-      const sel = b === v.focus || (v.screen >= 0 && (b === v.tabs[v.screen] || (v.screen > PLAY && b === v.options[v.option])));
-      if (b.lit === sel) continue;
-      b.lit = sel;
-      b.box.style.background = css(sel ? v.accent : b.flat ? CLEAR : PANEL);
-      b.box.style.borderColor = css(sel ? v.glow : b.flat ? CLEAR : LINE);
-      b.label.style.color = css(sel ? DARK : WHITE);
-      if (b.sub) b.sub.style.color = css(sel ? DARK : MUTED);
+      const state = b === v.focus ? 2 : v.screen >= 0 && (b === v.tabs[v.screen] || (OPTIONS[v.screen].length && b === v.options[v.option])) ? 1 : 0;
+      if (b.state === state) continue;
+      const was = b.state;
+      b.state = state;
+      const flat = b.kind === 'flat', primary = b.kind === 'primary', on = state === 2;
+      b.box.style.background = css(on && flat ? HOVER : flat ? CLEAR : PANEL);
+      b.box.style.borderColor = css(on ? (flat ? CLEAR : v.accent) : state === 1 || primary ? v.accent : flat ? CLEAR : PANEL_LINE);
+      Ink(b.label, on ? (flat ? WHITE : DARK) : state === 1 || primary ? v.accent : flat ? MUTED : WHITE);
+      for (const t of [b.sub, b.index, b.arrow]) if (t) Ink(t, on ? DARK : t === b.arrow && primary ? v.accent : MUTED);
+      if (b.fill) {
+        if (on) tween(v, b.fill, v.clock, .16, k => Width(b.fill, k * 100), 'out3');
+        else { v.tweens = v.tweens.filter(t => t.key !== b.fill); Width(b.fill, 0); }
+      }
+      if (b.arrow) tween(v, b.arrow, v.clock, .16, k => Tf(b.arrow, { x: on ? -10 * (1 - k) + 0 : 0 }), 'out3');
+      if (was === -1) continue;
     }
   }
 
@@ -410,8 +543,14 @@
     }
     for (; i < rows.items.length; i++) Show(rows.items[i].row, false);
   }
-  function detail(v, path, head, text, tags) { Set(v.detailPath, path); Set(v.detailTitle, head); Set(v.detailText, text); Set(v.detailTags, tags); }
-  const n0 = x => x.toLocaleString('pl-PL').replace(/ /g, ' ');
+  function side(v, caption, big, sub) { Set(v.caption, caption); Set(v.big, big); Set(v.sub, sub); }
+  function segments(v, bar, list, label) {
+    const done = list.filter(([, p, g]) => p >= g).length;
+    if (label) Set(bar.label, label);
+    Set(bar.value, `${done} / ${list.length}`);
+    bar.parts.forEach((p, i) => { Show(p, i < list.length); Color(p, i < done ? v.accent : TRACK); });
+  }
+  const n0 = x => x.toLocaleString('pl-PL').replace(/\s/g, ' ');
   const pad2 = x => String(x).padStart(2, '0');
   function missions(list) { return list.map(([name, p, g, xp]) => [name, p >= g ? 'UKOŃCZONA' : `${Math.min(p, g)} / ${g}   ${xp} XP`]); }
   function untilMidnight() { const n = new Date(), m = new Date(n); m.setHours(24, 0, 0, 0); const s = (m - n) / 1000; return [Math.floor(s / 3600), Math.floor(s / 60) % 60]; }
@@ -420,49 +559,66 @@
   function refresh(v) {
     const counting = wait >= 0 && !locked;
     const readyCount = lobby.filter(p => p.ready).length;
-    Set(v.cardName, `LVL ${me.level}   ${me.nick}`);
-    Set(v.cardXp, `${n0(Math.max(0, me.need - me.xp))} XP DO LVL ${me.level + 1}`);
-    Width(v.cardFill, Math.round(Math.min(1, me.xp / me.need) * 200) / 2);
-    Set(v.cardStats, `${n0(me.coins)} zC     ZABÓJSTWA ${me.kills}     PRESTIŻ ${me.prestige}`);
+    if (wait > longestWait) longestWait = wait;
+    const progress = Math.round((longestWait <= 0 ? 0 : wait / longestWait) * 200) / 2;
+    const xp = Math.round(Math.min(1, me.xp / me.need) * 200) / 2;
+    const status = counting ? `START ZA ${wait} S` : locked ? 'LOBBY ZABLOKOWANE' : 'CZEKAMY NA GRACZY';
+    const level = `${me.prestige > 0 ? `P${me.prestige}  ·  ` : ''}LVL ${me.level}`;
+    const [dh, dm] = untilMidnight();
 
-    if (v.screen === HOME)
-      Set(v.online, `${lobby.length} ${lobby.length === 1 ? 'GRACZ' : 'GRACZY'} ONLINE   |   ` + (counting ? `RUNDA ZA ${wait} S` : 'CZEKAMY NA GRACZY'));
-    else if (v.screen === PLAY) {
-      Show(v.countdownBox, counting);
-      Set(v.countdownTop, `RUNDA ZACZNIE SIĘ ZA ${wait}`);
-      if (wait > longestWait) longestWait = wait;
-      Width(v.countdownFill, Math.round((longestWait <= 0 ? 0 : wait / longestWait) * 200) / 2);
-      Set(v.cardCaption, counting ? 'RUNDA ZARAZ SIĘ ZACZNIE...' : locked ? 'LOBBY ZABLOKOWANE' : 'CZEKAMY NA GRACZY');
-      Set(v.cardSub, `Gotowych: ${readyCount} / ${lobby.length}`);
-      Set(v.countdownBig, counting ? pad2(wait) : '--');
+    Set(v.page, `LOBBY ${lobby.length} / 25     ${TITLE}  /  ${pad2(v.screen + 2)}`);
+    Set(v.chipName, me.nick);
+    Set(v.chipMeta, `${level}  ·  ${n0(me.coins)} zC`);
+    Set(v.badge, me.nick.slice(0, 1).toUpperCase());
+    Width(v.chipXp, xp);
+
+    if (v.screen === HOME) {
+      Set(v.homeStatus, `NASTĘPNA RUNDA  ·  ${status}`);
+      Set(v.homeSub, `${lobby.length} GRACZY ONLINE   ·   ${readyCount} GOTOWYCH   ·   RESET MISJI ${dh}H ${pad2(dm)}M`);
+      Set(v.homeCards[0].value, `${n0(me.xp)} XP`);
+      Width(v.homeCards[0].bar, xp);
+      Set(v.homeCards[1].value, `${n0(me.coins)} zC`);
+      segments(v, v.homeCards[2], daily);
+      segments(v, v.homeCards[3], weekly);
+      return;
+    }
+
+    Set(v.name, me.nick);
+    Set(v.meta, `${me.prestige > 0 ? `P${me.prestige}  /  ` : ''}LVL ${me.level}   ·   ${me.guild}`);
+    Set(v.cards[0].value, `${n0(me.xp)} XP`);
+    Width(v.cards[0].bar, xp);
+    Set(v.cards[1].value, `${n0(me.coins)} zC`);
+    Set(v.cards[2].value, counting ? `${wait} s` : '--');
+    Width(v.cards[2].bar, counting ? progress : 0);
+    [[['Zabójstwa', String(me.kills)], ['Honor', String(me.honor)], ['Kontrakty', String(me.contracts)], ['Karta', me.card]],
+     [['Gracze w lobby', `${lobby.length} / 25`], ['Gotowi do gry', String(readyCount)], ['XP sezonu', n0(me.season)],
+      ['Bonus powrotu', me.returnRounds > 0 ? `x2  /  ${me.returnRounds}` : '-']]]
+      .forEach((col, c) => col.forEach(([l, r], i) => { Set(v.stats[c][i].left, l); Set(v.stats[c][i].right, r); }));
+    segments(v, v.bars[0], daily, 'Misje dzienne');
+    segments(v, v.bars[1], weekly, 'Misje tygodniowe');
+
+    if (v.screen === PLAY) {
+      side(v, 'NASTĘPNA RUNDA', status, `Gotowych ${readyCount} / ${lobby.length}   /   kliknij GOTOWY, gdy chcesz grać`);
+      Width(v.progress, counting ? progress : 0);
       Set(v.ready.label, lobby[0].ready ? 'ANULUJ GOTOWOŚĆ' : 'GOTOWY');
-      const [h, m] = untilMidnight();
-      fill(v.missionRows, 'MISJE DNIA', `RESET ${h}H ${pad2(m)}M`, missions(daily));
-      fill(v.lobbyRows, 'LOBBY', `${lobby.length} / 25`, lobby.map(p => [`LVL ${p.level}   ${p.nick}`, p.ready ? 'GOTOWY' : '']));
-    } else {
-      const path = `${SPAN_TITLE.toUpperCase()}  /  ${TAB_NAMES[v.screen]}`;
-      if (v.screen === PROFILE) {
-        Set(v.heading, 'Profil');
-        detail(v, path, me.nick, `Poziom ${me.level}${me.prestige > 0 ? `  •  Prestiż ${me.prestige}` : ''}  •  ${n0(me.xp)} XP`, `${me.guild}   /   ${me.spec}`);
-        fill(v.listRows, 'STATYSTYKI', '', [['zCoiny', n0(me.coins)], ['Zabójstwa', String(me.kills)], ['Honor', String(me.honor)],
-          ['Kontrakty', String(me.contracts)], ['Karta', me.card], ['Bonus powrotu', me.returnRounds > 0 ? `x2 XP, rundy: ${me.returnRounds}` : '-']]);
-      } else if (v.screen === MISSION_TAB) {
-        const wk = v.option === 1, [h, m] = wk ? untilMonday() : untilMidnight();
-        Set(v.heading, 'Misje');
-        detail(v, path, wk ? 'Misje tygodniowe' : 'Misje dzienne', 'Nagroda wpada sama, gdy dobijesz do celu.', `Reset za ${h}h ${pad2(m)}m`);
-        fill(v.listRows, wk ? 'TYGODNIOWE' : 'DZIENNE', '', missions(wk ? weekly : daily));
-      } else if (v.screen === QUEUE) {
-        Set(v.heading, 'Kolejka');
-        detail(v, path, 'Kolejka', 'Gracze, którzy czekają na start rundy.', `${lobby.length} / 25   /   gotowych ${readyCount}`);
-        fill(v.listRows, 'KOLEJNOŚĆ', '', lobby.map((p, i) => [`#${i + 1}   LVL ${p.level}   ${p.nick}`, p.ready ? 'GOTOWY' : p.inMenu ? 'W MENU' : 'W LOBBY']));
-      } else if (v.screen === RANKING) {
-        const top = ranking[v.option], place = top.findIndex(e => e.n === 'Ty');
-        Set(v.heading, 'Ranking');
-        detail(v, path, 'Top 10  •  ' + OPTIONS[RANKING][v.option].toLowerCase(),
-          place >= 0 ? `Twoje miejsce: #${place + 1} z ${top.length}` : 'Nie ma Cię jeszcze w tym rankingu.', 'Odświeżane co kilka sekund');
-        fill(v.listRows, 'NAJLEPSI', '', top.slice(0, 10).map((e, i) => [`#${i + 1}   ${e.n}`,
-          v.option === 1 ? `${n0(e.coins)} zC` : v.option === 2 ? `${e.kills} zab.` : v.option === 3 ? `${n0(e.season)} XP` : e.p > 0 ? `P${e.p}  LVL ${e.lvl}` : `LVL ${e.lvl}`]));
-      }
+      fill(v.list, 'LOBBY', `${lobby.length} / 25`, lobby.slice(0, 10).map(p => [`LVL ${p.level}   ${p.nick}`, p.ready ? 'GOTOWY' : '']));
+    } else if (v.screen === PROFILE) {
+      side(v, 'TWÓJ PROFIL', me.nick.toUpperCase(), `Poziom ${me.level}${me.prestige > 0 ? `   /   Prestiż ${me.prestige}` : ''}   /   ${n0(me.xp)} XP`);
+      fill(v.list, 'STATYSTYKI', `${me.guild}  /  ${me.spec}`, [['zCoiny', n0(me.coins)], ['Zabójstwa', String(me.kills)], ['Honor', String(me.honor)],
+        ['Kontrakty', String(me.contracts)], ['Karta', me.card], ['XP sezonu', n0(me.season)], ['Bonus powrotu', me.returnRounds > 0 ? `x2 XP, rundy: ${me.returnRounds}` : '-']]);
+    } else if (v.screen === MISSION_TAB) {
+      const wk = v.option === 1, [h, m] = wk ? untilMonday() : untilMidnight(), left = h >= 24 ? `${Math.floor(h / 24)}d ${h % 24}h` : `${h}h ${pad2(m)}m`;
+      side(v, 'MISJE', wk ? 'MISJE TYGODNIOWE' : 'MISJE DZIENNE', `Reset za ${left}   /   nagroda wpada sama`);
+      fill(v.list, wk ? 'TYGODNIOWE' : 'DZIENNE', '', missions(wk ? weekly : daily));
+    } else if (v.screen === QUEUE) {
+      side(v, 'KOLEJKA', `${lobby.length} / 25 GRACZY`, `Gotowych ${readyCount}   /   w menu ${lobby.filter(p => p.inMenu).length}`);
+      fill(v.list, 'KOLEJNOŚĆ', '', lobby.map((p, i) => [`#${i + 1}   LVL ${p.level}   ${p.nick}`, p.ready ? 'GOTOWY' : p.inMenu ? 'W MENU' : 'W LOBBY']));
+    } else if (v.screen === RANKING) {
+      const top = ranking[v.option], place = top.findIndex(e => e.n === me.nick);
+      side(v, 'RANKING', 'TOP 10  ·  ' + OPTIONS[RANKING][v.option],
+        place >= 0 ? `Twoje miejsce: #${place + 1} z ${top.length}` : 'Nie ma Cię jeszcze w tym rankingu');
+      fill(v.list, 'NAJLEPSI', 'odświeżane co 5 s', top.slice(0, 10).map((e, i) => [`#${i + 1}   ${e.n}`,
+        v.option === 1 ? `${n0(e.coins)} zC` : v.option === 2 ? `${e.kills} zab.` : v.option === 3 ? `${n0(e.season)} XP` : e.p > 0 ? `P${e.p}  LVL ${e.lvl}` : `LVL ${e.lvl}`]));
     }
   }
 
@@ -489,7 +645,7 @@
   }
   function toggleReady() { lobby[0].ready = !lobby[0].ready; if (view) refresh(view); }
 
-  function join(intro) {
+  function join(first) {
     overlay.classList.remove('on');
     lobby[0].inMenu = true;
     view = build(document.getElementById('accent').value);
@@ -497,26 +653,15 @@
     const v = view;
     setTimeout(() => {
       if (view !== v) return;
-      v.constructed = true; v.clock = 0;
-      fade(v, v.logo, 0, 1, 0, intro ? .55 : .2);
-      fade(v, v.chrome, 0, 1, intro ? .35 : 0, intro ? .5 : .2);
-      fade(v, v.homeGroup, 0, 1, intro ? .35 : 0, intro ? .5 : .2);
-      fade(v, v.cursor, 0, 1, intro ? .6 : 0, .3);
-    }, intro ? 250 : 0);
+      intro(v, first);
+    }, first ? 250 : 0);
   }
 
   let last = performance.now();
   function frame(now) {
     const dt = Math.min(.1, (now - last) / 1000); last = now;
     const v = view;
-    if (v && v.constructed) {
-      v.clock += dt;
-      for (let i = v.tweens.length - 1; i >= 0; i--) {
-        const t = v.tweens[i], k = Math.min(1, Math.max(0, (v.clock - t.start) / t.length));
-        Opacity(t.e, t.from + (t.to - t.from) * (1 - (1 - k) * (1 - k)));
-        if (k >= 1) v.tweens.splice(i, 1);
-      }
-    }
+    if (v && v.constructed) tick(v, dt);
     requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);
