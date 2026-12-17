@@ -54,8 +54,6 @@ namespace zCore.Features
 
         private void EnsureExtra()
         {
-            if (notice == null)
-                notice = Txt(Center(Abs(tabGroup, 30, 86.4f, 40, 2.8f)), "", 15, accent, FontType.RobotoMonoBold, 2);
             if (screen == HudTab && hudGroup == null) BuildHud();
             if (screen == PassTab && passGroup == null) BuildPass();
             if (screen == SkillTab && skillGroup == null) BuildSkills();
@@ -168,7 +166,7 @@ namespace zCore.Features
 
         private void BuildHud()
         {
-            hudGroup = Abs(content, 0, 0, 100, 100);
+            hudGroup = NewLayer(505);
 
             Caption(Abs(hudGroup, 4, 13.2f, 46, 3.2f), 90).Content = "PODGLAD";
             var stage = Fill(Abs(hudGroup, 4, 17.6f, 46, 13f), Hex("#081016", .9f), 1, PanelLine, 8);
@@ -233,7 +231,6 @@ namespace zCore.Features
                 partRows.Add(ToggleRow(hudGroup, 53, 17.6f + i * 7.6f, 43, 7f, Hud.Parts[i].Name, Hud.Parts[i].Note,
                     () => Career(c => { if (!c.HudHidden.Remove(key)) c.HudHidden.Add(key); })));
             }
-            Show(hudGroup, false);
         }
 
         private void Career(Action<Career> change)
@@ -284,7 +281,7 @@ namespace zCore.Features
 
         private void BuildPass()
         {
-            passGroup = Abs(content, 0, 0, 100, 100);
+            passGroup = NewLayer(505);
             var head = Fill(Abs(passGroup, 4, 13.2f, 58, 19f), Panel, 1, PanelLine, 8);
             head.Spacing.PaddingLeft = 30f;
             head.Spacing.PaddingTop = 22f;
@@ -330,7 +327,6 @@ namespace zCore.Features
             prevButton = Chip(passGroup, 4, 81.6f, 6, 5.6f, "◂", () => Scroll(-PassColumns + 1));
             nextButton = Chip(passGroup, 10.6f, 81.6f, 6, 5.6f, "▸", () => Scroll(PassColumns - 1));
             claimButton = Button(passGroup, 70, 81.6f, 26, 5.6f, "", null, ClaimPass, 18, Kind.Primary);
-            Show(passGroup, false);
         }
 
         private (DisplayElement, DisplayText, DisplayText) RewardCard(DisplayElement col, float y, Color bg, Color line)
@@ -448,7 +444,7 @@ namespace zCore.Features
 
         private void BuildSkills()
         {
-            skillGroup = Abs(content, 0, 0, 100, 100);
+            skillGroup = NewLayer(505);
             var branches = (SkillBranch[])Enum.GetValues(typeof(SkillBranch));
             Caption(Abs(skillGroup, 4, 13.2f, 22, 3.2f), 24).Content = "GALEZIE";
             for (int i = 0; i < branches.Length; i++)
@@ -497,7 +493,6 @@ namespace zCore.Features
                 b.Arrow = Txt(right, "", 13, Muted, FontType.RobotoMonoBold, 1);
                 skillTiles.Add((b, pips));
             }
-            Show(skillGroup, false);
         }
 
         private void SetBranch(int index)
@@ -595,7 +590,9 @@ namespace zCore.Features
         /// <summary>Przycisk MENU z dwiema kreskami; sama szuflada powstaje przy pierwszym otwarciu.</summary>
         private void InitDrawer()
         {
-            drawerRoot = Abs(tabGroup, 0, 0, 100, 100);
+            notice = Txt(Center(Abs(tabGroup, 30, 86.4f, 40, 2.8f)), "", 15, accent, FontType.RobotoMonoBold, 2);
+            drawerRoot = NewLayer(520);
+            BuildDrawer();
             Show(drawerRoot, false);
             Row(menuButton.Box, Justify.Center);
             var bars = menuButton.Box.AddElement();
@@ -652,7 +649,7 @@ namespace zCore.Features
 
         private void ToggleDrawer()
         {
-            if (drawerSlide == null) BuildDrawer();
+
             drawerOpen = !drawerOpen;
             bool open = drawerOpen;
             if (open) Show(drawerRoot, true);
@@ -665,6 +662,60 @@ namespace zCore.Features
             }, true);
             foreach (var b in tabs) b.State = -1;
             UpdateActive();
+        }
+
+        // ================= PLÓTNA =================
+        // DisplayKit wysyła graczowi elementy dodane po spawnie tylko przy płótnie spawnowanym globalnie, a menu jest per gracz.
+        // Dlatego każda budowana później część to osobne płótno: najpierw całe drzewo i dane, spawn dopiero w Frame.
+        // Osobne płótna to też osobne panele UI Toolkit u klienta: ruch kursora czy animacja nie przelicza układu całego menu.
+
+        private readonly List<DisplayCanvas> layers = new(), unspawned = new();
+
+        private DisplayElement NewLayer(int sort)
+        {
+            var c = DisplayCanvas.Create();
+            c.SortOrder = sort;
+            c.Flex.Grow = 1f;
+            c.Text.Color = White;
+            c.Text.Font = FontType.RobotoRegular;
+            layers.Add(c);
+            unspawned.Add(c);
+            return Abs(c, 0, 0, 100, 100);
+        }
+
+        /// <summary><paramref name="late"/>: płótno dobudowane w trakcie, więc zmiany wysłane przed jego konstrukcją u klienta przepadły.</summary>
+        private void SpawnLayers(bool late)
+        {
+            foreach (var c in unspawned)
+            {
+                if (late) c.OnPlayerCanvasConstructed += _ => Resync();
+                c.Spawn(Player.ReferenceHub);
+            }
+            unspawned.Clear();
+        }
+
+        /// <summary>Wysyła ponownie bieżący stan: pamięć „już wysłane” zerujemy, więc kolejne przypisania znowu idą do klienta.</summary>
+        private void Resync()
+        {
+            texts.Clear();
+            colors.Clear();
+            numbers.Clear();
+            foreach (var b in active) b.State = -1;
+            ShowGroups();
+            Refresh();
+            Paint();
+        }
+
+        private void ShowLayers(bool visible)
+        {
+            foreach (var c in layers) Show(c, visible);
+        }
+
+        private void DestroyLayers()
+        {
+            foreach (var c in layers) c.Destroy();
+            layers.Clear();
+            unspawned.Clear();
         }
     }
 }

@@ -145,21 +145,21 @@ namespace zCore.Features
             // ---- tło: poświata, ukośne pasy jak na filmiku, winieta ----
             bg = Abs(root, 0, 0, 100, 100);
             Display(bg, 0);
-            for (int i = 0; i < 12; i++)
-                Fill(Abs(bg, 12 + i * 3.2f, 2 + i * 2.5f, 76 - i * 6.4f, 66 - i * 5), Tint(.011f), 0, Clear, 2000);
-            foreach (var (x, w, a) in new[] { (6f, 10f, .05f), (21f, 7f, .03f), (33f, 12f, .065f), (50f, 6f, .035f), (61f, 11f, .05f), (79f, 8f, .028f) })
+            for (int i = 0; i < 4; i++)
+                Fill(Abs(bg, 16 + i * 8f, 6 + i * 7f, 68 - i * 16f, 58 - i * 14f), Tint(.022f), 0, Clear, 2000);
+            foreach (var (x, w, a) in new[] { (14f, 9f, .04f), (40f, 12f, .055f), (68f, 8f, .035f) })
                 Turn(Fill(Abs(bg, x, -30, w, 160), Tint(a)), 24);
             foreach (var (x, a) in new[] { (29.5f, .22f), (58f, .16f) })
             {
                 var hairline = Turn(Fill(Abs(bg, x, -30, 0, 160), Tint(a)), 24);
                 hairline.Size.Width = 2f;
             }
-            for (int i = 0; i < 6; i++)
+            for (int i = 0; i < 2; i++)
             {
-                Fill(Abs(root, 0, i * 1.6f, 100, 1.6f), new Color(0, 0, 0, .3f - i * .05f));
-                Fill(Abs(root, 0, 98.4f - i * 1.6f, 100, 1.6f), new Color(0, 0, 0, .34f - i * .055f));
-                Fill(Abs(root, i * 1.2f, 0, 1.2f, 100), new Color(0, 0, 0, .3f - i * .05f));
-                Fill(Abs(root, 98.8f - i * 1.2f, 0, 1.2f, 100), new Color(0, 0, 0, .3f - i * .05f));
+                Fill(Abs(root, 0, i * 3f, 100, 3f), new Color(0, 0, 0, .28f - i * .14f));
+                Fill(Abs(root, 0, 97f - i * 3f, 100, 3f), new Color(0, 0, 0, .3f - i * .15f));
+                Fill(Abs(root, i * 2.4f, 0, 2.4f, 100), new Color(0, 0, 0, .28f - i * .14f));
+                Fill(Abs(root, 97.6f - i * 2.4f, 0, 2.4f, 100), new Color(0, 0, 0, .28f - i * .14f));
             }
 
             // ---- logo: trzy ukośniki rosną od dołu, zjeżdżają w lewo, potem wchodzi napis ----
@@ -212,7 +212,7 @@ namespace zCore.Features
             var footer = Row(Abs(chrome, 4, 91.2f, 60, 3.4f));
             var keys = inRound
                 ? new[] { ("MYSZ", "Kursor"), ("ALT", "Klik"), ("KLIK OBOK", "Zamknij"), (".menu", "Menu"),
-                    (plugin.Config.MinimapMarkerKey.ToString().ToUpperInvariant(), "Znacznik") }
+                    ("KLIK W POKOJ", "Znacznik") }
                 : new[] { ("MYSZ", "Kursor"), ("LPM / ALT", "Klik"), ("PPM", "Wstecz"), (".menu", "Schowaj") };
             foreach (var (key, label) in keys)
             {
@@ -279,13 +279,13 @@ namespace zCore.Features
             progress = Fill(Abs(track, 0, 0, 100, 100), accent);
             ready = Button(playGroup, 53, 78.4f, 21.1f, 8.8f, "GOTOWY", null, () => menu.ToggleReady(Player), 28, Kind.Primary);
             hide = Button(playGroup, 74.9f, 78.4f, 21.1f, 8.8f, "UKRYJ MENU", null, () => menu.Close(Player), 22, Kind.Card);
-            BuildMap();
+            if (InRound) BuildMap();
             BuildSettings();
             BuildStaff();
             InitDrawer();
 
             // Kursor: warstwa na cały ekran, przesuwana transformacją, więc klient nie przelicza układu przy każdym ruchu.
-            cursor = Abs(root, 0, 0, 100, 100);
+            cursor = NewLayer(530);
             var mark = Center(Px(cursor, -14, -17, 28, 28));
             Txt(mark, "+", 30, White, FontType.RobotoLight).Text.TextShadow = new TextShadow { color = Color.black, offset = new Vector2(1, 1), blurRadius = 2f };
             Display(cursor, 0);
@@ -297,18 +297,21 @@ namespace zCore.Features
 
             canvas.OnPlayerCanvasConstructed += _ => Intro();
             canvas.Spawn(player.ReferenceHub);
+            SpawnLayers(false);
         }
 
         public void Destroy()
         {
             DetachStaff();
             canvas.Destroy();
+            DestroyLayers();
             gps?.Destroy();
         }
 
         /// <summary>Wywoływane co klatkę serwera. Dane z profilu odświeża tylko, gdy <paramref name="slow"/>.</summary>
         public void Frame(float delta, bool slow)
         {
+            if (unspawned.Count > 0) SpawnLayers(true);
             if (!constructed) return;
             Tick(delta);
             MoveCursor();
@@ -335,6 +338,8 @@ namespace zCore.Features
         {
             var b = constructed ? Hit() : null;
             if (b == null && drawerOpen) { ToggleDrawer(); return true; }
+            // Klik w pokój na mapie stawia albo zdejmuje znacznik GPS (zamiast osobnego klawisza z ustawień serwera).
+            if (b == null && screen == Map && hovered != null) { ToggleMarker(); return true; }
             b?.Run();
             return b != null;
         }
@@ -368,6 +373,7 @@ namespace zCore.Features
         public void Hide()
         {
             Show(canvas, false);
+            ShowLayers(false);
             tweens.Clear();
             hidden = true;
         }
@@ -377,6 +383,7 @@ namespace zCore.Features
             hidden = false;
             if (gps != null) Show(gps, false);
             Show(canvas, true);
+            ShowLayers(true);
             look.Reset();
             followZone = true;
             Refresh();
@@ -399,7 +406,7 @@ namespace zCore.Features
         {
             constructed = true;
             clock = 0;
-            if (InRound || plugin.Vip.SkipsIntro(Player) || !plugin.Staff.On("intro", Player))
+            if (InRound || !plugin.Staff.On("intro", Player))
             {
                 if (!InRound) { foreach (var s in slashes) ScaleY(s, 1); Slide(1); Word(1); Display(homeGroup, 1); }
                 FadeIn();
@@ -475,22 +482,28 @@ namespace zCore.Features
 
         private void ShowScreen()
         {
+            ShowGroups();
+            if (screen == Settings) IntroSettings();
+            Set(title, screen == Home ? "" : TabNames[screen]);
+            Set(crumb, screen == Home ? "MENU GŁÓWNE" : TabNames[screen]);
+            bool hasOptions = Options[Math.Max(0, screen)].Length > 0;
+            Place(list.Box, hasOptions ? 36.8f : screen == Play ? 34.6f : 30.4f, hasOptions ? 50 : screen == Play ? 41.6f : 56.4f);
+        }
+
+        /// <summary>Sama widoczność grup, bez animacji wejścia: używana też przy ponownym wysłaniu stanu.</summary>
+        private void ShowGroups()
+        {
             Show(homeGroup, screen == Home);
             Show(logo, screen == Home);
             Show(tabGroup, screen != Home);
             Show(playGroup, screen == Play);
             Show(cardGroup, screen is not (Home or Map or Settings or AdminTab or DevTab or VipTab or HudTab or PassTab or SkillTab));
             Show(sideGroup, screen is not (Home or Map or Settings or AdminTab or DevTab or VipTab or HudTab or PassTab or SkillTab));
-            Show(mapGroup, screen == Map);
+            if (mapGroup != null) Show(mapGroup, screen == Map);
             Show(settingsGroup, screen == Settings);
             ShowStaff();
             ShowExtra();
             Shift(pathBox, screen == Home ? 0 : 310, 0);
-            if (screen == Settings) IntroSettings();
-            Set(title, screen == Home ? "" : TabNames[screen]);
-            Set(crumb, screen == Home ? "MENU GŁÓWNE" : TabNames[screen]);
-            bool hasOptions = Options[Math.Max(0, screen)].Length > 0;
-            Place(list.Box, hasOptions ? 36.8f : screen == Play ? 34.6f : 30.4f, hasOptions ? 50 : screen == Play ? 41.6f : 56.4f);
         }
 
         private void SetOption(int index)

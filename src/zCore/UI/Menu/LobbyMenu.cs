@@ -171,6 +171,19 @@ namespace zCore.Features
             if (player != null && views.TryGetValue(player, out var view)) view.ToggleMarker();
         }
 
+        /// <summary>Znacznik z komendy: przez widok gracza, żeby od razu powstał mały GPS w rogu.</summary>
+        public bool MarkRoom(Player player, MapGeneration.RoomIdentifier room)
+        {
+            if (player == null || !(views.TryGetValue(player, out var view) || parked.TryGetValue(player, out view)))
+            {
+                Minimap.SetWaypoint(player, room);
+                return false;
+            }
+            view.Mark(room);
+            if (!loop.IsRunning) loop = Timing.RunCoroutine(Loop());
+            return true;
+        }
+
         /// <summary>Bajt z <see cref="MicroHidInputPatch"/>. Klikiem jest tylko moment wciśnięcia.</summary>
         internal void Buttons(ReferenceHub hub, byte state)
         {

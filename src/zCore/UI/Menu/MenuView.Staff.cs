@@ -156,7 +156,7 @@ namespace zCore.Features
         private StaffPanel NewPanel(int tab, Color color)
         {
             accent = color;
-            var p = new StaffPanel { Tab = tab, Accent = color, Group = Abs(content, 0, 0, 100, 100) };
+            var p = new StaffPanel { Tab = tab, Accent = color, Group = NewLayer(505) };
             p.Body = Abs(p.Group, 0, 0, 100, 100);
             Show(p.Group, false);
             panels[tab] = p;
@@ -566,7 +566,8 @@ namespace zCore.Features
         private void BuildLock()
         {
             accent = AdminRed;
-            lockGroup = Fill(Abs(content, 4, 12.6f, 92, 76), Hex("#03070a", .985f), 1, PanelLine, 10);
+            var lockLayer = NewLayer(506);
+            lockGroup = Fill(Abs(lockLayer, 4, 12.6f, 92, 76), Hex("#03070a", .985f), 1, PanelLine, 10);
             for (int i = 0; i < 8; i++)
             {
                 var tile = Fill(Abs(lockGroup, 3 + i % 4 * 24, 8 + i / 4 * 70, 22, 18), Hex("#ffffff", .025f), 0, Clear, 8);
@@ -606,7 +607,7 @@ namespace zCore.Features
             lockHint = Txt(Center(Abs(lockGroup, 0, 82, 100, 6)), "Najedz kursorem na FACE ID i kliknij", 16, Muted, FontType.RobotoMonoMedium, 1);
             Show(lockGroup, false);
 
-            islandRow = Row(Abs(tabGroup, 0, 1.4f, 100, 4.6f), Justify.Center);
+            islandRow = Row(Abs(lockLayer, 0, 1.4f, 100, 4.6f), Justify.Center);
             island = Row(Fill(islandRow.AddElement(), IslandBg, 1, PanelLine, 30), Justify.Center);
             island.Size.Height = Length.Percent(100);
             island.Size.Width = Length.Percent(0);

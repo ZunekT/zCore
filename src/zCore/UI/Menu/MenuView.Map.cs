@@ -101,7 +101,7 @@ namespace zCore.Features
 
         private void BuildMap()
         {
-            mapGroup = Abs(content, 0, 0, 100, 100);
+            mapGroup = NewLayer(504);
             viewport = Fill(Abs(mapGroup, 4, 13, 62, 74), Ground, 1, PanelLine, 8);
             viewport.Display.Overflow = Overflow.Hidden;
 
@@ -286,6 +286,13 @@ namespace zCore.Features
         }
 
         /// <summary>Klawisz znacznika w menu: stawia znacznik na pokoju pod kursorem, a na tym samym pokoju go zdejmuje.</summary>
+
+        /// <summary>Znacznik ustawiony komendą: bez sprawdzania kursora i mgły, GPS tworzy się od razu.</summary>
+        public void Mark(RoomIdentifier room)
+        {
+            Minimap.SetWaypoint(Player, room);
+            if (room != null && plugin.Staff.On("gps", Player) && drawn != null) EnsureGps();
+        }
         public void ToggleMarker()
         {
             if (!constructed || screen != Map || hovered == null || !Player.IsAlive || !plugin.Staff.On("gps", Player)) return;
@@ -591,7 +598,8 @@ namespace zCore.Features
             Vector2 center = follow ? Middle : Overview;
             Vector2 target = camera ? ToPlan(Player.Position) : new Vector2(drawn.Columns * cell / 2, drawn.Rows * cell / 2);
             float wantedYaw = 0;
-            if (camera && Opt(OptRotate))
+            // W menu kamera jest zablokowana w przypadkowym kierunku, więc plan zawsze ma północ u góry; obracanie zostaje dla GPS.
+            if (camera && Opt(OptRotate) && hidden)
             {
                 var f = Player.CameraTransform.forward;
                 wantedYaw = Mathf.Atan2(f.x, f.z) * Mathf.Rad2Deg;
