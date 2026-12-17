@@ -25,7 +25,7 @@ namespace zCore
             if (key.StartsWith("Guild") || key.StartsWith("Honor")) return "social";
             if (key.StartsWith("Contract") || key.StartsWith("Mastery")) return "career";
             if (key.StartsWith("Market")) return "shop";
-            foreach (var prefix in new[] { "Daily", "Duel", "Lottery", "Crate", "Coin", "KillStreak", "Return", "Season", "RoundEvent", "Tablet" })
+            foreach (var prefix in new[] { "Daily", "Duel", "Lottery", "Crate", "Coin", "KillStreak", "Return", "Season", "RoundEvent" })
                 if (key.StartsWith(prefix, StringComparison.Ordinal)) return prefix.ToLowerInvariant();
             if (key.StartsWith("Weekly") || key.StartsWith("Mission")) return "missions";
             if (key.StartsWith("Skill") || key.Contains("Ultimate")) return "skills";
@@ -106,27 +106,6 @@ namespace zCore
             AtomicFile.Write(Path.Combine(root, "systems", group + ".yml"), Writer.Serialize(fields));
         }
 
-        // Aktualizujemy tylko dozwolony klucz główny. Pozostałe wartości i komentarze zostają bez zmian.
-        internal static void SaveTabletFlag(string root, string property, bool enabled)
-        {
-            if (property is not (nameof(Config.IncidentsEnabled) or nameof(Config.SummaryEnabled)
-                or nameof(Config.ShowXpHints) or nameof(Config.ShowTopOnRoundEnd)))
-                throw new InvalidDataException("Opcja niedostępna w tablecie.");
-
-            string path = Path.Combine(root, "systems", Group(property) + ".yml");
-            var yaml = File.ReadAllText(path);
-            string key = Naming.Apply(property);
-            var pattern = new Regex(@"^(" + Regex.Escape(key) + @":[ \t]*)(?:true|false)(?=[ \t]*(?:#.*)?\r?$)",
-                RegexOptions.IgnoreCase | RegexOptions.Multiline | RegexOptions.CultureInvariant);
-            if (pattern.Matches(yaml).Count != 1)
-                throw new InvalidDataException("Sprawdź klucz " + key + " w " + Path.GetFileName(path));
-            string next = pattern.Replace(yaml, m => m.Groups[1].Value + (enabled ? "true" : "false"));
-            var data = Reader.Deserialize<Config>(next);
-            if (data == null || (bool)typeof(Config).GetProperty(property).GetValue(data) != enabled)
-                throw new InvalidDataException("Nie udało się potwierdzić wartości " + key);
-            AtomicFile.Write(path, next);
-        }
-
         private static void Validate(Config c)
         {
             void Unique(IEnumerable<string> ids, string file)
@@ -156,7 +135,7 @@ namespace zCore
                 c.Cosmetics.Any(x => (x.Slot == StyleSlot.Kolor || x.Slot == StyleSlot.Tablet ||
                     x.Slot == StyleSlot.Hud || x.Slot == StyleSlot.Animacja) && !System.Text.RegularExpressions.Regex.IsMatch(x.Color ?? "", "^#[0-9a-fA-F]{6}$")))
                 throw new InvalidDataException("Sprawdź rozwój, misje, specjalizacje i kolory w zCore/systems.");
-            if (!(c.TabletDistance >= .4f && c.TabletDistance <= 1.5f) || c.Products.Any(p => p.Price < 0 || p.PriceIncrease < 0 || p.Limit < 0) ||
+            if (c.Products.Any(p => p.Price < 0 || p.PriceIncrease < 0 || p.Limit < 0) ||
                 c.Cosmetics.Any(p => p.Price < 0) || c.LotteryTicketPrice < 1 || c.PassPremiumPrice < 0 ||
                 c.CratePrice < 0 || c.SkillResetPrice < 0 || c.DuelTaxPercent < 0 || c.DuelTaxPercent > 50 ||
                 c.DuelMaxStake < 0 || c.DuelsPerDay < 0 || c.RewardPercent < 0 || c.RewardPercent > 200 ||

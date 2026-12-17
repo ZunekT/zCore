@@ -41,7 +41,6 @@ namespace zCore.Commands
                 Ui.Command(".paczka / .napraw", "interakcja z wydarzeniem"),
                 Ui.Command(".spec", "wybór specjalizacji"),
                 Ui.Command(".styl", "kolekcja, motywy i animacje"),
-                Ui.Command(".tablet", "otwórz lub schowaj tablet 2.0"),
                 Ui.Command(".kod [nazwa]", "odbierz nagrodę"),
                 Ui.Command(".pojedynek [gracz] [stawka]", "zaproszenie na 30 s"),
                 Ui.Command(".umiejetnosci", "drzewko umiejętności i zestawy"),

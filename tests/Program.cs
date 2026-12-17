@@ -1,3 +1,4 @@
+using UnityEngine;
 using zCore;
 using zCore.Features;
 using zCore.Data;
@@ -26,19 +27,17 @@ try
     Check(c.Specializations.Count == 25 && c.Specializations.Select(x => x.Effect).Distinct().Count() == 25, "25 unique effects");
     Check(c.Cosmetics[0].Owned(new PlayerProfile { Collection = new() { "noc" } }), "cosmetic after YAML reload");
     Check(!c.Cosmetics.Single(x => x.Id == "echo").Owned(new PlayerProfile()), "hidden title locked");
-    var panel = Tablet.Layout(0, 5, 42, 100, c.Products, x => x.Price + " zC", "Potwierdź zakup");
-    Check(panel.Contains("LVL 42") && panel.Contains("100 zC") && panel.Contains("6 / ") &&
-        panel.Contains("Potwierdź zakup") && !panel.Contains(c.Products[0].Name), "tablet pagination + quote");
-    Check(Tablet.Layout(0, 0, 1, 0, Array.Empty<ShopProduct>(), _ => "", null).Contains("Brak produktów"),
-        "empty tablet page");
-    float yaw = 0;
-    Check(Math.Abs(LobbyMenu.CursorAxis(ref yaw, 0, 50) - .5f) < 1e-4f && Math.Abs(LobbyMenu.CursorAxis(ref yaw, 25, 50) - 1) < 1e-4f &&
-        yaw == 0, "menu cursor center and edge");
-    Check(LobbyMenu.CursorAxis(ref yaw, 40, 50) == 1 && Math.Abs(yaw - 15) < 1e-3f &&
-        Math.Abs(LobbyMenu.CursorAxis(ref yaw, 30, 50) - .8f) < 1e-4f, "menu cursor follows past edge, returns at once");
-    yaw = 170;
-    Check(Math.Abs(LobbyMenu.CursorAxis(ref yaw, -170, 50) - .9f) < 1e-4f, "menu cursor wraps at 180");
-    Check(Directory.GetFiles(Path.Combine(root, "systems"), "*.yml").Length == 30, "30 config files (staff included)");
+    var look = new CameraLock();
+    bool snap;
+    Check(look.Step(10, 0, 0, out snap) == Vector2.zero && !snap && look.AnchorYaw == 10, "camera lock anchors on first read");
+    Check(look.Step(12, 0, .1, out snap).x == 2 && !snap, "camera lock passes small moves");
+    Check(look.Step(16, 0, .2, out snap).x == 4 && snap, "camera lock snaps past the limit");
+    Check(look.Step(17, 0, .25, out snap).x == 1 && !snap, "late reading before snap counts as normal move");
+    Check(Math.Abs(look.Step(10.5f, 0, .3, out snap).x - .5f) < 1e-4f && !snap, "snap back is not read as mouse movement");
+    var hud = new Career { HudSize = 7, HudColor = null, HudHidden = null };
+    hud.Normalize();
+    Check(hud.HudSize == 1 && hud.HudColor == "" && hud.HudHidden.Count == 0, "safe HUD settings");
+    Check(Directory.GetFiles(Path.Combine(root, "systems"), "*.yml").Length == 29, "29 config files (staff, no tablet)");
     string economy = Path.Combine(root, "systems", "economy.yml");
     File.WriteAllText(economy, "reward_percent: 36\n");
     Load();
@@ -114,7 +113,6 @@ try
     Check(!File.Exists(Path.Combine(path, "private.yml")), "no persistent DNT profile");
     Version2Checks.Run(Path.Combine(root, "v2"), c, Check);
     PersistenceChecks.Run(Path.Combine(root, "persistence"), Check);
-    TabletChecks.Run(Path.Combine(root, "tablet"), Check);
     ApiChecks.Run(Path.Combine(root, "api"), Check);
     {
     // Rangi: zakaz wygrywa z wildcardem, dziedziczenie bez pętli, zasady wagi i wygasanie.

@@ -50,17 +50,16 @@ namespace zCore
 
         public static string StripTags(string text) => Tags.Replace(text, string.Empty);
 
-        /// <summary>Powiadomienie na ekranie i ta sama wiadomość w tablecie i konsoli, żeby dało się do niej wrócić.</summary>
+        /// <summary>Powiadomienie na ekranie i ta sama wiadomość w konsoli, żeby dało się do niej wrócić.</summary>
         public static void Notify(Player player, string color, string title, string body)
         {
             Overlay.Toast(player, color, title, body);
             Remember(player, color, title, body);
         }
 
-        /// <summary>Wpis w tablecie i konsoli bez powiadomienia, gdy ekran pokazuje to inaczej, np. banerem awansu.</summary>
+        /// <summary>Wpis w konsoli bez powiadomienia, gdy ekran pokazuje to inaczej, np. banerem awansu.</summary>
         public static void Remember(Player player, string color, string title, string body)
         {
-            Plugin.Instance?.Tablet?.Remember(player, title, body);
             Print(player, $"<b>{Color(title, color)}</b> {body}");
         }
 

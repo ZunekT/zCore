@@ -69,7 +69,6 @@ namespace zCore
         public int VipJoinCooldownMinutes { get; set; } = 30;
         /// <summary>Nazwa pokoju na minimapie od Patrona na ten sezon (opcjonalnie).</summary>
         public string VipPatronRoom { get; set; } = "";
-        public bool TabletEnabled { get; set; } = true;
         /// <summary>Menu lobby na DisplayKit (wymaga serwera z DisplayKit, obecnie gałąź public-beta).</summary>
         public bool MenuEnabled { get; set; } = true;
         public string MenuTitle { get; set; } = "zCORE";
@@ -91,9 +90,6 @@ namespace zCore
             ItemType.KeycardChaosInsurgency, ItemType.KeycardContainmentEngineer, ItemType.GunE11SR, ItemType.GunFRMG0, ItemType.GunLogicer,
             ItemType.GunShotgun, ItemType.ArmorHeavy,
         };
-        public bool TabletPointerEnabled { get; set; } = true;
-        public List<string> TabletBlockedWords { get; set; } = new();
-        public float TabletDistance { get; set; } = .66f;
         public bool ShopMenu { get; set; } = true;
         public bool CompleteProducts { get; set; } = true;
         public List<string> DisabledProducts { get; set; } = new();

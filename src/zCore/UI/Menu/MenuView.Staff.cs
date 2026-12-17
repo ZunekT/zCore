@@ -139,15 +139,18 @@ namespace zCore.Features
 
         // ================= budowanie =================
 
-        private void BuildStaff()
+        private void BuildStaff() => Staff.SessionEnded += OnSessionEnded;
+
+        /// <summary>Panel powstaje przy pierwszym wejściu w zakładkę: kilkaset elementów tylko u tych, którzy go otwierają.</summary>
+        private void EnsurePanel(int tab)
         {
+            if (tab is not (AdminTab or DevTab or VipTab) || panels.ContainsKey(tab)) return;
             var keep = accent;
-            BuildAdmin();
-            BuildDev();
-            BuildVip();
-            BuildLock();
+            if (lockGroup == null) BuildLock();
+            if (tab == AdminTab) BuildAdmin();
+            else if (tab == DevTab) BuildDev();
+            else BuildVip();
             accent = keep;
-            Staff.SessionEnded += OnSessionEnded;
         }
 
         private StaffPanel NewPanel(int tab, Color color)
@@ -620,6 +623,8 @@ namespace zCore.Features
 
         private void ShowStaff()
         {
+            EnsurePanel(screen);
+            if (lockGroup == null) return;
             foreach (var p in panels.Values) Show(p.Group, p.Tab == screen && !Locked);
             Show(lockGroup, Locked);
             var cur = CurrentPanel;
@@ -730,7 +735,7 @@ namespace zCore.Features
             }
             if (Locked && screen is AdminTab or DevTab && !scanning)
                 for (int i = 0; i < shimmer.Count; i++)
-                    Display(shimmer[i], .35f + .35f * Mathf.Sin(clock * 3f + i * .7f));
+                    Display(shimmer[i], Mathf.Round((.35f + .35f * Mathf.Sin(clock * 3f + i * .7f)) * 8) / 8);
         }
 
         private void Confirm(Btn b, string key, Action run)
@@ -768,6 +773,7 @@ namespace zCore.Features
 
         private void Island(string text, Color color)
         {
+            if (island == null) return;
             text = zCore.Display.PlainText.Clean(text ?? "").ToUpperInvariant();
             Set(islandText, text);
             Ink(islandText, color);
@@ -990,7 +996,7 @@ namespace zCore.Features
             var list = plugin.Config.StaffReasons;
             if (reasonIndex < list.Count) return list[reasonIndex];
             string own = PlayerSettings.PanelText(Player);
-            return string.IsNullOrWhiteSpace(own) ? "wlasny (ustawienia: Panel ekipy)" : own.Trim();
+            return string.IsNullOrWhiteSpace(own) ? "wlasny (wpisz .tekst w konsoli)" : own.Trim();
         }
 
         private (string Label, string Node, Action Run)[] Actions()
@@ -1063,7 +1069,7 @@ namespace zCore.Features
         {
             if (selected == null) return "Wybierz gracza.";
             string text = PlayerSettings.PanelText(Player);
-            if (string.IsNullOrWhiteSpace(text)) return "Wpisz tekst w ustawieniach serwera: Panel ekipy.";
+            if (string.IsNullOrWhiteSpace(text)) return "Najpierw wpisz w konsoli: .tekst [tresc].";
             plugin.Moderation.AddNote(Player, selected, text);
             return "Notatka zapisana.";
         });
@@ -1101,7 +1107,7 @@ namespace zCore.Features
             Lit(lockLobbyButton, Round.IsLobbyLocked);
             Set(cassieButton.Label, "CASSIE: " + Cassie[cassieIndex].ToUpperInvariant());
             string broadcast = BroadcastText();
-            Set(broadcastButton.Label, (broadcastIndex < plugin.Config.StaffBroadcasts.Count ? "TEKST: " : "WLASNY: ") + (string.IsNullOrWhiteSpace(broadcast) ? "(ustawienia: Panel ekipy)" : broadcast).ToUpperInvariant());
+            Set(broadcastButton.Label, (broadcastIndex < plugin.Config.StaffBroadcasts.Count ? "TEKST: " : "WLASNY: ") + (string.IsNullOrWhiteSpace(broadcast) ? "(wpisz .tekst w konsoli)" : broadcast).ToUpperInvariant());
             Set(eventButton.Label, "EVENT: " + RoundEvents.GetName(VipSystem.Votable[eventIndex]).ToUpperInvariant());
         }
 

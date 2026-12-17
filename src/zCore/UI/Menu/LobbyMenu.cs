@@ -36,7 +36,7 @@ namespace zCore.Features
         public void Register()
         {
             RoleAssigner.OnBeforePlayersSpawned += Release;
-            Exiled.Events.Handlers.Player.Joined += OnJoined;
+            Exiled.Events.Handlers.Player.TogglingNoClip += OnNoClip;
             Exiled.Events.Handlers.Player.Verified += OnVerified;
             Exiled.Events.Handlers.Player.DroppingItem += OnDropping;
         }
@@ -44,7 +44,7 @@ namespace zCore.Features
         public void Unregister()
         {
             RoleAssigner.OnBeforePlayersSpawned -= Release;
-            Exiled.Events.Handlers.Player.Joined -= OnJoined;
+            Exiled.Events.Handlers.Player.TogglingNoClip -= OnNoClip;
             Exiled.Events.Handlers.Player.Verified -= OnVerified;
             Exiled.Events.Handlers.Player.DroppingItem -= OnDropping;
             CloseAll();
@@ -98,6 +98,7 @@ namespace zCore.Features
                 }
                 else view = new MenuView(plugin, this, player, true);
                 views[player] = view;
+                plugin.Hud.Update(player);
             }
             catch (Exception e)
             {
@@ -114,6 +115,7 @@ namespace zCore.Features
         {
             if (player == null || !views.TryGetValue(player, out var view)) return;
             views.Remove(player);
+            plugin.Hud.Update(player);
             if (view.InRound)
             {
                 view.Hide();
@@ -201,21 +203,34 @@ namespace zCore.Features
             return list;
         }
 
-        /// <summary>Kąt na pozycję 0–1. Gdy gracz obróci się poza zasięg, środek jedzie za nim i kursor zostaje przy krawędzi.</summary>
-        public static float CursorAxis(ref float center, float angle, float span)
-        {
-            float value = UnityEngine.Mathf.DeltaAngle(center, angle) / span + .5f;
-            if (value < 0) { center += value * span; return 0; }
-            if (value > 1) { center += (value - 1) * span; return 1; }
-            return value;
-        }
-
         internal static IEnumerable<Player> Lobby() =>
             Player.List.Where(p => p.IsConnected && !p.IsHost && !p.IsNPC);
 
-        private void OnJoined(JoinedEventArgs ev) => Show(ev.Player);
+        // Menu powstaje w Verified: wcześniej gracz nie ma UserId, a od niego zależą rangi, kolor i zakładki.
+        private void OnVerified(VerifiedEventArgs ev)
+        {
+            if (Show(ev.Player)) Equip(ev.Player);
+        }
 
-        private void OnVerified(VerifiedEventArgs ev) => Equip(ev.Player);
+        /// <summary>
+        /// Klawisz noclip (lewy Alt) zamiast zakładki serwera, której nie ma w public becie. Otwarte menu: klik w przycisk pod kursorem,
+        /// poza przyciskami zamyka. Minigra hakowania: potwierdzenie. Gracz z prawem noclipa i zamkniętym menu lata normalnie.
+        /// </summary>
+        private void OnNoClip(TogglingNoClipEventArgs ev)
+        {
+            var player = ev.Player;
+            if (player == null) return;
+            if (views.TryGetValue(player, out var view))
+            {
+                ev.IsAllowed = false;
+                if (!view.Click() && view.InRound) Close(player);
+                return;
+            }
+            if (ev.IsAllowed) return;
+            if (plugin.Hacking.InMinigame(player)) { plugin.Hacking.OnConfirmKeyPressed(player); return; }
+            if (Round.IsLobby) Toggle(player, out _);
+            else ToggleGame(player, out _);
+        }
 
         private void OnDropping(DroppingItemEventArgs ev)
         {
@@ -230,6 +245,7 @@ namespace zCore.Features
             try
             {
                 views[player] = new MenuView(plugin, this, player);
+                plugin.Hud.Update(player);
             }
             catch (Exception e)
             {
@@ -274,6 +290,8 @@ namespace zCore.Features
         }
 
         /// <summary>Co klatkę serwera: kursor i animacje. Dane z profili dwa razy na sekundę. DisplayKit wysyła zmiany w LateUpdate tej samej klatki.</summary>
+        private readonly List<KeyValuePair<Player, MenuView>> buffer = new();
+
         private IEnumerator<float> Loop()
         {
             double nextSlow = 0;
@@ -283,7 +301,9 @@ namespace zCore.Features
                 double now = NetworkTime.time;
                 bool slow = now >= nextSlow;
                 if (slow) nextSlow = now + .5;
-                foreach (var pair in views.ToList())
+                buffer.Clear();
+                buffer.AddRange(views);
+                foreach (var pair in buffer)
                 {
                     try
                     {
@@ -295,7 +315,9 @@ namespace zCore.Features
                         Forget(pair.Key);
                     }
                 }
-                foreach (var pair in parked.ToList())
+                buffer.Clear();
+                buffer.AddRange(parked);
+                foreach (var pair in buffer)
                 {
                     if (!pair.Value.NeedsHud) continue;
                     try

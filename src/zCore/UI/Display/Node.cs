@@ -108,12 +108,13 @@ namespace zCore.Display
         }
 
         /// <summary>Wejście i zejście elementu: płynne pojawienie się z przesunięciem i zanik przed końcem.</summary>
-        public void Animate(double now, double start, double until, float slide = 10f, double fadeIn = .25, double fadeOut = .3)
+        public void Animate(double now, double start, double until, float slide = 10f, double fadeIn = .25, double fadeOut = .3, bool sideways = false)
         {
             float appear = Dk.Ease((float)((now - start) / fadeIn));
             float vanish = Mathf.Clamp01((float)((until - now) / fadeOut));
             Opacity(Mathf.Min(appear, vanish));
-            Move(0, (1 - appear) * -slide);
+            if (sideways) Move((1 - appear) * slide, 0);
+            else Move(0, (1 - appear) * -slide);
         }
     }
 

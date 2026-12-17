@@ -66,7 +66,6 @@ namespace zCore
         public Promotions Promotions { get; private set; }
         public Duels Duels { get; private set; }
         public RoundReport Report { get; private set; }
-        public Tablet Tablet { get; private set; }
 
         public Hud Hud { get; private set; }
 
@@ -133,7 +132,6 @@ namespace zCore
             Coins = new CoinFlips(Config, Profiles, Wallet, Skills);
             Promotions = new Promotions(Config, Profiles, Wallet, directory);
             Duels = new Duels(this);
-            Tablet = new Tablet(this);
             Hud = new Hud(this);
             Menu = new LobbyMenu(this);
 
@@ -196,7 +194,6 @@ namespace zCore
             harmony?.UnpatchAll(harmony.Id);
             harmony = null;
             Hacking?.ResetRound();
-            Tablet?.Reset();
             Hud?.HideAll();
             Overlay.DestroyAll();
             Incidents?.Stop();

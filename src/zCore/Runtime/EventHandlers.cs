@@ -177,7 +177,6 @@ namespace zCore
             plugin.Incidents.Remove(ev.Player?.UserId);
             plugin.ForgetSettings(ev.Player);
             plugin.Duels.Forget(ev.Player);
-            plugin.Tablet.Forget(ev.Player);
             plugin.Menu.Forget(ev.Player);
             Minimap.Forget(ev.Player);
             plugin.Support.Forget(ev.Player);
@@ -192,7 +191,6 @@ namespace zCore
         private void OnSpawned(SpawnedEventArgs ev)
         {
             Player player = ev.Player;
-            plugin.Tablet.Close(player);
             if (player.IsAlive) plugin.Support.ForgetLife(player);
             plugin.Hacking.Mines.Hide(player);
 
@@ -369,7 +367,6 @@ namespace zCore
 
         private void OnDied(DiedEventArgs ev)
         {
-            plugin.Tablet.Close(ev.Player);
             plugin.Incidents.Remove(ev.Player?.UserId);
             plugin.Support.Died(ev);
             plugin.Hacking.Mines.Hide(ev.Player);
@@ -512,7 +509,6 @@ namespace zCore
         {
             plugin.Incidents.Stop();
             plugin.Duels.Clear();
-            plugin.Tablet.Reset();
             plugin.Hacking.ResetRound();
             plugin.Support.ResetRound();
         }
@@ -525,6 +521,9 @@ namespace zCore
 
         private void OnWaitingForPlayers()
         {
+            // Ekran "Oczekiwanie na graczy" to dziecko obiektu StartRound. Skala 0 leci do klienta przy spawnie obiektu, więc menu lobby go zastępuje.
+            var start = UnityEngine.GameObject.Find("StartRound") ?? GameCore.RoundStart.singleton?.gameObject;
+            if (start != null) start.transform.localScale = UnityEngine.Vector3.zero;
             plugin.Profiles.UnloadAll();
             plugin.Profiles.Backup(plugin.Config.BackupDays, DateTime.Today);
             plugin.Report.Reset();
@@ -573,9 +572,6 @@ namespace zCore
                     {
                         plugin.Hacking.UpdateFacility(now);
                         plugin.Hacking.Mines.Tick(now);
-                        long tabletStamp = Stopwatch.GetTimestamp();
-                        plugin.Tablet.Tick(now);
-                        plugin.Admin.Sample("Tablet", tabletStamp);
                     }
                     long hudStamp = Stopwatch.GetTimestamp();
                     plugin.Hud.Tick(now);

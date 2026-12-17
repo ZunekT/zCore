@@ -62,8 +62,6 @@ internal static class Version2Checks
         var invalid = new Career { HudAnchor = -1, Training = null, Styles = null };
         invalid.Normalize();
         check(invalid.HudAnchor == 0 && invalid.Styles.Count == 0 && invalid.Training.Count == 0, "safe career defaults");
-        var rendered = Tablet.Layout(0, 0, 2, 20, new[] {new ShopProduct { Name = "<b>abc</b>\nDEF" }}, _ => "5 zC", "Enter");
-        check(rendered.Contains("abc DEF") && !rendered.Contains("<b>abc"), "tablet row sanitization");
         var catalog = Wardrobe.Catalog().ToList();
         check(c.Cosmetics.Select(x => x.Id).Distinct().Count() == 171 && catalog.Count == 150 &&
             Enum.GetValues<StyleSlot>().Select(slot => catalog.Count(i => i.Slot == slot))

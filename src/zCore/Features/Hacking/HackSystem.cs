@@ -197,6 +197,8 @@ namespace zCore.Features.Hacking
                 TryStartNearby(player);
         }
 
+        public bool InMinigame(Player player) => player != null && sessions.TryGetValue(player, out Session session) && !session.Game.IsFinished;
+
         /// <summary>Potwierdzenie działa wyłącznie w bieżącej minigrze.</summary>
         public void OnConfirmKeyPressed(Player player)
         {

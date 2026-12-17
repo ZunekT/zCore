@@ -46,73 +46,99 @@ namespace zCore.Features
             foreach (var player in Player.List.ToList()) Refresh(player);
         }
 
+        /// <summary>Części HUD do wyłączenia w menu (zakładka HUD). Klucz trafia do <see cref="Career.HudHidden"/>.</summary>
+        public static readonly (string Key, string Name, string Note)[] Parts =
+        {
+            ("xp", "PASEK XP", "Postep do nastepnego poziomu"),
+            ("coins", "ZCOINY", "Stan konta po prawej"),
+            ("missions", "MISJE", "Dzienne i tygodniowe"),
+            ("pass", "BATTLE PASS", "Tier sezonu"),
+            ("streak", "SERIA", "Zabojstwa bez smierci"),
+            ("status", "ODLICZANIA", "Wytrych i umiejetnosc ostateczna"),
+            ("points", "WOLNE PUNKTY", "Punkty umiejetnosci do wydania"),
+            ("tags", "WYDARZENIA", "Znaczniki nad panelem"),
+            ("anim", "ANIMACJE", "Plynne napelnianie paska XP"),
+        };
+
+        public static readonly float[] Scales = { .82f, 1f, 1.18f };
+
         private void Refresh(Player player)
         {
             if (!player.IsConnected || player.IsNPC) return;
             var p = plugin.Profiles.Get(player);
             if (p == null) return;
-            if (p.Career.HideHud || !PlayerSettings.IsHudVisible(player))
+            // W menu i przy ładowaniu HUD znika: menu zasłania ekran, a pigułka na nim tylko przeszkadza.
+            if (p.Career.HideHud || plugin.Menu.IsOpen(player))
             {
                 if (shown.Remove(player)) Overlay.RemoveHud(player);
                 return;
             }
 
+            var off = p.Career.HudHidden;
+            bool Show(string key) => !off.Contains(key);
             shown.Add(player);
-            bool compact = p.Career.Compact || PlayerSettings.Compact(player);
             var s = new HudState
             {
                 Accent = Dk.Hex(Wardrobe.Equipped(plugin.Config, p, StyleSlot.Hud)?.Color ?? PlayerSettings.Accent(player)),
                 Nick = Ui.Safe(player.Nickname),
                 Level = p.Level,
                 Prestige = p.Prestige,
-                Anchor = p.Career.HudAnchor == 1 ? 120 : p.Career.HudAnchor == 2 ? 945 : PlayerSettings.Position(player, plugin.Config.HudPosition),
-                Compact = compact,
-                ShowXp = PlayerSettings.Show(player, 0),
+                Anchor = p.Career.HudAnchor == 1 ? 120 : p.Career.HudAnchor == 2 ? 945 : plugin.Config.HudPosition,
+                Scale = Scales[p.Career.HudSize],
+                Compact = p.Career.Compact,
+                ShowXp = Show("xp"),
                 Max = plugin.Levels.IsMaxLevel(p),
                 Xp = p.Xp,
                 Required = plugin.Levels.GetRequiredXp(p.Level),
-                Coins = PlayerSettings.Show(player, 1) ? p.Coins : null,
-                Animate = PlayerSettings.Show(player, 6),
-                FreePoints = plugin.Skills.GetFree(p),
+                Coins = Show("coins") ? p.Coins : null,
+                Animate = Show("anim"),
+                FreePoints = Show("points") ? plugin.Skills.GetFree(p) : 0,
             };
 
             var progress = new List<string>();
-            if (PlayerSettings.Show(player, 2))
+            if (Show("missions"))
                 foreach (bool week in new[] { false, true })
                 {
                     var missions = plugin.Missions.GetToday(p, DateTime.Now, week);
-                    if (missions.Count > 0) progress.Add($"{(week ? "TYDZ." : "DZIEN")} {missions.Count(m => m.Value.IsDone)}/{missions.Count}");
+                    if (missions.Count > 0) progress.Add($"{(week ? "TYDZ" : "DZIEN")} {missions.Count(m => m.Value.IsDone)}/{missions.Count}");
                 }
-            if (PlayerSettings.Show(player, 3) && plugin.Config.PassEnabled && plugin.Pass.MaxTier > 0)
+            if (Show("pass") && plugin.Config.PassEnabled && plugin.Pass.MaxTier > 0)
                 progress.Add($"PASS {plugin.Pass.GetTier(p)}/{plugin.Pass.MaxTier}");
-            s.Progress = string.Join("    ", progress);
+            s.Progress = string.Join("  ·  ", progress);
 
-            if (PlayerSettings.Show(player, 4)) s.Streak = plugin.Streaks.Get(p.UserId);
+            if (Show("streak")) s.Streak = plugin.Streaks.Get(p.UserId);
 
-            if (PlayerSettings.Show(player, 5) && player.IsAlive && player.IsHuman)
+            if (Show("status") && player.IsAlive && player.IsHuman)
             {
                 int wait = plugin.Hacking.Remaining(p.UserId);
                 string ultimate = plugin.Ultimates.Status(p);
                 if (wait > 0)
                 {
-                    s.StatusIcon = "H";
                     s.StatusLabel = "WYTRYCH";
                     s.StatusValue = $"{wait / 60}:{wait % 60:00}";
                 }
                 else if (ultimate != null)
                 {
-                    s.StatusIcon = "U";
-                    s.StatusLabel = "OSTATECZNA";
+                    s.StatusLabel = "ULTI";
                     s.StatusValue = ultimate;
                 }
             }
 
-            if (plugin.XpEvent.IsActive) s.Tags.Add($"XP x{plugin.XpEvent.Multiplier:0.##}");
-            if (plugin.RoundEvents.Current != RoundEventType.None) s.Tags.Add(RoundEvents.GetName(plugin.RoundEvents.Current).ToUpperInvariant());
-            if (plugin.Incidents.Name != null) s.Tags.Add(Ui.Safe(plugin.Incidents.Status));
-            if (p.IsPersistent) plugin.Api.AppendHud(player, s.Tags);
+            if (Show("tags"))
+            {
+                if (plugin.XpEvent.IsActive) s.Tags.Add($"XP x{plugin.XpEvent.Multiplier:0.##}");
+                if (plugin.RoundEvents.Current != RoundEventType.None) s.Tags.Add(RoundEvents.GetName(plugin.RoundEvents.Current).ToUpperInvariant());
+                if (plugin.Incidents.Name != null) s.Tags.Add(Ui.Safe(plugin.Incidents.Status));
+                if (p.IsPersistent) plugin.Api.AppendHud(player, s.Tags);
+            }
 
             Overlay.ShowHud(player, s);
+        }
+
+        /// <summary>Od razu po zmianie w menu, bez czekania na odświeżenie co 0,8 s.</summary>
+        public void Update(Player player)
+        {
+            if (plugin.Config.HudEnabled && player != null) Refresh(player);
         }
     }
 }

@@ -38,6 +38,10 @@ namespace zCore.Data
         public bool Compact { get; set; }
         public bool HideHud { get; set; }
         public int HudAnchor { get; set; }
+        /// <summary>Kolor HUD i menu ("" = mięta), rozmiar 0–2 i schowane części HUD (klucze z <see cref="Features.Hud.Parts"/>).</summary>
+        public string HudColor { get; set; } = "";
+        public int HudSize { get; set; } = 1;
+        public List<string> HudHidden { get; set; } = new();
         public List<GuildCredit> GuildCredits { get; set; } = new();
         public int FreeResetSeason { get; set; }
         public int Contracts { get; set; }
@@ -45,6 +49,9 @@ namespace zCore.Data
         public void Normalize()
         {
             if (HudAnchor < 0 || HudAnchor > 2) HudAnchor = 0;
+            if (HudSize < 0 || HudSize > 2) HudSize = 1;
+            HudColor ??= "";
+            HudHidden ??= new();
             AppOrder ??= new();
             Mail ??= new();
             Showcase ??= new();
