@@ -45,7 +45,7 @@ namespace zCore.Features
         {
             if (gps != null) return;
             gps = DisplayCanvas.Create();
-            gps.SortOrder = 400;
+            global::zCore.Display.Dk.SetLayer(gps, 400);
             gps.Flex.Grow = 1f;
             gps.Background.Color = Clear;
 
@@ -86,7 +86,13 @@ namespace zCore.Features
                 Fill(Px(gpsFrame, x * (GpsW - 6) + 3, 4, 2, 18), accent);
             }
 
-            Show(gps, false);
+            gpsOn = Player.IsAlive && Minimap.Waypoint(Player) != null;
+            Show(gps, gpsOn);
+            if (gpsOn)
+            {
+                RefreshGps(PlayerRoom());
+                MoveGps(0);
+            }
             gps.OnPlayerCanvasConstructed += _ => gpsReady = true;
             gps.Spawn(Player.ReferenceHub);
         }
@@ -94,7 +100,8 @@ namespace zCore.Features
         /// <summary>Co klatkę dla schowanego menu: pokazuje/chowa mapkę, dwa razy na sekundę liczy plan, co klatkę obrót i pozycje.</summary>
         public void HudFrame(float delta, bool slow, bool visible)
         {
-            bool on = visible && gpsReady && Player.IsAlive && Minimap.Waypoint(Player) != null;
+            if (!gpsReady) return;
+            bool on = visible && Player.IsAlive && Minimap.Waypoint(Player) != null;
             if (on != gpsOn)
             {
                 gpsOn = on;

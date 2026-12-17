@@ -72,7 +72,21 @@ namespace zCore
                 Run(screen.HideHud);
         }
 
-        /// <summary>Animacje i wygasanie elementów. Wywoływane z pętli świata co 0,06 s.</summary>
+        private static long lastFrame;
+
+        // Sample real frame spacing independently of mouse activity.
+        internal static void Frame()
+        {
+            if (Screens.Count == 0 && Player.List.Count == 0) { lastFrame = 0; return; }
+            long stamp = System.Diagnostics.Stopwatch.GetTimestamp();
+            var admin = Plugin.Instance?.Admin;
+            if (lastFrame != 0) admin?.Sample("Odstep klatek", lastFrame);
+            lastFrame = stamp;
+            if (Screens.Count == 0) return;
+            Tick(Now);
+            admin?.Sample("DisplayKit", stamp);
+        }
+
         public static void Tick(double now)
         {
             if (Screens.Count == 0)
@@ -112,6 +126,7 @@ namespace zCore
 
         public static void DestroyAll()
         {
+            lastFrame = 0;
             foreach (Player player in Screens.Keys.ToList())
                 Forget(player);
         }

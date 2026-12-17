@@ -15,6 +15,14 @@ namespace zCore.Display
     /// </summary>
     internal static class Dk
     {
+        // The client attaches ParentInstance after decoding the initial SortOrder.
+        // Repeat it once when the UIDocument exists, even for layers opened later.
+        internal static void SetLayer(DisplayCanvas canvas, int order)
+        {
+            canvas.SortOrder = order;
+            canvas.OnPlayerCanvasConstructed += _ => canvas.SortOrder = order;
+        }
+
         // Musi być przed kolorami poniżej: pola statyczne inicjują się w kolejności zapisu.
         private static readonly Dictionary<string, Color> Colors = new();
 

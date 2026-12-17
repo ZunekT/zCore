@@ -22,7 +22,7 @@ namespace zCore
 
         public override string Author => "zCore";
 
-        public override Version Version { get; } = new Version(2, 1, 0, 5);
+        public override Version Version { get; } = new Version(2, 1, 0, 6);
 
         public Administration Admin { get; private set; }
         public EconomyReport Economy { get; private set; }
@@ -163,6 +163,7 @@ namespace zCore
             handlers.Register();
 
             settings = new PlayerSettings(Config, Hacking.OnConfirmKeyPressed, Hacking.OnHackKeyPressed, Ultimates.OnKeyPressed);
+            StaticUnityMethods.OnLateUpdate += Overlay.Frame;
             settings.Register();
             Staff.Register();
             Moderation.Register();
@@ -183,6 +184,7 @@ namespace zCore
 
         public override void OnDisabled()
         {
+            StaticUnityMethods.OnLateUpdate -= Overlay.Frame;
             handlers?.Unregister();
             settings?.Unregister();
             Vip?.Unregister();

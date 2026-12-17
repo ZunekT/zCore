@@ -576,9 +576,6 @@ namespace zCore
                     long hudStamp = Stopwatch.GetTimestamp();
                     plugin.Hud.Tick(now);
                     plugin.Admin.Sample("HUD", hudStamp);
-                    long overlayStamp = Stopwatch.GetTimestamp();
-                    Overlay.Tick(now);
-                    plugin.Admin.Sample("DisplayKit", overlayStamp);
                     plugin.Staff.Tick();
                     plugin.Dev.Tick(now);
                     if (now >= nextStaffSecond) { nextStaffSecond = now + 1; plugin.Vip.Tick(now); }

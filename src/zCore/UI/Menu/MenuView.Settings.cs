@@ -92,7 +92,6 @@ namespace zCore.Features
                 float y = 17.6f + i * 9.2f;
                 var b = new Btn { Area = new Rect(53, y, 43, 8.4f), Kind = Kind.Normal, Run = () => Flip(index) };
                 b.Box = Fill(Abs(settingsGroup, 53, y, 43, 8.4f), Panel, 1, PanelLine, 6);
-                b.Fill = Fill(Abs(b.Box, 0, 0, 0, 100), accent);
                 var text = Abs(b.Box, 0, 0, 70, 100);
                 text.Flex.Direction = FlexDirection.Column;
                 text.Align.JustifyContent = Justify.Center;

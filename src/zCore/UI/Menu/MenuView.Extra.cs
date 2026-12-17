@@ -118,7 +118,6 @@ namespace zCore.Features
         {
             var b = new Btn { Area = new Rect(x, y, w, h), Kind = Kind.Normal, Run = run, Accent = accent };
             b.Box = Fill(Abs(parent, x, y, w, h), Panel, 1, PanelLine, 6);
-            b.Fill = Fill(Abs(b.Box, 0, 0, 0, 100), accent);
             var text = Abs(b.Box, 0, 0, 72, 100);
             text.Flex.Direction = FlexDirection.Column;
             text.Align.JustifyContent = Justify.Center;
@@ -428,7 +427,6 @@ namespace zCore.Features
                 int index = i;
                 b.Run = () => Learn(index);
                 b.Box = Fill(Abs(skillGroup, x, y, 33.6f, 12.6f), Panel, 1, PanelLine, 8);
-                b.Fill = Fill(Abs(b.Box, 0, 0, 0, 100), accent);
                 var text = Abs(b.Box, 0, 0, 76, 100);
                 text.Flex.Direction = FlexDirection.Column;
                 text.Align.JustifyContent = Justify.Center;
@@ -518,7 +516,6 @@ namespace zCore.Features
                 if (!maxed && !locked) continue;
                 Tone(b.Box, Panel);
                 Edge(b.Box, maxed ? new Color(Gold.r, Gold.g, Gold.b, .5f) : PanelLine);
-                Width(b.Fill, 0);
                 Ink(b.Label, maxed ? Gold : Muted);
                 Ink(b.Sub, locked ? Track : Muted);
                 Ink(b.Arrow, maxed ? Gold : Danger);
@@ -552,6 +549,23 @@ namespace zCore.Features
             second.Size.Width = 13f;
             second.Spacing.MarginTop = 6f;
             foreach (var bar in new[] { first, second }) bar.Size.Height = 2f;
+        }
+
+        // Prepare one common hidden layer at a time, away from the click path.
+        private void WarmNavigation()
+        {
+            if (drawerOpen || hidden || clock < .18f || screen != (InRound ? Map : Home)) return;
+            if (drawerRoot == null)
+            {
+                drawerRoot = NewLayer(520);
+                BuildDrawer();
+                Show(drawerRoot, false);
+            }
+            else if (!InRound && content == null && clock >= .45f)
+            {
+                BuildOverview();
+                Show(content, false);
+            }
         }
 
         private void BuildDrawer()
@@ -615,10 +629,12 @@ namespace zCore.Features
 
         private readonly List<DisplayCanvas> layers = new(), unspawned = new();
 
-        private DisplayElement NewLayer(int sort)
+        private DisplayElement NewLayer(int sort) => NewLayer(sort, out _);
+
+        private DisplayElement NewLayer(int sort, out DisplayCanvas c)
         {
-            var c = DisplayCanvas.Create();
-            c.SortOrder = sort;
+            c = DisplayCanvas.Create();
+            global::zCore.Display.Dk.SetLayer(c, sort);
             c.Flex.Grow = 1f;
             c.Text.Color = White;
             c.Text.Font = FontType.RobotoRegular;
@@ -659,7 +675,8 @@ namespace zCore.Features
             colors.Clear();
             numbers.Clear();
             foreach (var b in active) b.State = -1;
-            ShowGroups();
+            ShowScreen();
+            UpdateActive();
             if (drawerRoot != null) Show(drawerRoot, drawerOpen);
             Refresh();
             Paint();

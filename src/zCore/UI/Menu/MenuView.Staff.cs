@@ -190,7 +190,6 @@ namespace zCore.Features
             var b = new Btn { Area = new Rect(x, y, w, h), Kind = Kind.Normal, Run = run, Accent = accent };
             b.Box = Fill(Abs(v.Group, x, y, w, h), Panel, 1, PanelLine, 9);
             b.Box.Display.Overflow = Overflow.Hidden;
-            b.Fill = Fill(Abs(b.Box, 0, 0, 0, 100), accent);
             var left = Row(Abs(b.Box, 0, 0, 62, 100));
             left.Spacing.PaddingLeft = 16f;
             b.Label = Txt(left, "", 16, White, FontType.RobotoMedium);
@@ -594,7 +593,7 @@ namespace zCore.Features
                 {
                     string theme = VipSystem.Themes[i];
                     var b = B(look, 4 + i * 15.4f, 52, 15, 6.4f, theme == "" ? "Z USTAWIEN" : theme, () => { plugin.Vip.SetTheme(Player, theme); Island("MOTYW ZAPISANY", VipGold); Refresh(); }, Nodes.VipCosmetic, 13);
-                    if (theme != "" && ColorUtility.TryParseHtmlString(theme, out var c)) { b.Accent = c; Tone(b.Fill, c); }
+                    if (theme != "" && ColorUtility.TryParseHtmlString(theme, out var c)) b.Accent = c;
                     themeButtons.Add(b);
                 }
                 gradientButton = B(look, 4, 61, 44, 6, "", () => { plugin.Vip.ToggleGradient(Player); Refresh(); }, Nodes.Sponsor, 14);
@@ -1373,7 +1372,7 @@ namespace zCore.Features
                 Tone(bar, v > 0 && v < max * .7f ? Danger : DevViolet);
             }
             var up = DateTime.Now - plugin.Dev.Started;
-            Fill(dashRows, "KOSZT PETLI (MS)", "", plugin.Admin.Measurements().Where(m => m.Label is not ("Odstep ruchu" or "DK potwierdzenie")).OrderByDescending(m => m.Label is "Menu" or "GPS" or "HUD" or "DisplayKit").Take(6).Select(m => (m.Label, m.Text))
+            Fill(dashRows, "KOSZT PETLI (MS)", "", plugin.Admin.Measurements().Where(m => m.Label is not ("Odstep ruchu" or "Odstep klatek" or "DK potwierdzenie")).OrderByDescending(m => m.Label is "Menu" or "GPS" or "HUD" or "DisplayKit").Take(6).Select(m => (m.Label, m.Text))
                 .Concat(new[]
                 {
                     ("Pamiec GC", $"{plugin.Dev.HeapMb} MB"),

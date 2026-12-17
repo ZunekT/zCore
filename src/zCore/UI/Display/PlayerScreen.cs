@@ -44,7 +44,7 @@ namespace zCore.Display
                 canvas = Dk.Canvas();
                 try
                 {
-                    canvas.SortOrder = order;
+                    global::zCore.Display.Dk.SetLayer(canvas, order);
                     view = build(canvas);
                     action(view);
                     canvas.OnPlayerCanvasConstructed += _ => ready = true;

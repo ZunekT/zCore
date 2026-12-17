@@ -23,7 +23,7 @@ namespace zCore.Features
     internal sealed partial class MenuView
     {
         /// <summary>Ile stopni obrotu myszy przesuwa kursor przez cały ekran.</summary>
-        public const float SpanX = 40f, SpanY = 24f;
+        public const float SpanX = 100f / 1.2f, SpanY = SpanX * 9f / 16f;
         private const int Home = -1, Play = 0, Profile = 1, MissionTab = 2, Queue = 3, Ranking = 4, Map = 5, Settings = 6, AdminTab = 7, DevTab = 8, VipTab = 9, HudTab = 10, PassTab = 11, SkillTab = 12;
         private const float LogoSize = 150f, SlashStep = 30f, SlashWidth = 17f, LogoGap = 30f;
         private static readonly string[] TabNames = { "GRAJ", "PROFIL", "MISJE", "KOLEJKA", "RANKING", "MINIMAPA", "USTAWIENIA", "ADMIN", "DEV", "VIP", "HUD", "BATTLE PASS", "UMIEJETNOSCI" };
@@ -45,7 +45,7 @@ namespace zCore.Features
         {
             public Rect Area;
             public Kind Kind;
-            public DisplayElement Box, Fill;
+            public DisplayElement Box;
             public DisplayText Label, Sub, Index, Arrow;
             public Action Run;
             public int State = -1;
@@ -109,8 +109,8 @@ namespace zCore.Features
         private Btn focus;
         private bool constructed;
         private float clock, cursorX = .5f, cursorY = .5f;
+        private bool pendingClick;
         private long previousMovement;
-        private int pixelX = 960, pixelY = 540;
         private readonly CameraLock look = new();
         public byte Buttons;
         /// <summary>Menu w trakcie rundy: bez ekranu głównego i intro logo, zakładki z minimapą, sterowanie klawiszami.</summary>
@@ -140,7 +140,7 @@ namespace zCore.Features
             string brandTitle = plugin.Config.MenuTitle;
 
             canvas = DisplayCanvas.Create();
-            canvas.SortOrder = 500;
+            global::zCore.Display.Dk.SetLayer(canvas, 500);
             canvas.Flex.Grow = 1f;
             // W rundzie tło lekko prześwituje, żeby było widać, że coś się dzieje; w lobby jest kryjące (Micro-HID w ręce).
             canvas.Background.Color = inRound ? new Color(Background.r, Background.g, Background.b, .94f) : Background;
@@ -242,16 +242,22 @@ namespace zCore.Features
             InitDrawer();
 
             // Kursor: warstwa na cały ekran, przesuwana transformacją, więc klient nie przelicza układu przy każdym ruchu.
-            cursor = NewLayer(530);
+            cursor = Abs(NewLayer(530, out var cursorLayer), 50, 50, 1, 1);
             Fill(Px(cursor, -7, -7, 14, 14), White, 2, Background, 7);
             Fill(Px(cursor, -3, -3, 6, 6), Dark, 0, Clear, 3);
             Display(cursor, 1);
-            cursor.Transform.Translate = new Translate(Length.Percent(50), Length.Percent(50));
+            cursorLayer.OnPlayerCanvasConstructed += _ =>
+            {
+                // Movement can arrive after the base canvas but before this layer is ready.
+                cursor.Position.Left = Length.Percent(cursorX * 100);
+                cursor.Position.Top = Length.Percent(cursorY * 100);
+            };
 
             ShowScreen();
             UpdateActive();
             Refresh();
 
+            if (InRound) FadeIn();
             canvas.OnPlayerCanvasConstructed += _ => Intro();
             canvas.Spawn(player.ReferenceHub);
             SpawnLayers(false);
@@ -329,6 +335,7 @@ namespace zCore.Features
             }
             if (!constructed) return;
             if (resyncPending) Resync();
+            WarmNavigation();
             Tick(delta);
             if (screen == Map && !drawerOpen && !slow) MapFrame();
             StaffFrame();
@@ -354,10 +361,19 @@ namespace zCore.Features
         }
 
         /// <summary>Klik: uruchamia przycisk pod kursorem. False, gdy kursor jest poza przyciskami.</summary>
-        public bool Click()
+        internal void QueueClick() => pendingClick = constructed && !hidden;
+
+        internal bool UpdatePointer()
+        {
+            bool click = pendingClick;
+            pendingClick = false;
+            MoveCursor(click);
+            return !click || hidden || Click();
+        }
+
+        private bool Click()
         {
             if (!constructed) return true;
-            MoveCursor();
             interactionVersion++;
             var b = Hit();
             if (b == null && drawerOpen) { ToggleDrawer(); return true; }
@@ -385,6 +401,7 @@ namespace zCore.Features
         /// <summary>Wstecz: z zakładki do ekranu głównego (w rundzie do pierwszej zakładki), stamtąd zamyka menu.</summary>
         public void Back(bool close = false)
         {
+            pendingClick = false;
             if (!constructed) return;
             if (drawerOpen) { ToggleDrawer(); return; }
             int top = InRound ? screens[0] : Home;
@@ -463,34 +480,48 @@ namespace zCore.Features
             if (look.Active && Player.IsConnected && Player.Role.Type == role && Player.Role is Exiled.API.Features.Roles.FpcRole)
                 Player.Rotation = Quaternion.Euler(look.OriginalPitch, look.AnchorYaw, 0);
             previousMovement = 0;
+            pendingClick = false;
             look.Reset();
         }
 
-        internal void MoveCursor()
+        internal void MoveCursor(bool click = false)
         {
             if (!constructed || hidden) return;
-            var eye = Player.CameraTransform;
-            if (eye == null) return;
-            // Po zmianie roli kamera jest gdzie indziej, więc punkt blokady ustawia się na nowo.
             if (Player.Role.Type != role) { role = Player.Role.Type; look.Reset(); }
-            Vector3 f = eye.forward;
-            float yaw = Mathf.Atan2(f.x, f.z) * Mathf.Rad2Deg, pitch = -Mathf.Asin(Mathf.Clamp(f.y, -1, 1)) * Mathf.Rad2Deg;
+            var fpc = Player.ReferenceHub.roleManager.CurrentRole as PlayerRoles.FirstPersonControl.IFpcRole;
+            float yaw, pitch;
+            if (fpc != null)
+            {
+                var module = fpc.FpcModule;
+                if (!module.ModuleReady) return;
+                yaw = module.MouseLook.CurrentHorizontal;
+                pitch = -module.MouseLook.CurrentVertical;
+            }
+            else
+            {
+                var eye = Player.CameraTransform;
+                if (eye == null) return;
+                Vector3 f = eye.forward;
+                yaw = Mathf.Atan2(f.x, f.z) * Mathf.Rad2Deg;
+                pitch = -Mathf.Asin(Mathf.Clamp(f.y, -1, 1)) * Mathf.Rad2Deg;
+            }
+
             var delta = look.Step(yaw, pitch, Mirror.NetworkTime.time, out bool snap);
-            if (snap && Player.Role is Exiled.API.Features.Roles.FpcRole)
-                Player.Rotation = Quaternion.Euler(look.AnchorPitch, look.AnchorYaw, 0);
-            float x = Mathf.Clamp01(cursorX + delta.x / SpanX), y = Mathf.Clamp01(cursorY + delta.y / SpanY);
-            if (x == cursorX && y == cursorY) return;
-            cursorX = x;
-            cursorY = y;
-            int px = Mathf.RoundToInt(x * 1920f), py = Mathf.RoundToInt(y * 1080f);
-            if (pixelX == px && pixelY == py) return;
-            long stamp = System.Diagnostics.Stopwatch.GetTimestamp();
-            if (previousMovement != 0 && stamp - previousMovement < System.Diagnostics.Stopwatch.Frequency / 5)
-                plugin.Admin.Sample("Odstep ruchu", previousMovement);
-            previousMovement = stamp;
-            pixelX = px;
-            pixelY = py;
-            cursor.Transform.Translate = new Translate(Length.Percent(x * 100), Length.Percent(y * 100));
+            if (snap && fpc != null) fpc.FpcModule.ServerOverrideRotation(new Vector2(0, yaw));
+            float x = Mathf.Clamp01(cursorX + delta.x / SpanX);
+            float y = Mathf.Clamp01(cursorY + delta.y / SpanY);
+            if (x != cursorX || y != cursorY)
+            {
+                long stamp = System.Diagnostics.Stopwatch.GetTimestamp();
+                if (previousMovement != 0 && stamp - previousMovement < System.Diagnostics.Stopwatch.Frequency / 5)
+                    plugin.Admin.Sample("Odstep ruchu", previousMovement);
+                previousMovement = stamp;
+                if (x != cursorX) cursor.Position.Left = Length.Percent(x * 100);
+                if (y != cursorY) cursor.Position.Top = Length.Percent(y * 100);
+                cursorX = x;
+                cursorY = y;
+            }
+            else if (!click) return;
             var hit = Hit();
             if (hit != focus)
             {
@@ -615,13 +646,12 @@ namespace zCore.Features
             if (b.State == state) return;
             b.State = state;
             bool flat = b.Kind == Kind.Flat, primary = b.Kind == Kind.Primary, on = state == 2;
-            Tone(b.Box, on && flat ? Hover : flat ? Clear : state == 1 ? Hover : Panel);
+            Tone(b.Box, on ? (flat ? Hover : ac) : flat ? Clear : state == 1 ? Hover : Panel);
             Edge(b.Box, on ? (flat ? Clear : ac) : state == 1 || primary ? ac : flat ? Clear : PanelLine);
             Ink(b.Label, on ? (flat ? White : Dark) : state == 1 || primary ? ac : flat ? Muted : White);
             if (b.Sub != null) Ink(b.Sub, on ? Dark : Muted);
             if (b.Index != null) Ink(b.Index, on ? Dark : Muted);
             if (b.Arrow != null) Ink(b.Arrow, on ? Dark : primary ? ac : Muted);
-            if (b.Fill != null) Width(b.Fill, on ? 100 : 0);
         }
 
         private void Refresh()
@@ -891,7 +921,6 @@ namespace zCore.Features
                 b.Box.Border.Width = kind == Kind.Primary ? 2f : 1f;
                 b.Box.Border.Radius = large ? 7f : 5f;
                 b.Box.Display.Overflow = Overflow.Hidden;
-                b.Fill = Fill(Abs(b.Box, 0, 0, 0, 100), accent);
             }
             if (large)
             {

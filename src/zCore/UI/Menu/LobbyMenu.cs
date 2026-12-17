@@ -36,8 +36,7 @@ namespace zCore.Features
 
         public void Register()
         {
-            // Registered before the canvases, so they flush the latest look in this LateUpdate.
-            StaticUnityMethods.OnLateUpdate += UpdatePointers;
+            StaticUnityMethods.OnUpdate += UpdatePointers;
             RoleAssigner.OnBeforePlayersSpawned += Release;
             Exiled.Events.Handlers.Player.TogglingNoClip += OnNoClip;
             Exiled.Events.Handlers.Player.Verified += OnVerified;
@@ -46,7 +45,7 @@ namespace zCore.Features
 
         public void Unregister()
         {
-            StaticUnityMethods.OnLateUpdate -= UpdatePointers;
+            StaticUnityMethods.OnUpdate -= UpdatePointers;
             RoleAssigner.OnBeforePlayersSpawned -= Release;
             Exiled.Events.Handlers.Player.TogglingNoClip -= OnNoClip;
             Exiled.Events.Handlers.Player.Verified -= OnVerified;
@@ -54,23 +53,27 @@ namespace zCore.Features
             CloseAll();
         }
 
-        private readonly List<Player> failedPointers = new();
+        private readonly List<KeyValuePair<Player, MenuView>> pointerFrame = new();
 
         private void UpdatePointers()
         {
             if (views.Count == 0) return;
             long stamp = System.Diagnostics.Stopwatch.GetTimestamp();
-            foreach (var pair in views)
+            foreach (var pair in views) pointerFrame.Add(pair);
+            foreach (var pair in pointerFrame)
             {
-                try { pair.Value.MoveCursor(); }
+                if (!views.TryGetValue(pair.Key, out var view) || view != pair.Value) continue;
+                try
+                {
+                    if (!view.UpdatePointer() && view.InRound) Close(pair.Key);
+                }
                 catch (Exception ex)
                 {
-                    failedPointers.Add(pair.Key);
+                    Forget(pair.Key);
                     Exiled.API.Features.Log.Error($"Kursor menu: {ex}");
                 }
             }
-            foreach (var player in failedPointers) Forget(player);
-            failedPointers.Clear();
+            pointerFrame.Clear();
             plugin.Admin.Sample("Kursor", stamp);
         }
 
@@ -219,7 +222,7 @@ namespace zCore.Features
             if (!Player.TryGet(hub, out var player) || !views.TryGetValue(player, out var view)) return;
             byte pressed = (byte)(state & ~view.Buttons);
             view.Buttons = state;
-            if ((pressed & Primary) != 0) view.Click();
+            if ((pressed & Primary) != 0) view.QueueClick();
             else if ((pressed & Secondary) != 0) view.Back();
         }
 
@@ -265,7 +268,7 @@ namespace zCore.Features
             if (views.TryGetValue(player, out var view))
             {
                 ev.IsAllowed = false;
-                if (!view.Click() && view.InRound) Close(player);
+                view.QueueClick();
                 return;
             }
             if (ev.IsAllowed) return;
