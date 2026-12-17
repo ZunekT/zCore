@@ -1,4 +1,4 @@
-using InventorySystem.Items;
+﻿using InventorySystem.Items;
 using System.Collections.Generic;
 using System.ComponentModel;
 using Exiled.API.Enums;
@@ -48,6 +48,27 @@ namespace zCore
         public int ResistanceCap { get; set; } = 20;
         public int RepeatKillPercent { get; set; } = 40;
         public int BackupDays { get; set; } = 7;
+        /// <summary>SteamID właścicieli (np. 76561198000000000@steam). Mają wszystko niezależnie od bazy rang.</summary>
+        public List<string> StaffOwners { get; set; } = new();
+        /// <summary>Katalog staff.yml. Puste = zCore. Wspólny katalog = te same rangi na kilku serwerach.</summary>
+        public string StaffDirectory { get; set; } = "";
+        public string StaffServerId { get; set; } = "main";
+        public List<string> StaffReasons { get; set; } = new() { "Cheaty", "Teamkill", "Obraza graczy", "Trolling", "Spam na mikrofonie", "Nick niezgodny z regulaminem", "Ucieczka od admina" };
+        public List<string> StaffRankReasons { get; set; } = new() { "Rekrutacja", "Zakup VIP", "Awans", "Okres probny" };
+        public List<string> StaffBroadcasts { get; set; } = new() { "Przerwa techniczna za 5 minut", "Zakaz teamkilli, kara to ban", "Event za chwile, zostancie na serwerze" };
+        public int StaffWarnKick { get; set; } = 3;
+        public int StaffTrialDays { get; set; } = 14;
+        public string StaffMaintenanceMessage { get; set; } = "Przerwa techniczna. Wroc za kilka minut.";
+        public List<string> ReportReasons { get; set; } = new() { "Cheaty", "Teamkill", "Obrazanie", "Trolling", "Bug abuse" };
+        /// <summary>Webhook Discord na zgłoszenia, gdy nikt z ekipy nie jest online. Puste = wyłączone.</summary>
+        public string ReportWebhook { get; set; } = "";
+        public string VipInfo { get; set; } = "Przedluzenie VIP: zapytaj administracje na Discordzie";
+        /// <summary>Jedna klasa specjalna na tylu graczy (min. 1 na rundę).</summary>
+        public int VipClassPerPlayers { get; set; } = 5;
+        public int VipXpPercent { get; set; } = 10;
+        public int VipJoinCooldownMinutes { get; set; } = 30;
+        /// <summary>Nazwa pokoju na minimapie od Patrona na ten sezon (opcjonalnie).</summary>
+        public string VipPatronRoom { get; set; } = "";
         public bool TabletEnabled { get; set; } = true;
         /// <summary>Menu lobby na DisplayKit (wymaga serwera z DisplayKit, obecnie gałąź public-beta).</summary>
         public bool MenuEnabled { get; set; } = true;

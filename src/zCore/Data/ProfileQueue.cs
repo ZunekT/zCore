@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
@@ -17,6 +17,9 @@ namespace zCore.Data
         private Task<PlayerProfile> writing;
         private PlayerProfile current;
         internal int PendingSaves => queued.Count + (writing == null ? 0 : 1);
+        /// <summary>Dla panelu DEV: kiedy ostatni zapis w tle się udał i ile się nie udało.</summary>
+        internal DateTime LastSave { get; private set; }
+        internal int SaveErrors { get; private set; }
 
         // Kolejka zawiera wyłącznie ID. Kopię tworzymy dopiero przy rozpoczęciu zapisu.
         internal void ScheduleSaves()
@@ -64,6 +67,7 @@ namespace zCore.Data
             catch (Exception e)
             {
                 p.IsDirty = true;
+                SaveErrors++;
                 Log.Error($"Zapis w tle nie powiódł się. Ponowię zapis profilu {p.UserId}: {e.Message}");
                 return;
             }
@@ -72,6 +76,7 @@ namespace zCore.Data
                 writing = null;
                 current = null;
             }
+            LastSave = DateTime.Now;
             if (!p.IsDirty)
             {
                 ranking[p.UserId] = new RankingEntry(written, config);

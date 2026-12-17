@@ -117,6 +117,7 @@ namespace zCore.Features
 
         public void Add(Player player, MissionStat stat, int amount = 1)
         {
+            if (Plugin.Instance?.Staff?.On("missions", player) == false) return;
             PlayerProfile profile = profiles.Get(player);
 
             if (profile == null)

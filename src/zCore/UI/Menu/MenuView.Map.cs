@@ -288,7 +288,7 @@ namespace zCore.Features
         /// <summary>Klawisz znacznika w menu: stawia znacznik na pokoju pod kursorem, a na tym samym pokoju go zdejmuje.</summary>
         public void ToggleMarker()
         {
-            if (!constructed || screen != Map || hovered == null || !Player.IsAlive) return;
+            if (!constructed || screen != Map || hovered == null || !Player.IsAlive || !plugin.Staff.On("gps", Player)) return;
             if (Minimap.Waypoint(Player) == hovered) Minimap.SetWaypoint(Player, null);
             else
             {

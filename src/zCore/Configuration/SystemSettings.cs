@@ -19,6 +19,7 @@ namespace zCore
 
         private static string Group(string key)
         {
+            if (key.StartsWith("Staff") || key.StartsWith("Vip") || key.StartsWith("Report")) return "staff";
             if (key.StartsWith("Incident")) return "incidents";
             if (key == "ApiRewardCap") return "api";
             if (key.StartsWith("Guild") || key.StartsWith("Honor")) return "social";
@@ -94,6 +95,15 @@ namespace zCore
             c.Products.RemoveAll(p => c.DisabledProducts.Contains(p.Id, StringComparer.OrdinalIgnoreCase) ||
                 (p.Type == ProductType.Mine && !c.MinesEnabled) ||
                 (p.Type == ProductType.HackingDevice && !c.HackingEnabled));
+        }
+
+        /// <summary>Live config z panelu DEV: zapisuje bieżące wartości całej grupy, do której należy właściwość.</summary>
+        internal static void SaveGroupOf(string root, Config c, string property)
+        {
+            string group = Group(property);
+            var fields = typeof(Config).GetProperties().Where(p => p.CanWrite && p.Name != "Debug" && p.Name != "IsEnabled" &&
+                p.Name != "ConsoleColors" && Group(p.Name) == group).ToDictionary(p => Naming.Apply(p.Name), p => p.GetValue(c));
+            AtomicFile.Write(Path.Combine(root, "systems", group + ".yml"), Writer.Serialize(fields));
         }
 
         // Aktualizujemy tylko dozwolony klucz główny. Pozostałe wartości i komentarze zostają bez zmian.

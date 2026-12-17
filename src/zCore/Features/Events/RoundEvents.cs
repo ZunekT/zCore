@@ -99,6 +99,7 @@ namespace zCore.Features
 
         public void Start(RoundEventType type)
         {
+            if (Plugin.Instance?.Staff?.On("events") == false) return;
             Stop();
             SetModifiers(type);
 

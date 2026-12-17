@@ -70,6 +70,24 @@ namespace zCore
             if (recent.Count > 30) recent.Dequeue();
         }
 
+        public sealed class Entry
+        {
+            public DateTime At;
+            public string Actor, Target, Type, Text;
+            public bool Ok;
+        }
+
+        /// <summary>Oś czasu akcji ekipy do panelu ADMIN (ostatnie 300, filtry po adminie, graczu i typie).</summary>
+        public readonly List<Entry> Timeline = new();
+
+        /// <summary>Akcja ekipy z celem i typem. Trafia też do admin.log, jak każda inna.</summary>
+        public void Audit(string actor, string target, string type, string text, bool success)
+        {
+            Timeline.Insert(0, new Entry { At = DateTime.Now, Actor = actor ?? "", Target = target ?? "", Type = type ?? "", Text = text ?? "", Ok = success });
+            if (Timeline.Count > 300) Timeline.RemoveAt(Timeline.Count - 1);
+            Audit(actor, $"[{type}] {target}: {text}", success);
+        }
+
         public void Audit(string actor, string operation, bool success)
         {
             string line = $"{DateTime.Now:MM-dd HH:mm} {(success ? "OK" : "BŁĄD")} {Ui.Safe(actor)} • {Ui.Safe(operation)}"

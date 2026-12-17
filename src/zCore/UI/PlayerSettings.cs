@@ -23,7 +23,7 @@ namespace zCore
 
         private const int ModeId = 741305, PositionId = 741306, ColorId = 741307, PartsId = 741308;
         private const int MenuKeyId = 741309, MarkerKeyId = 741310;
-        private const int ClickId = 741327, TextId = 741328;
+        private const int ClickId = 741327, TextId = 741328, PanelTextId = 741333;
         private const int TabletFirst = 741320, ProductId = 741330, BuyId = 741331;
         private static readonly string[] Actions = { "lewo", "prawo", "gora", "dol", "kup", "wstecz", "ulubione" };
         private static readonly string[] Palette = { "#66E4C3", "#8EC9FF", "#F8C96B", "#D1ABFF", "#FF9685" };
@@ -39,6 +39,8 @@ namespace zCore
         {
             1 => 100, 2 => 205, 3 => 955, _ => fallback
         };
+        /// <summary>Tekst z pola Panel ekipy (wlasny powod, notatka, ogloszenie, nazwa rangi).</summary>
+        public static string PanelText(Player p) => ServerSpecificSettingsSync.TryGetSettingOfUser(p.ReferenceHub, PanelTextId, out SSPlaintextSetting text) ? text.SyncInputText ?? "" : "";
         public static string Accent(Player p) => Palette[Math.Max(0, Math.Min(Palette.Length - 1, Choice(p, ColorId)))];
 
         public void Forget(Player p)
@@ -102,6 +104,9 @@ namespace zCore
                 list.Add(new SSPlaintextSetting(TextId, "Tablet • Tekst", "Najpierw wybierz Wpisz w tablecie",
                     Features.TabletKeyboard.Limit, hint: "Zatwierdź tekst w otwartym edytorze tabletu."));
             }
+            if (config.MenuEnabled)
+                list.Add(new SSPlaintextSetting(PanelTextId, "Panel ekipy: tekst", "Powod, notatka, ogloszenie", 120,
+                    hint: "Dla ekipy: wpisz tutaj wlasny powod kary, notatke, ogloszenie albo nazwe rangi, potem kliknij akcje w panelu."));
             if (config.ShopMenu && config.Products.Count > 0)
             {
                 list.Add(new SSGroupHeader(741329, "Sklep  /  ceny bazowe"));

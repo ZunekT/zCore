@@ -38,7 +38,7 @@ try
         Math.Abs(LobbyMenu.CursorAxis(ref yaw, 30, 50) - .8f) < 1e-4f, "menu cursor follows past edge, returns at once");
     yaw = 170;
     Check(Math.Abs(LobbyMenu.CursorAxis(ref yaw, -170, 50) - .9f) < 1e-4f, "menu cursor wraps at 180");
-    Check(Directory.GetFiles(Path.Combine(root, "systems"), "*.yml").Length == 29, "29 config files");
+    Check(Directory.GetFiles(Path.Combine(root, "systems"), "*.yml").Length == 30, "30 config files (staff included)");
     string economy = Path.Combine(root, "systems", "economy.yml");
     File.WriteAllText(economy, "reward_percent: 36\n");
     Load();
@@ -116,6 +116,28 @@ try
     PersistenceChecks.Run(Path.Combine(root, "persistence"), Check);
     TabletChecks.Run(Path.Combine(root, "tablet"), Check);
     ApiChecks.Run(Path.Combine(root, "api"), Check);
-    Console.WriteLine($"{passed} checks passed");
+    {
+    // Rangi: zakaz wygrywa z wildcardem, dziedziczenie bez pętli, zasady wagi i wygasanie.
+    Check(zCore.Staff.RankBook.Matches(new[] { "zcore.admin.*" }, "zcore.admin.ban") && zCore.Staff.RankBook.Matches(new[] { "zcore.admin.*" }, "zcore.admin") &&
+        !zCore.Staff.RankBook.Matches(new[] { "zcore.admin.*" }, "zcore.administrator") && !zCore.Staff.RankBook.Matches(new[] { "*", "-zcore.dev.*" }, "zcore.dev.tools") &&
+        zCore.Staff.RankBook.Matches(new[] { "*", "-zcore.dev.*" }, "zcore.vip.class"), "rank node wildcard and negation");
+    var book = new zCore.Staff.RankBook { Ranks = zCore.Staff.RankBook.Defaults() };
+    book.Find("vip").Inherits = "patron";
+    var day = new DateTime(2026, 1, 1);
+    book.Give("76561@steam", "Mod", book.Find("moderator"), TimeSpan.FromDays(2), "test", "", false, day);
+    book.Give("76562@steam", "Vip", book.Find("sponsor"), null, "test", "", false, day);
+    var mod = book.Resolve("76561@steam", day, Array.Empty<string>());
+    var vip = book.Resolve("76562@steam", day, Array.Empty<string>());
+    Check(mod.Weight == 40 && mod.Has(zCore.Staff.Nodes.Kick) && mod.Has(zCore.Staff.Nodes.Warn) && mod.Has(zCore.Staff.Nodes.VipClass) &&
+        !mod.Has(zCore.Staff.Nodes.BanPerm) && vip.Has(zCore.Staff.Nodes.Sponsor) && vip.Has(zCore.Staff.Nodes.VipCosmetic), "rank inheritance survives a loop");
+    Check(zCore.Staff.RankBook.CanTarget(mod, vip) && !zCore.Staff.RankBook.CanTarget(vip, mod) && !zCore.Staff.RankBook.CanAssign(mod, book.Find("moderator")) &&
+        zCore.Staff.RankBook.CanAssign(mod, book.Find("pomocnik")) && !book.CanGiveNode(mod, zCore.Staff.Nodes.BanPerm) &&
+        book.Resolve("owner@steam", day, new[] { "owner@steam" }).Has(zCore.Staff.Nodes.DevTools), "rank weight rules");
+    var (_, soon) = book.Sweep(day.AddDays(1.5));
+    var (gone, _) = book.Sweep(day.AddDays(3));
+    Check(soon.Count == 1 && soon[0].UserId == "76561@steam" && gone.Count == 1 && book.Resolve("76561@steam", day.AddDays(3), null).Weight == 0 &&
+        book.Grants.Count == 1, "timed rank warns then expires");
+}
+Console.WriteLine($"{passed} checks passed");
 }
 finally { Directory.Delete(root, true); }

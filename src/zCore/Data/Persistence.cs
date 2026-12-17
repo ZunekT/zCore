@@ -112,6 +112,30 @@ namespace zCore.Data
             catch (Exception e) { Log.Error($"Błąd kopii profili: {e.Message}"); }
         }
 
+        /// <summary>Backup z panelu DEV: osobny folder z godziną, nie kasowany przez rotację dni.</summary>
+        internal string BackupNow()
+        {
+            FinishWrite();
+            try
+            {
+                Recover();
+                string path = Path.Combine(Backups, DateTime.Now.ToString("yyyy-MM-dd_HHmmss", CultureInfo.InvariantCulture));
+                Directory.CreateDirectory(path);
+                foreach (var file in Directory.GetFiles(directory, "*.yml"))
+                    File.Copy(file, Path.Combine(path, Path.GetFileName(file)), true);
+                return path;
+            }
+            catch (Exception e)
+            {
+                Log.Error($"Backup z panelu: {e.Message}");
+                return null;
+            }
+        }
+
+        internal IEnumerable<string> BackupFolders() => Directory.Exists(Backups)
+            ? Directory.GetDirectories(Backups).Select(Path.GetFileName).OrderByDescending(x => x).Take(10)
+            : Enumerable.Empty<string>();
+
         public bool Restore(string[] args, out string response)
         {
             response = "zcore przywroc RRRR-MM-DD UserId tak • tylko offline. Obecny profil zostanie zachowany jako .bak.";

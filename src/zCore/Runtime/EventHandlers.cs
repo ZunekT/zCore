@@ -111,6 +111,8 @@ namespace zCore
             Timing.KillCoroutines(worldCoroutine);
         }
 
+        private double nextStaffSecond;
+
         private static bool IsRoundInProgress => Round.IsStarted && !Round.IsEnded;
 
         private void OnVerified(VerifiedEventArgs ev)
@@ -230,13 +232,13 @@ namespace zCore
 
         private void OnFlippingCoin(FlippingCoinEventArgs ev)
         {
-            if (ev.IsAllowed)
+            if (ev.IsAllowed && plugin.Staff.On("coins", ev.Player))
                 plugin.Coins.OnFlip(ev.Player, ev.Item);
         }
 
         private void OnElevator(InteractingElevatorEventArgs ev)
         {
-            if (ev.IsAllowed && plugin.Hacking.OnElevator(ev.Player, ev.Lift))
+            if (ev.IsAllowed && plugin.Staff.On("hacking", ev.Player) && plugin.Hacking.OnElevator(ev.Player, ev.Lift))
                 ev.IsAllowed = false;
         }
 
@@ -254,7 +256,7 @@ namespace zCore
 
         private void OnInteractingDoor(InteractingDoorEventArgs ev)
         {
-            if (!ev.CanInteract)
+            if (!ev.CanInteract || !plugin.Staff.On("hacking", ev.Player))
                 return;
 
             HackResult result = plugin.Hacking.OnDoor(ev.Player, ev.Door);
@@ -268,7 +270,7 @@ namespace zCore
 
         private void OnActivatingWarheadPanel(ActivatingWarheadPanelEventArgs ev)
         {
-            if (plugin.Hacking.OnWarheadPanel(ev.Player) == HackResult.Block)
+            if (plugin.Staff.On("hacking", ev.Player) && plugin.Hacking.OnWarheadPanel(ev.Player) == HackResult.Block)
                 ev.IsAllowed = false;
         }
 
@@ -409,7 +411,7 @@ namespace zCore
             int baseXp = isScp ? plugin.Config.XpPerScpKill : plugin.Config.XpPerKill;
             int xp = plugin.Report.Kill(killer, victim?.UserId, baseXp);
             plugin.Levels.GiveXp(ev.Attacker, xp, isScp ? "zabicie SCP" : "zabójstwo");
-            if (xp > 0)
+            if (xp > 0 && plugin.Staff.On("streaks", ev.Attacker))
                 plugin.Streaks.OnKill(ev.Attacker, killer, ev.Player, victimStreak);
             var score = plugin.Report.Get(killer.UserId);
             score.Best = Math.Max(score.Best, plugin.Streaks.Get(killer.UserId));
@@ -451,6 +453,7 @@ namespace zCore
 
         private void OnRoundEnded(RoundEndedEventArgs ev)
         {
+            plugin.Dev.RoundEnded();
             long roundStamp = Stopwatch.GetTimestamp();
             ResetWorld();
             foreach (Player player in Player.List.Where(p => plugin.Activity.HasPlayed(p.UserId)).ToList())
@@ -542,6 +545,9 @@ namespace zCore
             plugin.Menu.CloseAll();
             Minimap.Reset();
             Overlay.ResetRound();
+            plugin.Moderation.ResetRound();
+            plugin.Vip.ResetRound();
+            plugin.Staff.EndAll();
             StartTicking();
         }
 
@@ -574,6 +580,9 @@ namespace zCore
                     long hudStamp = Stopwatch.GetTimestamp();
                     plugin.Hud.Tick(now);
                     Overlay.Tick(now);
+                    plugin.Staff.Tick();
+                    plugin.Dev.Tick(now);
+                    if (now >= nextStaffSecond) { nextStaffSecond = now + 1; plugin.Vip.Tick(now); }
                     plugin.Admin.Sample("HUD", hudStamp);
                     long saveStamp = Stopwatch.GetTimestamp();
                     plugin.Profiles.Pump();

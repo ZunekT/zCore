@@ -19,13 +19,18 @@ namespace zCore.Commands
 
         public string Command => "zcore";
 
-        public string[] Aliases => new string[0];
+        public string[] Aliases => new[] { "zc" };
 
         public string Description => "Zarządzanie zCoinami, XP i eventami zCore.";
 
         public bool Execute(ArraySegment<string> arguments, ICommandSender sender, out string response)
         {
-            if (!sender.CheckPermission(Permission))
+            string first = arguments.FirstOrDefault()?.ToLowerInvariant();
+            // perms reset ma działać, nawet gdy nikt nie ma już rangi: z konsoli serwera nie sprawdzamy uprawnień.
+            if (Plugin.Instance != null && (first == "ranga" || first == "perms") && zCore.Staff.StaffSystem.Allows(sender, zCore.Staff.Nodes.RankGive))
+                return Ranks(Plugin.Instance, arguments, sender, out response);
+
+            if (!zCore.Staff.StaffSystem.Allows(sender, Permission))
             {
                 response = $"Brak uprawnienia: {Permission}";
                 return false;
@@ -49,6 +54,72 @@ namespace zCore.Commands
                 response = Ui.StripTags(response);
 
             return success;
+        }
+
+        /// <summary>
+        /// Rangi bez panelu: pierwszy właściciel z konsoli i ratunek, gdy ktoś zabierze sobie dostęp.
+        /// zc ranga daj [SteamID] [ranga] [dni|stala] [nick] / zabierz [SteamID] [ranga] / lista; zc perms reset [SteamID] tylko z konsoli serwera.
+        /// </summary>
+        private static bool Ranks(Plugin plugin, ArraySegment<string> arguments, ICommandSender sender, out string response)
+        {
+            var staff = plugin.Staff;
+            string[] a = arguments.ToArray();
+            bool console = !(sender is RemoteAdmin.PlayerCommandSender);
+            Player actor = Player.Get(sender);
+            var access = console ? null : staff.Of(actor);
+            string actorName = actor?.Nickname ?? "KONSOLA";
+
+            if (a[0].Equals("perms", StringComparison.OrdinalIgnoreCase))
+            {
+                if (!console) { response = "perms reset działa tylko z konsoli serwera."; return false; }
+                if (a.Length < 3 || !a[1].Equals("reset", StringComparison.OrdinalIgnoreCase)) { response = "zc perms reset [SteamID]"; return false; }
+                staff.Book.Reset(a[2]);
+                staff.Changed(a[2]);
+                plugin.Admin.Audit(actorName, a[2], "uprawnienia", "reset", true);
+                response = $"Zdjęto wszystkie rangi z {a[2]}.";
+                return true;
+            }
+
+            string action = a.Length > 1 ? a[1].ToLowerInvariant() : "lista";
+            if (action == "lista")
+            {
+                response = string.Join("\n", staff.Book.Ranks.OrderByDescending(r => r.Weight).Select(r =>
+                    $"{r.Id} ({r.Name}, waga {r.Weight}): " + string.Join(", ", staff.Book.Grants.Where(g => g.RankId == r.Id).Select(g => g.Nick))));
+                return true;
+            }
+            if (a.Length < 4) { response = "zc ranga daj [SteamID] [ranga] [dni|stala] [nick] / zabierz [SteamID] [ranga] / lista"; return false; }
+
+            var rank = staff.Book.Find(a[3]);
+            if (rank == null) { response = "Nie ma rangi " + a[3]; return false; }
+            if (!console && !zCore.Staff.RankBook.CanAssign(access, rank))
+            {
+                response = "Możesz nadawać i zabierać tylko rangi niższe od swojej.";
+                return false;
+            }
+
+            string userId = a[2];
+            if (action == "zabierz")
+            {
+                bool removed = staff.Book.Revoke(userId, rank.Id);
+                staff.Changed(userId);
+                plugin.Admin.Audit(actorName, userId, "ranga", "zabrano " + rank.Name, removed);
+                response = removed ? "Ranga zabrana." : "Ten gracz nie miał tej rangi.";
+                return removed;
+            }
+            if (action != "daj") { response = "zc ranga daj / zabierz / lista"; return false; }
+
+            TimeSpan? length = null;
+            if (a.Length > 4 && !a[4].Equals("stala", StringComparison.OrdinalIgnoreCase))
+            {
+                if (!int.TryParse(a[4], out int days) || days <= 0) { response = "Czas to liczba dni albo stala."; return false; }
+                length = TimeSpan.FromDays(days);
+            }
+            string nick = a.Length > 5 ? string.Join(" ", a.Skip(5)) : Player.Get(userId)?.Nickname ?? userId;
+            staff.Book.Give(userId, nick, rank, length, actorName, "komenda", false, DateTime.UtcNow);
+            staff.Changed(userId);
+            plugin.Admin.Audit(actorName, nick, "ranga", $"nadano {rank.Name} ({(length == null ? "stala" : length.Value.TotalDays + " d")})", true);
+            response = $"{nick} ma teraz rangę {rank.Name}.";
+            return true;
         }
 
         internal static bool Run(Plugin plugin, ArraySegment<string> arguments, Player self, string adminName, out string response)

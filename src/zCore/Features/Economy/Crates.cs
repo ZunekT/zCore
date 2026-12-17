@@ -64,6 +64,7 @@ namespace zCore.Features
 
         public bool TryOpen(Player player, PlayerProfile profile, out string response)
         {
+            if (Plugin.Instance?.Staff?.On("crates", player) == false) { response = "Skrzynki są chwilowo wyłączone."; return false; }
             if (!CanOpen(player, profile, out response))
                 return false;
 

@@ -58,6 +58,7 @@ namespace zCore.Features
 
         public bool TryBuy(PlayerProfile profile, int count, out string error)
         {
+            if (Plugin.Instance?.Staff?.On("lottery") == false) { error = "Loteria jest chwilowo wyłączona."; return false; }
             int owned = GetTickets(profile.UserId);
             long price = (long)count * config.LotteryTicketPrice;
             error = null;

@@ -59,6 +59,7 @@ namespace zCore.Features
         /// <summary>.menu: otwiera albo chowa menu w lobby, a w trakcie rundy menu z minimapą.</summary>
         public bool Toggle(Player player, out string response)
         {
+            if (Plugin.Instance?.Staff?.On("menu", player) == false) { response = "Menu jest chwilowo wyłączone."; return false; }
             if (!Round.IsLobby) return ToggleGame(player, out response);
             if (IsOpen(player))
             {
@@ -74,6 +75,7 @@ namespace zCore.Features
         /// <summary>Klawisz menu w rundzie (minimapa, profil, misje, ranking).</summary>
         public bool ToggleGame(Player player, out string response)
         {
+            if (Plugin.Instance?.Staff?.On("menu", player) == false) { response = "Menu jest chwilowo wyłączone."; return false; }
             if (Round.IsLobby) return Toggle(player, out response);
             if (IsOpen(player))
             {
@@ -132,6 +134,8 @@ namespace zCore.Features
             rankings.Clear();
             longestWait = 0;
         }
+
+        public void ClearRankings() => rankings.Clear();
 
         public void Forget(Player player)
         {

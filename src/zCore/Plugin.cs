@@ -71,6 +71,11 @@ namespace zCore
         public Hud Hud { get; private set; }
 
         public LobbyMenu Menu { get; private set; }
+        public global::zCore.Staff.StaffSystem Staff { get; private set; }
+        public global::zCore.Staff.Moderation Moderation { get; private set; }
+        public global::zCore.Staff.Reports Reports { get; private set; }
+        public global::zCore.Staff.DevTools Dev { get; private set; }
+        public global::zCore.Staff.VipSystem Vip { get; private set; }
         private HarmonyLib.Harmony harmony;
 
         public SpeedBoost Speed { get; private set; }
@@ -133,7 +138,7 @@ namespace zCore
             Menu = new LobbyMenu(this);
 
             Levels.Earned += Pass.OnXpEarned;
-            Levels.GetXpBonus = profile => Skills.GetBonus(profile, SkillEffect.Xp);
+            Levels.GetXpBonus = profile => Skills.GetBonus(profile, SkillEffect.Xp) + (Vip?.XpBonus(profile.UserId) ?? 0);
             Coins.IsDouble = () => RoundEvents.Current == RoundEventType.DoubleCoin;
 
             Coins.Anomaly = () => Incidents.Current == Incident.Anomaly;
@@ -145,6 +150,11 @@ namespace zCore
             Support.DoubleRewards = () => Incidents.Current == Incident.GoldenHour;
             Ultimates.TimeShift = () => Incidents.Current == Incident.TimeShift;
             Admin = new Administration(directory);
+            Staff = new global::zCore.Staff.StaffSystem(this, directory);
+            Moderation = new global::zCore.Staff.Moderation(this);
+            Reports = new global::zCore.Staff.Reports(this);
+            Dev = new global::zCore.Staff.DevTools(this);
+            Vip = new global::zCore.Staff.VipSystem(this);
             Economy = new EconomyReport(directory, Profiles, Wallet);
             Lottery.TaxPaid += Economy.Fee;
             Shop.Purchased += Economy.Purchase;
@@ -156,6 +166,10 @@ namespace zCore
 
             settings = new PlayerSettings(Config, Hacking.OnConfirmKeyPressed, Hacking.OnHackKeyPressed, Ultimates.OnKeyPressed);
             settings.Register();
+            Staff.Register();
+            Moderation.Register();
+            Dev.Register();
+            Vip.Register();
 
             if (Config.MenuEnabled)
             {
@@ -173,6 +187,10 @@ namespace zCore
         {
             handlers?.Unregister();
             settings?.Unregister();
+            Vip?.Unregister();
+            Dev?.Unregister();
+            Moderation?.Unregister();
+            Staff?.Unregister();
             Menu?.Unregister();
             Minimap.Unregister();
             harmony?.UnpatchAll(harmony.Id);

@@ -23,14 +23,15 @@ namespace zCore.Features
     internal sealed partial class MenuView
     {
         public const float SpanX = 50f, SpanY = 30f;
-        private const int Home = -1, Play = 0, Profile = 1, MissionTab = 2, Queue = 3, Ranking = 4, Map = 5, Settings = 6;
+        private const int Home = -1, Play = 0, Profile = 1, MissionTab = 2, Queue = 3, Ranking = 4, Map = 5, Settings = 6, AdminTab = 7, DevTab = 8, VipTab = 9;
         private const float LogoSize = 150f, SlashStep = 30f, SlashWidth = 17f, LogoGap = 30f;
-        private static readonly string[] TabNames = { "GRAJ", "PROFIL", "MISJE", "KOLEJKA", "RANKING", "MINIMAPA", "USTAWIENIA" };
-        private static readonly string[] TabHints = { "LOBBY  ·  GOTOWOŚĆ  ·  START", "STATYSTYKI", "DZIENNE / TYGODNIOWE", "KTO CZEKA", "NAJLEPSI", "", "TIERY  ·  MINIMAPA" };
+        private static readonly string[] TabNames = { "GRAJ", "PROFIL", "MISJE", "KOLEJKA", "RANKING", "MINIMAPA", "USTAWIENIA", "ADMIN", "DEV", "VIP" };
+        private static readonly string[] TabHints = { "LOBBY  ·  GOTOWOŚĆ  ·  START", "STATYSTYKI", "DZIENNE / TYGODNIOWE", "KTO CZEKA", "NAJLEPSI", "", "TIERY  ·  MINIMAPA", "PANEL EKIPY", "SERWER", "KLASY  ·  WYGLAD" };
         private static readonly string[][] Options =
         {
             Array.Empty<string>(), Array.Empty<string>(), new[] { "DZIENNE", "TYGODNIOWE" }, Array.Empty<string>(),
-            new[] { "POZIOM", "ZCOINY", "ZABÓJSTWA", "SEZON" }, Array.Empty<string>(), Array.Empty<string>()
+            new[] { "POZIOM", "ZCOINY", "ZABÓJSTWA", "SEZON" }, Array.Empty<string>(), Array.Empty<string>(),
+            Array.Empty<string>(), Array.Empty<string>(), Array.Empty<string>()
         };
 
         private static readonly Color Background = Hex("#060b10"), Panel = Hex("#0f1b24", .94f), PanelLine = Hex("#203240"),
@@ -48,6 +49,10 @@ namespace zCore.Features
             public Action Run;
             public int State = -1;
             public int Target = int.MinValue;
+            /// <summary>Kolor akcentu przycisku (panele mają własne). Przezroczysty = akcent menu.</summary>
+            public Color Accent;
+            /// <summary>Schowany przycisk nie łapie kursora ani strzałek.</summary>
+            public bool Hidden;
         }
 
         private sealed class Rows
@@ -76,7 +81,7 @@ namespace zCore.Features
         private readonly LobbyMenu menu;
         public readonly Player Player;
         private readonly DisplayCanvas canvas;
-        private readonly Color accent;
+        private Color accent;
 
         private readonly Dictionary<object, string> texts = new();
         private readonly Dictionary<object, Color> colors = new();
@@ -111,9 +116,14 @@ namespace zCore.Features
             this.menu = menu;
             Player = player;
             InRound = inRound;
-            screens = inRound ? new[] { Map, Profile, MissionTab, Ranking, Settings } : new[] { Play, Profile, MissionTab, Queue, Ranking, Settings };
+            var staffAccess = plugin.Staff.Of(player);
+            var panels = new List<int>();
+            if (staffAccess.Has(zCore.Staff.Nodes.Panel)) panels.Add(AdminTab);
+            if (staffAccess.Has(zCore.Staff.Nodes.Dev)) panels.Add(DevTab);
+            panels.Add(VipTab);
+            screens = (inRound ? new[] { plugin.Staff.On("minimap", player) ? Map : Home, Profile, MissionTab, Ranking, Settings } : new[] { Play, Profile, MissionTab, Queue, Ranking, Settings }).Where(s => s != Home).Concat(panels).ToArray();
             screen = inRound ? Map : Home;
-            accent = ColorUtility.TryParseHtmlString(PlayerSettings.Accent(player), out var c) ? c : new Color(.4f, .89f, .76f);
+            accent = ColorUtility.TryParseHtmlString(plugin.Vip.Accent(player) ?? PlayerSettings.Accent(player), out var c) ? c : new Color(.4f, .89f, .76f);
             string brandTitle = plugin.Config.MenuTitle;
 
             canvas = DisplayCanvas.Create();
@@ -269,6 +279,7 @@ namespace zCore.Features
             hide = Button(playGroup, 74.9f, 78.4f, 21.1f, 8.8f, "UKRYJ MENU", null, () => menu.Close(Player), 22, Kind.Card);
             BuildMap();
             BuildSettings();
+            BuildStaff();
 
             // Kursor: warstwa na cały ekran, przesuwana transformacją, więc klient nie przelicza układu przy każdym ruchu.
             cursor = Abs(root, 0, 0, 100, 100);
@@ -287,6 +298,7 @@ namespace zCore.Features
 
         public void Destroy()
         {
+            DetachStaff();
             canvas.Destroy();
             gps?.Destroy();
         }
@@ -298,6 +310,7 @@ namespace zCore.Features
             Tick(delta);
             MoveCursor();
             if (screen == Map) MapFrame();
+            StaffFrame();
             if (slow) Refresh();
         }
 
@@ -327,8 +340,10 @@ namespace zCore.Features
         public void Move(int direction)
         {
             if (!constructed || active.Count == 0) return;
-            int index = focus == null ? 0 : (active.IndexOf(focus) + direction + active.Count) % active.Count;
-            focus = active[index];
+            var usable = active.Where(b => !b.Hidden).ToList();
+            if (usable.Count == 0) return;
+            int index = focus == null ? 0 : (usable.IndexOf(focus) + direction + usable.Count) % usable.Count;
+            focus = usable[index];
             Paint();
         }
 
@@ -376,8 +391,9 @@ namespace zCore.Features
         {
             constructed = true;
             clock = 0;
-            if (InRound)
+            if (InRound || plugin.Vip.SkipsIntro(Player) || !plugin.Staff.On("intro", Player))
             {
+                if (!InRound) { foreach (var s in slashes) ScaleY(s, 1); Slide(1); Word(1); Display(homeGroup, 1); }
                 FadeIn();
                 return;
             }
@@ -427,7 +443,7 @@ namespace zCore.Features
         {
             var point = new Vector2(cursorX * 100, cursorY * 100);
             foreach (var b in active)
-                if (b.Area.Contains(point)) return b;
+                if (!b.Hidden && b.Area.Contains(point)) return b;
             return null;
         }
 
@@ -452,10 +468,11 @@ namespace zCore.Features
             Show(logo, screen == Home);
             Show(tabGroup, screen != Home);
             Show(playGroup, screen == Play);
-            Show(cardGroup, screen != Home && screen != Map && screen != Settings);
-            Show(sideGroup, screen != Home && screen != Map && screen != Settings);
+            Show(cardGroup, screen is not (Home or Map or Settings or AdminTab or DevTab or VipTab));
+            Show(sideGroup, screen is not (Home or Map or Settings or AdminTab or DevTab or VipTab));
             Show(mapGroup, screen == Map);
             Show(settingsGroup, screen == Settings);
+            ShowStaff();
             if (screen == Settings) IntroSettings();
             Set(title, screen == Home ? "" : TabNames[screen]);
             Set(crumb, screen == Home ? "MENU GŁÓWNE" : TabNames[screen]);
@@ -489,6 +506,7 @@ namespace zCore.Features
                 if (screen == Play) { active.Add(ready); active.Add(hide); }
                 if (screen == Map) active.AddRange(zoneButtons.Where((_, i) => ZoneOpen(i)));
                 if (screen == Settings) AddToggles();
+                AddStaffButtons();
             }
             focus = active.Contains(focus) ? focus : screen == Home ? homeButtons[0] : null;
             Paint();
@@ -499,15 +517,16 @@ namespace zCore.Features
         {
             foreach (var b in active)
             {
-                int state = b == focus ? 2 : b.Target == screen || (screen >= 0 && Options[screen].Length > 0 && b == options[option]) || IsShownZone(b) || IsToggleOn(b) ? 1 : 0;
+                var ac = b.Accent.a > 0 ? b.Accent : accent;
+                int state = b == focus ? 2 : b.Target == screen || (screen >= 0 && Options[screen].Length > 0 && b == options[option]) || IsShownZone(b) || IsToggleOn(b) || IsStaffOn(b) ? 1 : 0;
                 if (b.State == state) continue;
                 b.State = state;
                 bool flat = b.Kind == Kind.Flat, primary = b.Kind == Kind.Primary, on = state == 2;
                 Tone(b.Box, on && flat ? Hover : flat ? Clear : Panel);
-                Edge(b.Box, on ? (flat ? Clear : accent) : state == 1 || primary ? accent : flat ? Clear : PanelLine);
-                Ink(b.Label, on ? (flat ? White : Dark) : state == 1 || primary ? accent : flat ? Muted : White);
+                Edge(b.Box, on ? (flat ? Clear : ac) : state == 1 || primary ? ac : flat ? Clear : PanelLine);
+                Ink(b.Label, on ? (flat ? White : Dark) : state == 1 || primary ? ac : flat ? Muted : White);
                 foreach (var t in new[] { b.Sub, b.Index, b.Arrow })
-                    if (t != null) Ink(t, on ? Dark : t == b.Arrow && primary ? accent : Muted);
+                    if (t != null) Ink(t, on ? Dark : t == b.Arrow && primary ? ac : Muted);
                 if (b.Fill != null)
                 {
                     tweens.RemoveAll(t => t.Key == b.Fill);
@@ -562,6 +581,11 @@ namespace zCore.Features
             if (screen == Settings)
             {
                 RefreshSettings(profile);
+                return;
+            }
+            if (screen is AdminTab or DevTab or VipTab)
+            {
+                RefreshStaff(profile);
                 return;
             }
             if (screen == Home)
@@ -763,7 +787,7 @@ namespace zCore.Features
 
         private Btn Button(DisplayElement parent, float x, float y, float w, float h, string label, string hint, Action run, float size, Kind kind, string index = null)
         {
-            var b = new Btn { Area = new Rect(x, y, w, h), Box = Abs(parent, x, y, w, h), Run = run, Kind = kind };
+            var b = new Btn { Area = new Rect(x, y, w, h), Box = Abs(parent, x, y, w, h), Run = run, Kind = kind, Accent = accent };
             bool large = kind is Kind.Card or Kind.Primary;
             if (kind == Kind.Flat)
             {

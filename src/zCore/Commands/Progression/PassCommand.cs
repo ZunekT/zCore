@@ -22,6 +22,7 @@ namespace zCore.Commands
 
         protected override bool Run(Plugin plugin, Player player, PlayerProfile profile, ArraySegment<string> arguments, out string response)
         {
+            if (!plugin.Staff.On("pass", player)) { response = "Battle pass jest chwilowo wyłączony."; return false; }
             if (!plugin.Config.PassEnabled)
             {
                 response = "Battle pass jest wyłączony.";
