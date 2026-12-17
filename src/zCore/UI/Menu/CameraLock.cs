@@ -2,16 +2,14 @@ using UnityEngine;
 
 namespace zCore.Features
 {
-    /// <summary>
-    /// Kursor menu z ruchu myszy przy zablokowanej kamerze. Serwer liczy przyrost kąta między odczytami i co kilka stopni
-    /// cofa kamerę do punktu startu. Odczyty sprzed dotarcia obrotu do klienta liczą się zwykłym przyrostem, a pierwszy
-    /// odczyt bliższy punktowi startu niż poprzedniemu kątowi oznacza, że klient już obrócił kamerę.
-    /// </summary>
+    // Do not feed rotation corrections back into the pointer during a sweep.
     public sealed class CameraLock
     {
         public const float SnapAngle = 4f;
         private float lastYaw = float.NaN, lastPitch;
-        private double snapAt = -1;
+        private double snapAt = -1, lastMotion;
+        public bool Active => !float.IsNaN(lastYaw);
+        public float OriginalPitch { get; private set; }
 
         public float AnchorYaw { get; private set; }
 
@@ -27,9 +25,10 @@ namespace zCore.Features
             if (float.IsNaN(lastYaw))
             {
                 AnchorYaw = lastYaw = yaw;
-                lastPitch = pitch;
+                OriginalPitch = lastPitch = pitch;
+                lastMotion = now;
                 snapAt = -1;
-                if (Mathf.Abs(pitch) > SnapAngle) { snap = true; snapAt = now; }
+                if (Mathf.Abs(pitch) > 68f) { snap = true; snapAt = now; }
                 return Vector2.zero;
             }
 
@@ -40,9 +39,11 @@ namespace zCore.Features
                 if (Mathf.Abs(ax) + Mathf.Abs(ay) < Mathf.Abs(dx) + Mathf.Abs(dy)) { dx = ax; dy = ay; snapAt = -1; }
                 else if (now - snapAt > 1) snapAt = -1;
             }
+            if (Mathf.Abs(dx) + Mathf.Abs(dy) > .005f) lastMotion = now;
             lastYaw = yaw;
             lastPitch = pitch;
-            if (snapAt < 0 && (Mathf.Abs(Mathf.DeltaAngle(AnchorYaw, yaw)) > SnapAngle || Mathf.Abs(pitch - AnchorPitch) > SnapAngle))
+            bool drift = Mathf.Abs(Mathf.DeltaAngle(AnchorYaw, yaw)) > SnapAngle || Mathf.Abs(pitch) > SnapAngle;
+            if (snapAt < 0 && (Mathf.Abs(pitch) > 72f || drift && now - lastMotion >= .18))
             {
                 snap = true;
                 snapAt = now;

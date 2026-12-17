@@ -24,7 +24,7 @@ namespace zCore.Features
         private const float Smooth = 18f;
         private const int LabelPool = 24, PinPool = 16, ItemPool = 40, ListRows = 10, ProgressSegments = 20;
         private const float Memory = .34f;
-        private static readonly Color Ground = Hex("#091426"), Floor = Hex("#233D58"), FloorLit = Hex("#38688C"), TagBack = Hex("#050b10", .9f),
+        private static readonly Color Ground = Hex("#081016"), Floor = Hex("#203440"), FloorLit = Hex("#35576d"), TagBack = Hex("#050b10", .9f),
             Enemy = Hex("#ff4848"), Ally = Hex("#f4f7f9"), Strip = Hex("#050b10", .82f);
 
         private sealed class Pin

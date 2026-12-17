@@ -49,7 +49,7 @@ namespace zCore.Features
             gps.Flex.Grow = 1f;
             gps.Background.Color = Clear;
 
-            gpsFrame = Fill(Px(gps, GpsX, GpsY, GpsW, GpsH), Hex("#0A172B", .96f), 1, Alpha(accent, .45f), 10);
+            gpsFrame = Fill(Px(gps, GpsX, GpsY, GpsW, GpsH), Hex("#081016", .96f), 1, Alpha(accent, .45f), 10);
             gpsFrame.Display.Overflow = Overflow.Hidden;
             gpsWorld = Px(gpsFrame, GpsCenter.x, GpsCenter.y, 0, 0);
             gpsPlan = Px(gpsWorld, 0, 0, 0, 0);

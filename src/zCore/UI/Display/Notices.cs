@@ -85,7 +85,7 @@ namespace zCore.Display
             announcement = Dk.Box(center.E);
             announcement.Raw.Size.Width = 590;
             announcement.Raw.Align.AlignItems = Align.Center;
-            announcement.Raw.Background.Color = Dk.Hex("#122B47", .9f);
+            announcement.Raw.Background.Color = Dk.Hex("#0A1016", .9f);
             Dk.Border(announcement.Raw, 1, Dk.Fade(Dk.Gold, .35f), 12);
             Dk.Padding(announcement.Raw, 14, 28);
             announceLine = Dk.Box(announcement.E);
@@ -155,9 +155,9 @@ namespace zCore.Display
             public Toast(DisplayElement parent)
             {
                 Root = Dk.Box(parent, true);
-                Root.Raw.Size.Width = 362;
+                Root.Raw.Size.Width = 380;
                 Root.Raw.Align.AlignItems = Align.Center;
-                Root.Raw.Background.Color = Dk.Hex("#0D1D35", .97f);
+                Root.Raw.Background.Color = Dk.Hex("#0A121A", .97f);
                 Dk.Border(Root.Raw, 1, Dk.Fade(Dk.Line, .9f), 10);
                 Dk.Padding(Root.Raw, 13, 16);
                 Root.Raw.Spacing.MarginBottom = 8;
@@ -165,7 +165,7 @@ namespace zCore.Display
                 Icon = Dk.Box(Root.E);
                 Dk.Size(Icon.Raw, 36, 36);
                 Icon.Raw.Border.Width = 1;
-                Icon.Raw.Border.Radius = 10;
+                Icon.Raw.Border.Radius = 18;
                 Icon.Raw.Align.AlignItems = Align.Center;
                 Icon.Raw.Align.JustifyContent = Justify.Center;
                 Glyph = Dk.Label(Icon.E, "", FontType.RobotoBold, 18, Color.white, TextAnchor.MiddleCenter);
@@ -174,7 +174,7 @@ namespace zCore.Display
                 content.Raw.Flex.Grow = 1;
                 content.Raw.Flex.Shrink = 1;
                 content.Raw.Spacing.MarginLeft = 12;
-                Title = Dk.Label(content.E, "", FontType.RobotoBold, 15, Color.white);
+                Title = Dk.Label(content.E, "", FontType.RobotoMonoBold, 13, Color.white);
                 Title.Raw.Text.LetterSpacing = 1f;
                 Body = Dk.Label(content.E, "", FontType.RobotoRegular, 14, Dk.Text);
                 Body.Raw.Text.Wrap = WhiteSpace.Normal;
@@ -224,7 +224,7 @@ namespace zCore.Display
             {
                 Root = Dk.Box(parent, true);
                 Root.Raw.Align.AlignItems = Align.Center;
-                Root.Raw.Background.Color = Dk.Hex("#0B1A32", .94f);
+                Root.Raw.Background.Color = Dk.Hex("#0A121A", .94f);
                 Dk.Border(Root.Raw, 1, Dk.Fade(Dk.Line, .7f), 12);
                 Dk.Padding(Root.Raw, 6, 12);
                 Root.Raw.Spacing.MarginBottom = 5;

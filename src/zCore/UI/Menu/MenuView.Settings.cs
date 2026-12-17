@@ -45,7 +45,7 @@ namespace zCore.Features
             settingsGroup = NewLayer(505);
 
             Caption(Abs(settingsGroup, 4, 13.2f, 46, 3.2f), 80).Content = "ZASIEG I DOSTEP";
-            var card = Fill(Abs(settingsGroup, 4, 17.6f, 46, 15.4f), Hex("#113652"), 1, Hex("#305F7A"), 14);
+            var card = Fill(Abs(settingsGroup, 4, 17.6f, 46, 15.4f), Panel, 1, PanelLine, 7);
             Fill(Abs(card, 0, 0, 30, 0), accent).Size.Height = 3f;
             card.Flex.Direction = FlexDirection.Column;
             card.Align.JustifyContent = Justify.Center;

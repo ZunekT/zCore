@@ -15,7 +15,7 @@ namespace zCore
 
         internal sealed class Samples
         {
-            private readonly double[] values = new double[600];
+            private readonly double[] values = new double[600], sorted = new double[600];
             private int count, index;
             private long refresh;
             private string display;
@@ -32,7 +32,8 @@ namespace zCore
                 if (display != null && now < refresh) return display;
                 refresh = now + Stopwatch.Frequency;
                 if (count == 0) return "Brak próbek";
-                var sorted = values.Take(count).OrderBy(x => x).ToArray();
+                Array.Copy(values, sorted, count);
+                Array.Sort(sorted, 0, count);
                 double Percentile(double ratio) => sorted[(int)Math.Ceiling(count * ratio) - 1];
                 return display = $"P95 {Percentile(.95):0.00}  P99 {Percentile(.99):0.00}  max {sorted[count - 1]:0.00}";
             }

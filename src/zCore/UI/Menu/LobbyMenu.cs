@@ -36,6 +36,8 @@ namespace zCore.Features
 
         public void Register()
         {
+            // Registered before the canvases, so they flush the latest look in this LateUpdate.
+            StaticUnityMethods.OnLateUpdate += UpdatePointers;
             RoleAssigner.OnBeforePlayersSpawned += Release;
             Exiled.Events.Handlers.Player.TogglingNoClip += OnNoClip;
             Exiled.Events.Handlers.Player.Verified += OnVerified;
@@ -44,11 +46,32 @@ namespace zCore.Features
 
         public void Unregister()
         {
+            StaticUnityMethods.OnLateUpdate -= UpdatePointers;
             RoleAssigner.OnBeforePlayersSpawned -= Release;
             Exiled.Events.Handlers.Player.TogglingNoClip -= OnNoClip;
             Exiled.Events.Handlers.Player.Verified -= OnVerified;
             Exiled.Events.Handlers.Player.DroppingItem -= OnDropping;
             CloseAll();
+        }
+
+        private readonly List<Player> failedPointers = new();
+
+        private void UpdatePointers()
+        {
+            if (views.Count == 0) return;
+            long stamp = System.Diagnostics.Stopwatch.GetTimestamp();
+            foreach (var pair in views)
+            {
+                try { pair.Value.MoveCursor(); }
+                catch (Exception ex)
+                {
+                    failedPointers.Add(pair.Key);
+                    Exiled.API.Features.Log.Error($"Kursor menu: {ex}");
+                }
+            }
+            foreach (var player in failedPointers) Forget(player);
+            failedPointers.Clear();
+            plugin.Admin.Sample("Kursor", stamp);
         }
 
         public bool IsOpen(Player player) => player != null && views.ContainsKey(player);

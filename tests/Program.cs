@@ -38,9 +38,14 @@ try
     bool snap;
     Check(look.Step(10, 0, 0, out snap) == Vector2.zero && !snap && look.AnchorYaw == 10, "camera lock anchors on first read");
     Check(look.Step(12, 0, .1, out snap).x == 2 && !snap, "camera lock passes small moves");
-    Check(look.Step(16, 0, .2, out snap).x == 4 && snap, "camera lock snaps past the limit");
-    Check(look.Step(17, 0, .25, out snap).x == 1 && !snap, "late reading before snap counts as normal move");
-    Check(Math.Abs(look.Step(10.5f, 0, .3, out snap).x - .5f) < 1e-4f && !snap, "snap back is not read as mouse movement");
+    Check(look.Step(16, 0, .2, out snap).x == 4 && !snap, "no correction while sweeping");
+    Check(look.Step(16, 0, .4, out snap) == Vector2.zero && snap, "camera settles after pause");
+    Check(look.Step(17, 0, .45, out snap).x == 1 && !snap, "late reading before snap counts as normal move");
+    Check(Math.Abs(look.Step(10.5f, 0, .5, out snap).x - .5f) < 1e-4f && !snap, "snap back is not read as mouse movement");
+    look.Reset();
+    look.Step(359, 15, 1, out snap);
+    Check(!snap && look.OriginalPitch == 15 && look.Step(1, 16, 1.03, out snap).x == 2, "yaw wraps without reversing cursor");
+    Check(look.Step(1, 74, 1.04, out snap).y == 58 && snap, "recenter near pitch limit");
     var hud = new Career { HudSize = 7, HudColor = null, HudHidden = null };
     hud.Normalize();
     Check(hud.HudSize == 1 && hud.HudColor == "" && hud.HudHidden.Count == 0, "safe HUD settings");

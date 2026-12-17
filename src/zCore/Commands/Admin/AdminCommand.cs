@@ -45,7 +45,7 @@ namespace zCore.Commands
             // Z konsoli serwera nie ma "siebie", a kolorowe tagi byłyby w niej widoczne jako tekst.
             if (first == "perf")
             {
-                response = "Czas po stronie serwera (ms)\n" + string.Join("\n", Plugin.Instance.Admin.Measurements().Select(m => $"{m.Label}: {m.Text}"));
+                response = "Pomiary zCore (ms) / DK potwierdzenie obejmuje siec i klienta\n" + string.Join("\n", Plugin.Instance.Admin.Measurements().Select(m => $"{m.Label}: {m.Text}"));
                 return true;
             }
             Player self = Player.Get(sender);

@@ -35,8 +35,8 @@ namespace zCore.Features
             Array.Empty<string>(), Array.Empty<string>(), Array.Empty<string>(), Array.Empty<string>(), Array.Empty<string>(), Array.Empty<string>()
         };
 
-        private static readonly Color Background = Hex("#070E1C"), Panel = Hex("#122139", .94f), PanelLine = Hex("#2A4261"),
-            Hover = Hex("#234268"), Line = Hex("#223753"), Track = Hex("#294564"), Muted = Hex("#9CB2CA"), Soft = Hex("#D9E7FA"),
+        private static readonly Color Background = Hex("#060b10"), Panel = Hex("#0f1b24", .94f), PanelLine = Hex("#203240"),
+            Hover = Hex("#172a36"), Line = Hex("#1b2a35"), Track = Hex("#22323e"), Muted = Hex("#7f909e"), Soft = Hex("#cdd7de"),
             White = Hex("#f1f5f8"), Gold = Hex("#f2b84b"), Dark = Hex("#05100f"), Clear = new(0, 0, 0, 0);
 
         private enum Kind { Flat, Normal, Card, Primary }
@@ -109,6 +109,7 @@ namespace zCore.Features
         private Btn focus;
         private bool constructed;
         private float clock, cursorX = .5f, cursorY = .5f;
+        private long previousMovement;
         private int pixelX = 960, pixelY = 540;
         private readonly CameraLock look = new();
         public byte Buttons;
@@ -142,7 +143,7 @@ namespace zCore.Features
             canvas.SortOrder = 500;
             canvas.Flex.Grow = 1f;
             // W rundzie tło lekko prześwituje, żeby było widać, że coś się dzieje; w lobby jest kryjące (Micro-HID w ręce).
-            canvas.Background.Color = inRound ? new Color(Background.r, Background.g, Background.b, .975f) : Background;
+            canvas.Background.Color = inRound ? new Color(Background.r, Background.g, Background.b, .94f) : Background;
             canvas.Text.Color = White;
             canvas.Text.Font = FontType.RobotoRegular;
             var root = Abs(canvas, 0, 0, 100, 100);
@@ -150,15 +151,15 @@ namespace zCore.Features
             // ---- tło: poświata, ukośne pasy jak na filmiku, winieta ----
             bg = Abs(root, 0, 0, 100, 100);
             Display(bg, 0);
-            Fill(Abs(bg, 0, 0, 100, 10.6f), Hex("#101C30", .96f));
-            Fill(Abs(bg, 0, 89.4f, 100, 10.6f), Hex("#0B1526", .97f));
-            Fill(Abs(bg, 4, 10.45f, 8, .25f), accent);
-            Fill(Abs(bg, 0, 0, .28f, 100), Tint(.55f));
+            foreach (var (x, w, a) in new[] { (14f, 9f, .036f), (40f, 12f, .048f), (68f, 8f, .03f) })
+                Turn(Fill(Abs(bg, x, -30, w, 160), Tint(a)), 24);
+            foreach (float x in new[] { 29.5f, 58f })
+                Turn(Fill(Abs(bg, x, -30, 0, 160), Tint(.13f)), 24).Size.Width = 2f;
 
             // ---- logo: trzy ukośniki rosną od dołu, zjeżdżają w lewo, potem wchodzi napis ----
             float wordWidth = brandTitle.Length * LogoSize * .6f, slashesWidth = 2 * SlashStep + SlashWidth + 40;
             float left = 960 - (slashesWidth + LogoGap + wordWidth) / 2;
-            logo = Abs(root, 0, 13, 100, 18);
+            logo = Abs(root, 0, 20, 100, 18);
             slashGroup = Px(logo, left, 0, slashesWidth, 194);
             slashOffset = 960 - slashesWidth / 2 - left;
             for (int i = 0; i < 3; i++)
@@ -219,18 +220,14 @@ namespace zCore.Features
             Display(homeGroup, 0);
             if (!inRound)
             {
-                homeStatus = Caption(Abs(homeGroup, 8, 32, 84, 3.4f));
-                homeSub = Txt(Center(Abs(homeGroup, 0, 36, 100, 3)), "", 16, Muted, FontType.RobotoMonoMedium, 2);
-                homeButtons.Add(Button(homeGroup, 8, 42, 23, 26, TabNames[0], TabHints[0], () => Open(Play), 66, Kind.Primary, "01"));
-                var homeTabs = new[] { Profile, MissionTab, screens.Contains(PassTab) ? PassTab : Queue, screens.Contains(SkillTab) ? SkillTab : Ranking, screens.Contains(HudTab) ? HudTab : Settings, VipTab };
+                homeStatus = Caption(Abs(homeGroup, 0, 39.6f, 100, 3.4f));
+                homeSub = Txt(Center(Abs(homeGroup, 0, 43.6f, 100, 3)), "", 16, Muted, FontType.RobotoMonoMedium, 2);
+                homeButtons.Add(Button(homeGroup, 8, 51, 20, 17, TabNames[0], TabHints[0], () => Open(Play), 56, Kind.Primary, "01"));
+                var homeTabs = new[] { Profile, MissionTab, screens.Contains(PassTab) ? PassTab : Queue, screens.Contains(SkillTab) ? SkillTab : Ranking, screens.Contains(HudTab) ? HudTab : Settings };
                 for (int i = 0; i < homeTabs.Length; i++)
                 {
                     int tab = homeTabs[i];
-                    var tile = Button(homeGroup, 32 + i % 3 * 20.3f, 42 + i / 3 * 13.5f, 19.5f, 12.5f,
-                        TabNames[tab], TabHints[tab], () => Open(tab), 24, Kind.Card, $"0{i + 2}");
-                    tile.Accent = SectionColor(tab);
-                    Tone(tile.Fill, tile.Accent);
-                    homeButtons.Add(tile);
+                    homeButtons.Add(Button(homeGroup, 28.8f + i * 12.8f, 51, 12, 17, TabNames[tab], TabHints[tab], () => Open(tab), 23, Kind.Card, $"0{i + 2}"));
                 }
                 homeCards = new[] { ("DOŚWIADCZENIE", accent), ("ZCOINY", Gold), ("MISJE DZIENNE", accent), ("MISJE TYGODNIOWE", accent) }
                     .Select((s, i) => StatCard(Abs(homeGroup, 8 + i * 21.2f, 71, 20.4f, 11.6f), s.Item1, s.Item2, i >= 2)).ToArray();
@@ -247,7 +244,7 @@ namespace zCore.Features
             // Kursor: warstwa na cały ekran, przesuwana transformacją, więc klient nie przelicza układu przy każdym ruchu.
             cursor = NewLayer(530);
             Fill(Px(cursor, -7, -7, 14, 14), White, 2, Background, 7);
-            Fill(Px(cursor, -3, -3, 6, 6), Hex("#168CFF"), 0, Clear, 3);
+            Fill(Px(cursor, -3, -3, 6, 6), Dark, 0, Clear, 3);
             Display(cursor, 1);
             cursor.Transform.Translate = new Translate(Length.Percent(50), Length.Percent(50));
 
@@ -265,11 +262,8 @@ namespace zCore.Features
             content = NewLayer(503);
             cardGroup = Abs(content, 0, 0, 100, 100);
             sideGroup = Abs(content, 0, 0, 100, 100);
-            Fill(Abs(cardGroup, 4, 13, 44.8f, 18.4f), Hex("#112942"), 1, PanelLine, 14);
-            Fill(Abs(cardGroup, 4, 14.5f, .28f, 15.4f), accent);
-            Fill(Abs(sideGroup, 53, 13, 43, 15.4f), Hex("#101F37"), 1, PanelLine, 14);
-            title = Txt(Abs(cardGroup, 5.6f, 13, 42, 12), "", 82, White, FontType.RobotoBold, -1);
-            var nameRow = Row(Abs(cardGroup, 5.6f, 25.7f, 42, 4));
+            title = Txt(Abs(cardGroup, 4, 13, 46, 13), "", 98, White, FontType.RobotoBold, -1);
+            var nameRow = Row(Abs(cardGroup, 4, 27, 46, 4));
             name = Txt(nameRow, "", 30, accent, FontType.RobotoBold);
             name.Spacing.MarginRight = 26f;
             meta = Txt(nameRow, "", 18, Muted, FontType.RobotoMonoRegular, 1);
@@ -277,8 +271,7 @@ namespace zCore.Features
                 .Select((s, i) => StatCard(Abs(cardGroup, 4 + i * 15.2f, 33, 14.4f, 10.6f), s.Item1, s.Item2, false)).ToArray();
             stats = new[] { 4f, 27.4f }.Select(x =>
             {
-                var col = Fill(Abs(cardGroup, x, 45.6f, 21.6f, 23), Hex("#0D1A2E"), 1, PanelLine, 12);
-                col.Spacing.PaddingLeft = col.Spacing.PaddingRight = 16f;
+                var col = Abs(cardGroup, x, 46.6f, 21.6f, 22);
                 return Enumerable.Range(0, 4).Select(_ =>
                 {
                     var row = Row(col.AddElement(), Justify.SpaceBetween);
@@ -311,6 +304,7 @@ namespace zCore.Features
         public void Destroy()
         {
             DetachStaff();
+            if (canvas != null) RestoreLook();
             canvas?.Destroy();
             DestroyLayers();
             gps?.Destroy();
@@ -327,14 +321,23 @@ namespace zCore.Features
 
         public void Frame(float delta, bool slow)
         {
-            if (unspawned.Count > 0) SpawnLayers(true);
+            if (unspawned.Count > 0)
+            {
+                long stamp = System.Diagnostics.Stopwatch.GetTimestamp();
+                SpawnLayers(true);
+                plugin.Admin.Sample("DK Spawn", stamp);
+            }
             if (!constructed) return;
             if (resyncPending) Resync();
             Tick(delta);
-            MoveCursor();
             if (screen == Map && !drawerOpen && !slow) MapFrame();
             StaffFrame();
-            if (slow && !drawerOpen) Refresh();
+            if (slow && !drawerOpen)
+            {
+                long stamp = System.Diagnostics.Stopwatch.GetTimestamp();
+                Refresh();
+                plugin.Admin.Sample("Menu dane", stamp);
+            }
         }
 
         private void Tick(float delta)
@@ -392,6 +395,7 @@ namespace zCore.Features
         /// <summary>Menu w rundzie zostaje u klienta po zamknięciu, więc ponowne otwarcie to jedna zmiana, bez wysyłania całości.</summary>
         public void Hide()
         {
+            RestoreLook();
             Show(canvas, false);
             ShowLayers(false);
             tweens.Clear();
@@ -454,8 +458,17 @@ namespace zCore.Features
             Shift(word, 24 * (1 - k), 0);
         }
 
-        private void MoveCursor()
+        private void RestoreLook()
         {
+            if (look.Active && Player.IsConnected && Player.Role.Type == role && Player.Role is Exiled.API.Features.Roles.FpcRole)
+                Player.Rotation = Quaternion.Euler(look.OriginalPitch, look.AnchorYaw, 0);
+            previousMovement = 0;
+            look.Reset();
+        }
+
+        internal void MoveCursor()
+        {
+            if (!constructed || hidden) return;
             var eye = Player.CameraTransform;
             if (eye == null) return;
             // Po zmianie roli kamera jest gdzie indziej, więc punkt blokady ustawia się na nowo.
@@ -471,6 +484,10 @@ namespace zCore.Features
             cursorY = y;
             int px = Mathf.RoundToInt(x * 1920f), py = Mathf.RoundToInt(y * 1080f);
             if (pixelX == px && pixelY == py) return;
+            long stamp = System.Diagnostics.Stopwatch.GetTimestamp();
+            if (previousMovement != 0 && stamp - previousMovement < System.Diagnostics.Stopwatch.Frequency / 5)
+                plugin.Admin.Sample("Odstep ruchu", previousMovement);
+            previousMovement = stamp;
             pixelX = px;
             pixelY = py;
             cursor.Transform.Translate = new Translate(Length.Percent(x * 100), Length.Percent(y * 100));
@@ -518,7 +535,7 @@ namespace zCore.Features
             Ink(crumb, SectionColor(screen));
             Set(crumb, screen == Home ? "MENU GŁÓWNE" : TabNames[screen]);
             if (!OverviewActive) return;
-            Ink(title, SectionColor(screen));
+            Ink(title, White);
             Set(title, TabNames[screen]);
             bool hasOptions = Options[screen].Length > 0;
             Place(list.Box, hasOptions ? 36.8f : screen == Play ? 34.6f : 30.4f, hasOptions ? 50 : screen == Play ? 41.6f : 56.4f);
@@ -598,17 +615,13 @@ namespace zCore.Features
             if (b.State == state) return;
             b.State = state;
             bool flat = b.Kind == Kind.Flat, primary = b.Kind == Kind.Primary, on = state == 2;
-            Tone(b.Box, on && flat ? Hover : flat ? Clear : state == 1 ? Hex("#203B5D") : Panel);
+            Tone(b.Box, on && flat ? Hover : flat ? Clear : state == 1 ? Hover : Panel);
             Edge(b.Box, on ? (flat ? Clear : ac) : state == 1 || primary ? ac : flat ? Clear : PanelLine);
             Ink(b.Label, on ? (flat ? White : Dark) : state == 1 || primary ? ac : flat ? Muted : White);
             if (b.Sub != null) Ink(b.Sub, on ? Dark : Muted);
             if (b.Index != null) Ink(b.Index, on ? Dark : Muted);
             if (b.Arrow != null) Ink(b.Arrow, on ? Dark : primary ? ac : Muted);
-            if (b.Fill != null)
-            {
-                if (on) Width(b.Fill, 100);
-                Show(b.Fill, on);
-            }
+            if (b.Fill != null) Width(b.Fill, on ? 100 : 0);
         }
 
         private void Refresh()
@@ -797,22 +810,33 @@ namespace zCore.Features
 
         private DisplayText Caption(DisplayElement box, float dash = 140f)
         {
-            Row(box, Justify.FlexStart);
-            var rule = Fill(box.AddElement(), accent, 0, Clear, 2);
-            rule.Size.Width = 4;
-            rule.Size.Height = 18;
-            rule.Spacing.MarginRight = 12;
-            var text = Txt(box, "", 15, Soft, FontType.RobotoMonoBold, 2);
-            var line = Fill(box.AddElement(), PanelLine);
-            line.Flex.Grow = 1;
-            line.Size.Height = 1;
-            line.Spacing.MarginLeft = 16;
+            Row(box, Justify.Center);
+            void Diamond()
+            {
+                var d = Fill(box.AddElement(), accent);
+                d.Size.Width = 8f;
+                d.Size.Height = 8f;
+                Turn(d, 45);
+            }
+            void Dash()
+            {
+                var l = Fill(box.AddElement(), PanelLine);
+                l.Size.Width = dash;
+                l.Size.Height = 1f;
+                l.Spacing.MarginLeft = 18f;
+                l.Spacing.MarginRight = 18f;
+            }
+            Diamond();
+            Dash();
+            var text = Txt(box, "", 16, accent, FontType.RobotoMonoBold, 4);
+            Dash();
+            Diamond();
             return text;
         }
 
         private Stat StatCard(DisplayElement box, string label, Color color, bool segments)
         {
-            Fill(box, Panel, 1, PanelLine, 12);
+            Fill(box, Panel, 1, PanelLine, 6);
             box.Spacing.PaddingLeft = 22f;
             box.Spacing.PaddingRight = 22f;
             box.Spacing.PaddingTop = 14f;
@@ -865,7 +889,7 @@ namespace zCore.Features
             else
             {
                 b.Box.Border.Width = kind == Kind.Primary ? 2f : 1f;
-                b.Box.Border.Radius = large ? 14f : 9f;
+                b.Box.Border.Radius = large ? 7f : 5f;
                 b.Box.Display.Overflow = Overflow.Hidden;
                 b.Fill = Fill(Abs(b.Box, 0, 0, 0, 100), accent);
             }
@@ -908,7 +932,7 @@ namespace zCore.Features
             for (int i = 0; i < count; i++)
             {
                 var row = Row(rows.Box.AddElement(), Justify.SpaceBetween);
-                if (i % 2 == 0) row.Background.Color = Hex("#1A2D48", .62f);
+                if (i % 2 == 0) row.Background.Color = Hex("#172A36", .35f);
                 row.Spacing.PaddingLeft = row.Spacing.PaddingRight = 9f;
                 row.Spacing.PaddingTop = 6f;
                 row.Spacing.PaddingBottom = 6f;

@@ -41,7 +41,7 @@ namespace zCore.Display
         private const int MaxTags = 5;
         private const float AnimationTime = .55f;
 
-        private readonly Box root, panel, stripe, medallion, track, fill, right, tagRow;
+        private readonly Box root, panel, stripe, diamond, track, fill, right, tagRow;
         private readonly Label level, prestige, nick, xp, progress, coins, state;
         private readonly List<(Box Box, Label Label)> tags = new();
 
@@ -75,23 +75,25 @@ namespace zCore.Display
 
             panel = Dk.Box(root.E, true);
             panel.Raw.Align.AlignItems = Align.Center;
-            panel.Raw.Background.Color = Dk.Hex("#091529", .96f);
-            Dk.Border(panel.Raw, 1, Dk.Hex("#304965"), 14);
-            Dk.Padding(panel.Raw, 8, 12);
-            panel.Raw.Spacing.PaddingLeft = 9;
+            panel.Raw.Background.Color = Dk.Hex("#0A121A", .82f);
+            Dk.Border(panel.Raw, 1, Dk.Fade(Dk.Line, .8f), 10);
+            Dk.Padding(panel.Raw, 8, 14);
+            panel.Raw.Spacing.PaddingLeft = 16;
 
             stripe = Dk.Box(panel.E);
-            Dk.Place(stripe.Raw, 17, 0, 24, 2);
+            Dk.Place(stripe.Raw, 0, 10, 3, -1);
+            stripe.Raw.Position.Bottom = 10;
             stripe.Raw.Border.Radius = 2;
 
             Box badge = Dk.Box(panel.E);
             Dk.Size(badge.Raw, 38, 38);
-            medallion = Dk.Box(badge.E);
-            Dk.Place(medallion.Raw, 0, 0, 38, 38);
-            medallion.Raw.Background.Color = Dk.Core;
-            medallion.Raw.Border.Width = 2;
-            medallion.Raw.Border.Radius = 19;
-            level = Dk.Label(badge.E, "", FontType.RobotoBold, 16, Color.white, TextAnchor.MiddleCenter);
+            diamond = Dk.Box(badge.E);
+            Dk.Place(diamond.Raw, 6, 6, 26, 26);
+            diamond.Raw.Background.Color = Dk.Core;
+            diamond.Raw.Border.Width = 2;
+            diamond.Raw.Border.Radius = 3;
+            Dk.Rotate(diamond.Raw, 45);
+            level = Dk.Label(badge.E, "", FontType.RobotoBold, 14, Color.white, TextAnchor.MiddleCenter);
             Dk.Place(level.Raw, 0, 0, 38, 38);
 
             Box middle = Dk.Box(panel.E);
@@ -131,9 +133,9 @@ namespace zCore.Display
             right = Dk.Box(panel.E);
             right.Raw.Spacing.MarginLeft = 10;
             right.Raw.Size.MaxWidth = 142;
-            right.Raw.Background.Color = Dk.Hex("#162945");
-            Dk.Padding(right.Raw, 5, 9);
-            right.Raw.Border.Radius = 9;
+            right.Raw.Spacing.PaddingLeft = 12;
+            right.Raw.Border.LeftWidth = 1;
+            right.Raw.Border.LeftColor = Dk.Line;
             right.Raw.Align.AlignItems = Align.FlexEnd;
             coins = Dk.Label(right.E, "", FontType.RobotoBold, 15, Dk.Gold, TextAnchor.MiddleRight);
             state = Dk.Label(right.E, "", FontType.RobotoMonoBold, 10, Color.white, TextAnchor.MiddleRight);
@@ -153,9 +155,9 @@ namespace zCore.Display
             {
                 accent = s.Accent;
                 stripe.Background(accent);
-                medallion.BorderColor(accent);
+                diamond.BorderColor(accent);
                 fill.Background(accent);
-                medallion.Background(Dk.Fade(accent, .16f));
+                diamond.Background(Dk.Core);
             }
             prestige.Color(accent);
             state.Color(accent);
@@ -163,7 +165,7 @@ namespace zCore.Display
             if (compact != s.Compact)
             {
                 compact = s.Compact;
-                panel.Raw.Size.Width = s.Compact ? 310 : 440;
+                panel.Raw.Size.Width = s.Compact ? 324 : 454;
             }
 
             level.Set(s.Level.ToString());

@@ -164,7 +164,7 @@ namespace zCore.Features
             hudGroup = NewLayer(505);
 
             Caption(Abs(hudGroup, 4, 13.2f, 46, 3.2f), 90).Content = "PODGLAD";
-            previewStage = Fill(Abs(hudGroup, 4, 17.6f, 46, 13f), Hex("#162D48"), 1, PanelLine, 14);
+            previewStage = Fill(Abs(hudGroup, 4, 17.6f, 46, 13f), Hex("#081016", .92f), 1, PanelLine, 8);
             preview = new zCore.Display.HudView(previewStage);
 
             Caption(Abs(hudGroup, 4, 33.2f, 46, 3.2f), 90).Content = "KOLOR";
@@ -237,12 +237,12 @@ namespace zCore.Features
         private void BuildPass()
         {
             passGroup = NewLayer(505);
-            var head = Fill(Abs(passGroup, 4, 13.2f, 58, 19f), Hex("#103457"), 1, Hex("#33688C"), 14);
+            var head = Fill(Abs(passGroup, 4, 13.2f, 58, 19f), Panel, 1, PanelLine, 8);
             head.Spacing.PaddingLeft = 30f;
             head.Spacing.PaddingTop = 22f;
             head.Spacing.PaddingRight = 30f;
             Fill(Abs(head, 0, 0, 22, 0), accent).Size.Height = 3f;
-            Txt(Center(Abs(head, 69, 13, 30, 48)), "PASS", 70, Hex("#22527A"), FontType.RobotoBold, 5);
+            Txt(Center(Abs(head, 69, 13, 30, 48)), "PASS", 70, Tint(.06f), FontType.RobotoBold, 5);
             passSub = Txt(head, "", 14, Muted, FontType.RobotoMonoBold, 3);
             var row = Row(head.AddElement());
             row.Align.AlignItems = Align.FlexEnd;
@@ -256,7 +256,7 @@ namespace zCore.Features
             passFill = Fill(track.AddElement(), accent, 0, Clear, 4);
             passFill.Size.Height = Length.Percent(100);
 
-            var prem = Fill(Abs(passGroup, 63.4f, 13.2f, 32.6f, 19f), Hex("#31223A", .94f), 2, Gold, 8);
+            var prem = Fill(Abs(passGroup, 63.4f, 13.2f, 32.6f, 19f), Hex("#1a140a", .94f), 2, Gold, 8);
             prem.Spacing.PaddingLeft = 26f;
             prem.Spacing.PaddingTop = 20f;
             Fill(Abs(prem, 0, 12, .7f, 76), Gold);
@@ -276,7 +276,7 @@ namespace zCore.Features
                 col.Top.Size.Height = 4f;
                 col.Tier = Txt(Center(Abs(col.Box, 0, 1.6f, 100, 8)), "", 20, White, FontType.RobotoMonoBold, 2);
                 (col.Free, col.FreeText, col.FreeState) = RewardCard(col.Box, 11, Panel, PanelLine);
-                (col.Prem, col.PremText, col.PremState) = RewardCard(col.Box, 56, Hex("#241E36", .94f), new Color(Gold.r, Gold.g, Gold.b, .45f));
+                (col.Prem, col.PremText, col.PremState) = RewardCard(col.Box, 56, Hex("#171209", .94f), new Color(Gold.r, Gold.g, Gold.b, .45f));
                 passCols.Add(col);
             }
             prevButton = Chip(passGroup, 4, 81.6f, 6, 5.6f, "◂", () => Scroll(-PassColumns + 1));
@@ -412,7 +412,7 @@ namespace zCore.Features
                 b.Index = Txt(Center(Abs(b.Box, 0, 0, 14, 100)), (i + 1).ToString("00"), 16, Muted, FontType.RobotoMonoBold);
                 branchButtons.Add(b);
             }
-            var points = Fill(Abs(skillGroup, 4, 66, 22, 21), Hex("#133653"), 1, accent, 16);
+            var points = Fill(Abs(skillGroup, 4, 66, 22, 21), Panel, 1, accent, 8);
             Center(points);
             Txt(points, "WOLNE PUNKTY", 14, Muted, FontType.RobotoMonoBold, 3);
             freeBig = Txt(points, "", 72, accent, FontType.RobotoBold);
@@ -558,11 +558,11 @@ namespace zCore.Features
         {
             drawerDim = Fill(Abs(drawerRoot, 0, 0, 100, 100), new Color(0, 0, 0, .62f));
             drawerSlide = Abs(drawerRoot, 0, 0, 100, 100);
-            var panel = Fill(Abs(drawerSlide, 0, 0, 22, 100), Hex("#0C1A30", .985f));
+            var panel = Fill(Abs(drawerSlide, 0, 0, 22, 100), Hex("#071016", .985f));
             panel.Border.RightWidth = 1f;
             panel.Border.RightColor = PanelLine;
             Fill(Abs(panel, 0, 0, 100, 0), accent).Size.Height = 3f;
-            Fill(Abs(panel, 0, 0, 100, 8), Hex("#132C4A"));
+            Fill(Abs(panel, 0, 0, 100, 8), Hex("#101E28"));
             Txt(Row(Abs(panel, 7, 0, 90, 8)), "NAWIGACJA", 22, White, FontType.RobotoBold, 2);
             var head = Row(Abs(drawerSlide, 1.6f, 10.2f, 19, 3));
             Txt(head, "///", 18, accent, FontType.RobotoMonoBold).Spacing.MarginRight = 14f;
@@ -641,6 +641,8 @@ namespace zCore.Features
                         if (version != interactionVersion) resyncPending = true;
                     };
                 }
+                long sent = System.Diagnostics.Stopwatch.GetTimestamp();
+                c.OnPlayerCanvasConstructed += _ => plugin.Admin.Sample("DK potwierdzenie", sent);
                 c.Spawn(Player.ReferenceHub);
             }
             unspawned.Clear();

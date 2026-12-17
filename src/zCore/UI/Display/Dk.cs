@@ -18,17 +18,17 @@ namespace zCore.Display
         // Musi być przed kolorami poniżej: pola statyczne inicjują się w kolejności zapisu.
         private static readonly Dictionary<string, Color> Colors = new();
 
-        public static readonly Color Panel = Hex("#0C1A31", .9f);
-        public static readonly Color PanelSoft = Hex("#0C1A31", .74f);
-        public static readonly Color Line = Hex("#304865");
-        public static readonly Color Track = Hex("#243A56");
+        public static readonly Color Panel = Hex("#0C161F", .9f);
+        public static readonly Color PanelSoft = Hex("#0C161F", .74f);
+        public static readonly Color Line = Hex("#253445");
+        public static readonly Color Track = Hex("#27333F");
         public static readonly Color Text = Hex("#E9EEF4");
-        public static readonly Color Dim = Hex("#A4B9D2");
+        public static readonly Color Dim = Hex("#9BADBD");
         public static readonly Color Gold = Hex("#F4B740");
         public static readonly Color GoldLight = Hex("#FFD27A");
         public static readonly Color GoldDark = Hex("#A8701A");
         public static readonly Color GoldHalo = Hex("#7A5212", .5f);
-        public static readonly Color Core = Hex("#142640");
+        public static readonly Color Core = Hex("#16202B");
         public static readonly Color Cream = Hex("#FFF4DA");
         public static readonly Color Clear = new Color(0, 0, 0, 0);
 
