@@ -22,7 +22,7 @@ namespace zCore
 
         public override string Author => "zCore";
 
-        public override Version Version { get; } = new Version(2, 1, 0, 6);
+        public override Version Version { get; } = new Version(2, 1, 0, 7);
 
         public Administration Admin { get; private set; }
         public EconomyReport Economy { get; private set; }

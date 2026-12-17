@@ -34,6 +34,23 @@ try
     Check(Minimap.EdgePoint(Vector2.zero, 140, 70) == Vector2.zero, "GPS arrival");
     var fit = Minimap.Fit(13, 9, 1190, 689, 44, 104);
     Check(fit.X >= 43.99 && fit.Y >= 43.99 && Math.Abs(fit.X * 2 + 13 * fit.Cell - 1190) < .01, "zone fits viewport");
+    var cadence = new PointerCadence();
+    float Move(float dx, bool direct = false) => cadence.Advance(new Vector2(dx, 0), direct).x;
+    Check(Move(12) == 12 && Move(10) == 10, "full rate pointer stays direct");
+    Check(Move(0) == 0 && Move(12) == 6 && Move(0) == 6, "bridge a missed pointer frame");
+    Check(Move(40) == 32 && Move(0, true) == 8 && Move(0) == 0, "bounded remainder flushed on click");
+    Check(Move(10) == 10 && Move(0) == 0 && Move(-8) == -8, "pointer reversal stays direct");
+    Check(Move(0) == 0 && Move(0) == 0 && Move(-8) == -8, "idle restart is immediate");
+    cadence = default;
+    float sum = 0;
+    int steady = 0;
+    for (int i = 0; i < 120; i++)
+    {
+        float dx = Move(i % 2 == 0 ? 12 : 0);
+        sum += dx;
+        if (dx == 6) steady++;
+    }
+    Check(sum == 720 && steady == 118, "30 Hz input on 60 Hz server preserves travel and fills gaps");
     var look = new CameraLock();
     bool snap;
     Check(look.Step(10, 0, 0, out snap) == Vector2.zero && !snap && look.AnchorYaw == 10, "camera lock anchors on first read");

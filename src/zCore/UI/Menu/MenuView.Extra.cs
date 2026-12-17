@@ -552,9 +552,36 @@ namespace zCore.Features
         }
 
         // Prepare one common hidden layer at a time, away from the click path.
+        private Btn warmCandidate;
+        private float warmAt;
+
         private void WarmNavigation()
         {
-            if (drawerOpen || hidden || clock < .18f || screen != (InRound ? Map : Home)) return;
+            if (drawerOpen)
+            {
+                if (focus != warmCandidate)
+                {
+                    warmCandidate = focus;
+                    warmAt = clock + .085f;
+                }
+                else if (focus != null && clock >= warmAt)
+                {
+                    warmAt = float.PositiveInfinity;
+                    // Prepare only the hovered public tab. Keep privileged views on demand.
+                    switch (focus.Target)
+                    {
+                        case SkillTab when skillGroup == null: BuildSkills(); Show(skillGroup, false); break;
+                        case PassTab when passGroup == null: BuildPass(); Show(passGroup, false); break;
+                        case HudTab when hudGroup == null: BuildHud(); Show(hudGroup, false); break;
+                        case Settings when settingsGroup == null: BuildSettings(); Show(settingsGroup, false); break;
+                        case Play or Profile or MissionTab or Queue or Ranking when content == null:
+                            BuildOverview(); Show(content, false); break;
+                    }
+                }
+                return;
+            }
+            warmCandidate = null;
+            if (hidden || clock < .18f || screen != (InRound ? Map : Home)) return;
             if (drawerRoot == null)
             {
                 drawerRoot = NewLayer(520);

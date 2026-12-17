@@ -111,6 +111,7 @@ namespace zCore.Features
         private float clock, cursorX = .5f, cursorY = .5f;
         private bool pendingClick;
         private long previousMovement;
+        private PointerCadence cadence;
         private readonly CameraLock look = new();
         public byte Buttons;
         /// <summary>Menu w trakcie rundy: bez ekranu głównego i intro logo, zakładki z minimapą, sterowanie klawiszami.</summary>
@@ -325,7 +326,7 @@ namespace zCore.Features
             return true;
         }
 
-        public void Frame(float delta, bool slow)
+        private void FlushLayers()
         {
             if (unspawned.Count > 0)
             {
@@ -333,9 +334,14 @@ namespace zCore.Features
                 SpawnLayers(true);
                 plugin.Admin.Sample("DK Spawn", stamp);
             }
-            if (!constructed) return;
+        }
+
+        public void Frame(float delta, bool slow)
+        {
+            if (!constructed) { FlushLayers(); return; }
             if (resyncPending) Resync();
             WarmNavigation();
+            FlushLayers();
             Tick(delta);
             if (screen == Map && !drawerOpen && !slow) MapFrame();
             StaffFrame();
@@ -368,7 +374,10 @@ namespace zCore.Features
             bool click = pendingClick;
             pendingClick = false;
             MoveCursor(click);
-            return !click || hidden || Click();
+            if (!click || hidden) return true;
+            bool handled = Click();
+            if (!hidden && canvas != null) FlushLayers();
+            return handled;
         }
 
         private bool Click()
@@ -425,7 +434,7 @@ namespace zCore.Features
             hidden = false;
             Show(canvas, true);
             ShowLayers(true);
-            look.Reset();
+            look.Reset(); cadence = default;
             followZone = true;
             Refresh();
             if (constructed) { ShowScreen(); UpdateActive(); FadeIn(); }
@@ -481,13 +490,13 @@ namespace zCore.Features
                 Player.Rotation = Quaternion.Euler(look.OriginalPitch, look.AnchorYaw, 0);
             previousMovement = 0;
             pendingClick = false;
-            look.Reset();
+            look.Reset(); cadence = default;
         }
 
         internal void MoveCursor(bool click = false)
         {
             if (!constructed || hidden) return;
-            if (Player.Role.Type != role) { role = Player.Role.Type; look.Reset(); }
+            if (Player.Role.Type != role) { role = Player.Role.Type; look.Reset(); cadence = default; }
             var fpc = Player.ReferenceHub.roleManager.CurrentRole as PlayerRoles.FirstPersonControl.IFpcRole;
             float yaw, pitch;
             if (fpc != null)
@@ -508,14 +517,22 @@ namespace zCore.Features
 
             var delta = look.Step(yaw, pitch, Mirror.NetworkTime.time, out bool snap);
             if (snap && fpc != null) fpc.FpcModule.ServerOverrideRotation(new Vector2(0, yaw));
-            float x = Mathf.Clamp01(cursorX + delta.x / SpanX);
-            float y = Mathf.Clamp01(cursorY + delta.y / SpanY);
-            if (x != cursorX || y != cursorY)
+            bool moved = delta != Vector2.zero;
+            if (moved)
             {
                 long stamp = System.Diagnostics.Stopwatch.GetTimestamp();
                 if (previousMovement != 0 && stamp - previousMovement < System.Diagnostics.Stopwatch.Frequency / 5)
                     plugin.Admin.Sample("Odstep ruchu", previousMovement);
                 previousMovement = stamp;
+            }
+            var step = new Vector2(delta.x * (1920 / SpanX), delta.y * (1080 / SpanY));
+            var target = new Vector2(cursorX * 1920f, cursorY * 1080f) + cadence.Pending + step;
+            bool edge = target.x <= 0 || target.y <= 0 || target.x >= 1920 || target.y >= 1080;
+            var motion = cadence.Advance(step, click || snap || edge || Time.unscaledDeltaTime > .024f || Mirror.NetworkServer.sendRate < 50);
+            float x = Mathf.Clamp01(cursorX + motion.x / 1920f);
+            float y = Mathf.Clamp01(cursorY + motion.y / 1080f);
+            if (x != cursorX || y != cursorY)
+            {
                 if (x != cursorX) cursor.Position.Left = Length.Percent(x * 100);
                 if (y != cursorY) cursor.Position.Top = Length.Percent(y * 100);
                 cursorX = x;
