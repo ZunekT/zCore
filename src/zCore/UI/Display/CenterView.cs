@@ -32,8 +32,9 @@ namespace zCore.Display
         private readonly List<Box> cells = new();
         private readonly List<Box> locks = new(), misses = new();
 
-        private double coinStart, coinUntil, hackStart, hackUntil, nextNoise;
+        private double coinUntil, hackUntil, nextNoise;
         private HackGame game;
+        private (HackPhase Phase, int Zone, int Size, int Hits, int Misses)? drawn;
         private Color? hackTop;
         private string target;
         private double pathStart = double.NaN;
@@ -45,11 +46,11 @@ namespace zCore.Display
             layer.Raw.Position.Top = Length.Percent(56);
 
             coin = Dk.Box(layer.E);
-            coin.Raw.Size.Width = 460;
+            coin.Raw.Size.Width = 408;
             coin.Raw.Align.AlignItems = Align.Center;
             coin.Raw.Background.Color = Dk.Panel;
-            Dk.Border(coin.Raw, 1, Dk.Line, 3);
-            coin.Raw.Border.TopWidth = 3;
+            Dk.Border(coin.Raw, 1, Dk.Line, 14);
+            coin.Raw.Border.LeftWidth = 4;
             Dk.Padding(coin.Raw, 12, 20);
             coinHeader = Dk.Label(coin.E, "", FontType.RobotoMonoBold, 14, Color.white, TextAnchor.MiddleCenter);
             coinHeader.Raw.Text.LetterSpacing = 3f;
@@ -61,10 +62,10 @@ namespace zCore.Display
             coin.Show(false);
 
             hack = Dk.Box(layer.E);
-            hack.Raw.Size.Width = 620;
+            hack.Raw.Size.Width = 560;
             hack.Raw.Background.Color = Dk.Panel;
-            Dk.Border(hack.Raw, 1, Dk.Line, 3);
-            hack.Raw.Border.TopWidth = 3;
+            Dk.Border(hack.Raw, 1, Dk.Line, 14);
+            hack.Raw.Border.TopWidth = 2;
             Dk.Padding(hack.Raw, 14, 20);
 
             Box titleRow = Dk.Box(hack.E, true);
@@ -119,10 +120,9 @@ namespace zCore.Display
 
         public void Coin(double now, Color color, string header, string text, string footer, float duration)
         {
-            coinStart = coin.Visible && now < coinUntil ? coinStart : now;
             coinUntil = now + duration;
             coin.BorderColor(Dk.Line);
-            coin.Raw.Border.TopColor = color;
+            coin.Raw.Border.LeftColor = color;
             coinHeader.Set(header, color);
             coinText.Set(text);
             coinFooter.Set(footer);
@@ -133,20 +133,20 @@ namespace zCore.Display
         /// <summary>Trwająca minigra. Wywoływane przy każdej aktualizacji sesji, więc ekran znika sam, gdy sesja ustanie.</summary>
         public void Game(double now, HackGame value, string name)
         {
-            if (!hack.Visible)
-                hackStart = now;
-
+            if (game != value || target != name)
+            {
+                drawn = null;
+                path = null;
+            }
             game = value;
             target = name;
             hackUntil = now + .6;
+            if (!hack.Visible) DrawGame(now);
             hack.Show(true);
         }
 
         public void Result(double now, Color color, string title, string text, float duration)
         {
-            if (!hack.Visible)
-                hackStart = now;
-
             game = null;
             hackUntil = now + duration;
             Frame(color, title, text);
@@ -156,6 +156,8 @@ namespace zCore.Display
             footer.Show(false);
             hack.Show(true);
         }
+
+        public bool Visible => coin.Visible || hack.Visible;
 
         public void Clear()
         {
@@ -170,8 +172,6 @@ namespace zCore.Display
             {
                 if (now >= coinUntil)
                     coin.Show(false);
-                else
-                    coin.Animate(now, coinStart, coinUntil, -8f);
             }
 
             if (!hack.Visible)
@@ -184,8 +184,6 @@ namespace zCore.Display
                 return;
             }
 
-            hack.Animate(now, hackStart, hackUntil, -8f, .2, .25);
-
             if (game != null)
                 DrawGame(now);
         }
@@ -193,6 +191,14 @@ namespace zCore.Display
         private void DrawGame(double now)
         {
             HackPhase phase = game.Phase;
+            var state = (phase, game.ZoneStart, game.ZoneSize, game.Cracked, game.Misses);
+            if (drawn == state)
+            {
+                if (phase is HackPhase.Playing or HackPhase.Connecting) MovePointer(now);
+                if (phase != HackPhase.WaitingForKey && now >= nextNoise) RefreshNoise(now);
+                return;
+            }
+            drawn = state;
             Color color = phase == HackPhase.Miss ? Red : phase == HackPhase.Hit ? Green : Blue;
             string title = $"HAKOWANIE: {target}";
 
@@ -214,16 +220,7 @@ namespace zCore.Display
             bar.Show(true);
             footer.Show(true);
 
-            if (now >= nextNoise)
-            {
-                nextNoise = now + NoiseRefresh;
-                StringBuilder bytes = new();
-
-                for (int i = 0; i < 16; i++)
-                    bytes.Append(Noise.Next(256).ToString("X2")).Append(' ');
-
-                hackNoise.Set(bytes.ToString().TrimEnd());
-            }
+            if (now >= nextNoise) RefreshNoise(now);
 
             for (int i = 0; i < cells.Count; i++)
             {
@@ -243,7 +240,7 @@ namespace zCore.Display
             if (moving)
             {
                 pointer.Background(phase == HackPhase.Playing ? Color.white : Blue);
-                pointer.LeftPercent((float)((Position(now) + .5) / HackGame.Width * 100));
+                MovePointer(now);
             }
 
             difficulty.Set(HackRules.Name(game.Difficulty).ToUpperInvariant());
@@ -252,6 +249,21 @@ namespace zCore.Display
         }
 
         /// <summary>Położenie znacznika z trasy obecnej fazy, tak jak wcześniej liczyła je animacja w grze gracza.</summary>
+        private void RefreshNoise(double now)
+        {
+            nextNoise = now + NoiseRefresh;
+            StringBuilder bytes = new(47);
+            for (int i = 0; i < 16; i++)
+            {
+                if (i > 0) bytes.Append(' ');
+                bytes.Append(Noise.Next(256).ToString("X2"));
+            }
+            hackNoise.Set(bytes.ToString());
+        }
+
+        private void MovePointer(double now) =>
+            pointer.LeftPercent((float)((Position(now) + .5) / HackGame.Width * 100));
+
         private double Position(double now)
         {
             if (path == null || pathStart != game.PhaseStart)
@@ -261,10 +273,12 @@ namespace zCore.Display
             }
 
             double time = now - game.PhaseStart;
-            int next = path.FindIndex(p => p.Key > time);
+            int next = 0;
+            while (next < path.Count && path[next].Key <= time) next++;
 
-            if (next <= 0)
-                return next == 0 ? path[0].Value : path[path.Count - 1].Value;
+            if (path.Count == 0) return 0;
+            if (next == 0) return path[0].Value;
+            if (next == path.Count) return path[next - 1].Value;
 
             KeyValuePair<double, double> a = path[next - 1], b = path[next];
             return a.Value + (b.Value - a.Value) * (time - a.Key) / Math.Max(.0001, b.Key - a.Key);

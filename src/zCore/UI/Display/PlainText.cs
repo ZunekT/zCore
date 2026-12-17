@@ -18,7 +18,11 @@ namespace zCore.Display
             if (string.IsNullOrEmpty(text))
                 return string.Empty;
 
-            text = Unsupported.Replace(text, string.Empty);
+            bool ascii = true;
+            foreach (char c in text)
+                if (c > 127 || c == '<') { ascii = false; break; }
+            if (ascii) return text;
+            if (text.IndexOf('<') >= 0) text = Unsupported.Replace(text, string.Empty);
             StringBuilder mapped = new(text.Length);
 
             foreach (char c in text)

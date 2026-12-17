@@ -33,7 +33,7 @@ namespace zCore.Display
     }
 
     /// <summary>
-    /// Pigułka na dole ekranu: pasek akcentu z lewej, romb z poziomem, nick i cienki pasek XP, po prawej zCoiny
+    /// Pigułka na dole ekranu: pasek akcentu z lewej, okrąg z poziomem, nick i cienki pasek XP, po prawej zCoiny
     /// i mała linia stanu (odliczanie, seria, wolne punkty). Nad nią drobne znaczniki wydarzeń.
     /// </summary>
     internal sealed class HudView
@@ -41,7 +41,7 @@ namespace zCore.Display
         private const int MaxTags = 5;
         private const float AnimationTime = .55f;
 
-        private readonly Box root, panel, stripe, diamond, fill, glow, right, tagRow;
+        private readonly Box root, panel, stripe, medallion, track, fill, right, tagRow;
         private readonly Label level, prestige, nick, xp, progress, coins, state;
         private readonly List<(Box Box, Label Label)> tags = new();
 
@@ -75,54 +75,47 @@ namespace zCore.Display
 
             panel = Dk.Box(root.E, true);
             panel.Raw.Align.AlignItems = Align.Center;
-            panel.Raw.Background.Color = Dk.Hex("#0A121A", .82f);
-            Dk.Border(panel.Raw, 1, Dk.Fade(Dk.Line, .8f), 10);
-            Dk.Padding(panel.Raw, 8, 14);
-            panel.Raw.Spacing.PaddingLeft = 16;
+            panel.Raw.Background.Color = Dk.Hex("#091529", .96f);
+            Dk.Border(panel.Raw, 1, Dk.Hex("#304965"), 14);
+            Dk.Padding(panel.Raw, 8, 12);
+            panel.Raw.Spacing.PaddingLeft = 9;
 
             stripe = Dk.Box(panel.E);
-            Dk.Place(stripe.Raw, 0, 10, 3, -1);
-            stripe.Raw.Position.Bottom = 10;
+            Dk.Place(stripe.Raw, 17, 0, 24, 2);
             stripe.Raw.Border.Radius = 2;
 
             Box badge = Dk.Box(panel.E);
             Dk.Size(badge.Raw, 38, 38);
-            diamond = Dk.Box(badge.E);
-            Dk.Place(diamond.Raw, 7, 7, 24, 24);
-            diamond.Raw.Background.Color = Dk.Core;
-            diamond.Raw.Border.Width = 2;
-            diamond.Raw.Border.Radius = 3;
-            Dk.Rotate(diamond.Raw, 45);
-            level = Dk.Label(badge.E, "", FontType.RobotoBold, 13, Color.white, TextAnchor.MiddleCenter);
+            medallion = Dk.Box(badge.E);
+            Dk.Place(medallion.Raw, 0, 0, 38, 38);
+            medallion.Raw.Background.Color = Dk.Core;
+            medallion.Raw.Border.Width = 2;
+            medallion.Raw.Border.Radius = 19;
+            level = Dk.Label(badge.E, "", FontType.RobotoBold, 16, Color.white, TextAnchor.MiddleCenter);
             Dk.Place(level.Raw, 0, 0, 38, 38);
 
             Box middle = Dk.Box(panel.E);
             middle.Raw.Flex.Grow = 1;
+            middle.Raw.Flex.Shrink = 1;
             middle.Raw.Spacing.MarginLeft = 10;
 
             Box top = Dk.Box(middle.E, true);
             top.Raw.Align.AlignItems = Align.Center;
             nick = Dk.Label(top.E, "", FontType.RobotoBold, 15, Dk.Text);
             nick.Raw.Text.Overflow = TextOverflow.Ellipsis;
-            nick.Raw.Size.MaxWidth = 190;
+            nick.Raw.Flex.Shrink = 1;
+            nick.Raw.Size.MaxWidth = 148;
             prestige = Dk.Label(top.E, "", FontType.RobotoMonoBold, 10, Color.white);
             prestige.Raw.Spacing.MarginLeft = 7;
             Dk.Spacer(top.E);
             xp = Dk.Label(top.E, "", FontType.RobotoMonoMedium, 10, Dk.Dim);
 
-            Box track = Dk.Box(middle.E);
-            track.Raw.Size.Height = 3;
+            track = Dk.Box(middle.E);
+            track.Raw.Size.Height = 4;
             track.Raw.Background.Color = Dk.Track;
             track.Raw.Border.Radius = 2;
             track.Raw.Spacing.MarginTop = 5;
             track.Raw.Spacing.MarginBottom = 5;
-            glow = Dk.Box(track.E);
-            glow.Raw.Position.Position = UiPosition.Absolute;
-            glow.Raw.Position.Left = 0;
-            glow.Raw.Position.Top = -2;
-            glow.Raw.Position.Bottom = -2;
-            glow.Raw.Border.Radius = 3;
-            glow.WidthPercent(0);
             fill = Dk.Box(track.E);
             fill.Raw.Position.Position = UiPosition.Absolute;
             fill.Raw.Position.Left = 0;
@@ -132,35 +125,37 @@ namespace zCore.Display
             fill.WidthPercent(0);
 
             progress = Dk.Label(middle.E, "", FontType.RobotoMonoMedium, 10, Dk.Dim);
-            progress.Raw.Text.LetterSpacing = 1f;
+            progress.Raw.Text.LetterSpacing = .3f;
+            progress.Raw.Text.Overflow = TextOverflow.Ellipsis;
 
             right = Dk.Box(panel.E);
-            right.Raw.Spacing.MarginLeft = 16;
-            right.Raw.Spacing.PaddingLeft = 14;
-            right.Raw.Border.LeftWidth = 1;
-            right.Raw.Border.LeftColor = Dk.Line;
+            right.Raw.Spacing.MarginLeft = 10;
+            right.Raw.Size.MaxWidth = 142;
+            right.Raw.Background.Color = Dk.Hex("#162945");
+            Dk.Padding(right.Raw, 5, 9);
+            right.Raw.Border.Radius = 9;
             right.Raw.Align.AlignItems = Align.FlexEnd;
             coins = Dk.Label(right.E, "", FontType.RobotoBold, 15, Dk.Gold, TextAnchor.MiddleRight);
             state = Dk.Label(right.E, "", FontType.RobotoMonoBold, 10, Color.white, TextAnchor.MiddleRight);
             state.Raw.Spacing.MarginTop = 4;
-            state.Raw.Text.LetterSpacing = 1f;
+            state.Raw.Text.Wrap = WhiteSpace.Normal;
         }
 
         public void Hide() => root.Show(false);
 
-        public void Apply(HudState s, double now)
+        public void Apply(HudState s, double now, bool preview = false)
         {
             root.Show(true);
-            Place(s.Anchor);
+            Place(preview ? 180 : s.Anchor);
             root.Scale(s.Scale);
 
             if (accent != s.Accent)
             {
                 accent = s.Accent;
                 stripe.Background(accent);
-                diamond.BorderColor(accent);
+                medallion.BorderColor(accent);
                 fill.Background(accent);
-                glow.Background(Dk.Fade(accent, .22f));
+                medallion.Background(Dk.Fade(accent, .16f));
             }
             prestige.Color(accent);
             state.Color(accent);
@@ -168,7 +163,7 @@ namespace zCore.Display
             if (compact != s.Compact)
             {
                 compact = s.Compact;
-                panel.Raw.Size.Width = s.Compact ? 330 : 460;
+                panel.Raw.Size.Width = s.Compact ? 310 : 440;
             }
 
             level.Set(s.Level.ToString());
@@ -179,9 +174,8 @@ namespace zCore.Display
             xp.Show(s.ShowXp && !s.Compact);
 
             float goal = !s.ShowXp ? 0 : s.Max ? 100 : s.Required <= 0 ? 0 : Mathf.Clamp01((float)s.Xp / s.Required) * 100;
-            fill.Show(s.ShowXp);
-            glow.Show(s.ShowXp);
-            if (current < 0 || !s.Animate) current = from = target = goal;
+            track.Show(s.ShowXp);
+            if (preview || current < 0 || !s.Animate) current = from = target = goal;
             else if (!Mathf.Approximately(goal, target) || s.Level != shownLevel)
             {
                 from = s.Level == shownLevel ? current : 0;
@@ -225,7 +219,6 @@ namespace zCore.Display
         private void Width(float percent)
         {
             fill.WidthPercent(percent);
-            glow.WidthPercent(percent);
         }
 
         /// <summary>Dawne pozycje hintów (0 dół, 1000 góra) przeliczone na odległość od krawędzi ekranu.</summary>

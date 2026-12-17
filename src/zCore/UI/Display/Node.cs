@@ -141,13 +141,11 @@ namespace zCore.Display
 
         public void Set(string value)
         {
-            value = Dk.Clean(value);
-
             if (value == text)
                 return;
 
             text = value;
-            T.Content = value;
+            T.Content = Dk.Clean(value);
         }
 
         public void Color(Color value)

@@ -41,7 +41,7 @@ namespace zCore.Display
         {
             root = Dk.Box(canvas);
             Dk.Fill(root.Raw);
-            root.Raw.Background.Color = Dk.Hex("#0A1219", .93f);
+            root.Raw.Background.Color = Dk.Hex("#071326", .98f);
             root.Raw.Spacing.PaddingTop = Length.Percent(7);
             root.Raw.Spacing.PaddingBottom = Length.Percent(5);
             root.Raw.Spacing.PaddingLeft = Length.Percent(10);
@@ -191,7 +191,7 @@ namespace zCore.Display
             honorHint.Show(d.Honor);
             footerRight.Set(string.IsNullOrEmpty(d.Duration) ? "zCORE" : $"zCORE   /   {d.Duration}");
 
-            root.Opacity(0);
+            root.Opacity(1);
             root.Show(true);
         }
 
@@ -205,7 +205,7 @@ namespace zCore.Display
             if (now >= until)
                 root.Show(false);
             else
-                root.Animate(now, start, until, 0, .5, .6);
+                root.Opacity(Mathf.Clamp01((float)((until - now) / .3)));
         }
 
         private static Label Mono(DisplayElement parent, string text, float size, Color color)

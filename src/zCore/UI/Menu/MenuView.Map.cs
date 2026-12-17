@@ -14,20 +14,17 @@ using UiScale = UnityEngine.UIElements.Scale;
 namespace zCore.Features
 {
     /// <summary>
-    /// Zakładka MINIMAPA w stylu GTA: plan strefy wycentrowany na graczu i obracany z kamerą (kierunek patrzenia zawsze w górę),
-    /// małe znaczniki graczy z krótką plakietką. Obrót robi jeden element (cały plan), znaczniki i podpisy leżą nad nim prosto
-    /// i są przeliczane tą samą macierzą. Ruch jest wygładzany co klatkę, a każda wartość wysyła się tylko przy zmianie.
+    /// Plan strefy z polnoca u gory. Geometria, ikony i kursor korzystaja ze wspolnej projekcji.
     /// Tier gracza (<see cref="Minimap.Tier(Plugin, Player)"/>) decyduje, ile pokoi widać przez mgłę i kogo/co widać na planie.
     /// </summary>
     internal sealed partial class MenuView
     {
-        // Okno mapy w pikselach ekranu 1920×1080: x 4%, y 13%, 62% × 74%. Gracz stoi trochę poniżej środka, jak w GTA.
+        // Okno mapy w pikselach ekranu 1920×1080: x 4%, y 13%, 62% × 74%.
         private const float MapLeft = 76.8f, MapTop = 140.4f, MapWidth = 1190.4f, MapHeight = 799.2f, MapHead = 58f, MapFoot = 52f;
-        private const float FollowCell = 116f, Smooth = 12f;
-        private const int TilePool = 100, LinkPool = 160, LabelPool = 24, PinPool = 16, ItemPool = 40, ListRows = 10, ProgressSegments = 20;
-        // Mgła: pokój w zasięgu 1, zapamiętany przygaszony, reszta znika. Krok .04 = najwyżej 25 wysyłek na pełne przejście.
-        private const float Memory = .3f, FogSpeed = 7f, FogStep = 25f;
-        private static readonly Color Ground = Hex("#081016"), Floor = Hex("#1c2c37"), FloorLit = Hex("#35576d"), TagBack = Hex("#050b10", .9f),
+        private const float Smooth = 18f;
+        private const int LabelPool = 24, PinPool = 16, ItemPool = 40, ListRows = 10, ProgressSegments = 20;
+        private const float Memory = .34f;
+        private static readonly Color Ground = Hex("#091426"), Floor = Hex("#233D58"), FloorLit = Hex("#38688C"), TagBack = Hex("#050b10", .9f),
             Enemy = Hex("#ff4848"), Ally = Hex("#f4f7f9"), Strip = Hex("#050b10", .82f);
 
         private sealed class Pin
@@ -39,7 +36,7 @@ namespace zCore.Features
             public bool Placed;
         }
 
-        private sealed class Seen
+        private struct Seen
         {
             public Player Player;
             public RoomIdentifier Room;
@@ -51,7 +48,7 @@ namespace zCore.Features
         {
             public DisplayElement Box;
             public RoomIdentifier A, B;
-            public bool Tile;
+            public bool Applied;
             public float Shown, Goal;
         }
 
@@ -75,9 +72,9 @@ namespace zCore.Features
         private readonly Dictionary<RoomIdentifier, Fog> tileOf = new();
         private readonly HashSet<RoomIdentifier> sight = new();
         private readonly List<Blip> blips = new();
-        private readonly List<(Pickup Item, bool Valuable, Vector3 Position)> items = new();
+        private readonly List<(Pickup Item, bool Valuable, Vector3 Position, RoomIdentifier Room)> items = new();
         private int tier = 1;
-        private static readonly Color Gps = Hex("#b57bff");
+        private static readonly Color Gps = Hex("#BE91FF");
         private readonly List<RoomIdentifier> route = new();
         private readonly HashSet<RoomIdentifier> routeSet = new();
         private readonly HashSet<(RoomIdentifier, RoomIdentifier)> routePairs = new();
@@ -85,18 +82,20 @@ namespace zCore.Features
         private FacilityZone routeNext;
         private RoomIdentifier sightFrom;
         private int sightTier;
-        private readonly List<Seen> seen = new(), pinned = new();
+        private readonly List<Seen> seen = new(), pinned = new(), inZone = new();
         private readonly List<Rect> taken = new();
         private static readonly int[] Slots = { 0, 1, -1, 2, -2 };
         private Minimap.Layout drawn;
-        private float cell, yaw, drawnAt = -1;
+        private float cell, drawnAt = -1;
         private Vector2 mapFocus;
-        private bool follow, snap = true;
+        private bool follow;
+        private RoomIdentifier shadedRoom, shadedTarget;
+        private int shadedTier;
+        private bool shadedMemory;
         private FacilityZone shownZone = FacilityZone.LightContainment;
         private bool followZone = true;
         private RoomIdentifier hovered;
 
-        private static readonly Vector2 Middle = new(MapWidth / 2, MapHead + (MapHeight - MapHead - MapFoot) * .56f);
         private static readonly Vector2 Overview = new(MapWidth / 2, MapHead + (MapHeight - MapHead - MapFoot) / 2);
 
         private void BuildMap()
@@ -105,11 +104,12 @@ namespace zCore.Features
             viewport = Fill(Abs(mapGroup, 4, 13, 62, 74), Ground, 1, PanelLine, 8);
             viewport.Display.Overflow = Overflow.Hidden;
 
-            // Plan: world stoi w punkcie gracza i się obraca, plan w środku przesuwa się o pozycję gracza.
-            world = Px(viewport, Middle.x, Middle.y, 0, 0);
+            // North-up overview. Tiles, labels and hit testing use the same origin.
+            world = Px(viewport, Overview.x, Overview.y, 0, 0);
             plan = Px(world, 0, 0, 0, 0);
-            for (int i = 0; i < LinkPool; i++) linkPool.Add(Hidden(Fill(Px(plan, 0, 0, 0, 0), Floor)));
-            for (int i = 0; i < TilePool; i++) tilePool.Add(Hidden(Fill(Px(plan, 0, 0, 0, 0), Floor, 2, Clear, 5)));
+            var capacity = Minimap.Capacity();
+            for (int i = 0; i < capacity.Links; i++) linkPool.Add(Hidden(Fill(Px(plan, 0, 0, 0, 0), Floor)));
+            for (int i = 0; i < capacity.Tiles; i++) tilePool.Add(Hidden(Fill(Px(plan, 0, 0, 0, 0), Floor, 2, Clear, 5)));
 
             fogNote = Hidden(Center(Px(viewport, 0, MapHead, MapWidth, MapHeight - MapHead - MapFoot)));
             Txt(fogNote, "NIEZBADANE", 26, Muted, FontType.RobotoMonoBold, 8);
@@ -126,7 +126,7 @@ namespace zCore.Features
             for (int i = 0; i < PinPool; i++) pins.Add(BuildPin());
             wp = BuildWaypoint(overlay, out wpPulse, out wpTag, out wpText);
 
-            me = Px(overlay, Middle.x, Middle.y, 0, 0);
+            me = Px(overlay, 0, 0, 0, 0);
             mePulse = Fill(Px(me, -26, -26, 52, 52), Clear, 2, accent, 26);
             Turn(Fill(Px(me, -13, -15, 26, 26), accent, 3, Dark, 3), 45);
             Turn(Fill(Px(me, -8, 2, 16, 16), Ground), 45);
@@ -291,7 +291,7 @@ namespace zCore.Features
         public void Mark(RoomIdentifier room)
         {
             Minimap.SetWaypoint(Player, room);
-            if (room != null && plugin.Staff.On("gps", Player) && drawn != null) EnsureGps();
+            if (screen == Map) RefreshMap();
         }
         public void ToggleMarker()
         {
@@ -301,7 +301,6 @@ namespace zCore.Features
             {
                 if (Goal(hovered) <= 0) return; // pokoju we mgle nie da się oznaczyć
                 Minimap.SetWaypoint(Player, hovered);
-                EnsureGps();
                 var box = wp;
                 Animate(box, clock, .35f, k => Scale(box, 1.6f - .6f * k), true);
             }
@@ -391,20 +390,38 @@ namespace zCore.Features
         }
 
         /// <summary>Leżące przedmioty w pokazywanej strefie: od T3 w zasięgu, T5 wszystkie. Pokój z siatki gry, bez kosztownego Pickup.Room.</summary>
+        private static readonly List<(Pickup Item, Vector3 Position, RoomIdentifier Room)> pickups = new();
+        private static double pickupUntil;
+        internal static void ClearPickups()
+        {
+            pickups.Clear();
+            pickupUntil = 0;
+        }
+
         private void CollectItems()
         {
             items.Clear();
             if (!Opt(OptItems)) return;
             bool onlyValuable = Opt(OptValuable);
             var valuable = plugin.Config.MinimapValuableItems;
-            foreach (var pickup in Pickup.List)
+            double now = Mirror.NetworkTime.time;
+            if (now >= pickupUntil)
             {
-                if (pickup == null || !pickup.IsSpawned) continue;
-                var position = pickup.Position;
-                if (!position.TryGetRoom(out var room) || room.Zone != shownZone || (tier < 5 && !sight.Contains(room))) continue;
+                pickups.Clear();
+                foreach (var item in Pickup.List)
+                {
+                    if (item == null || !item.IsSpawned) continue;
+                    var pos = item.Position;
+                    if (pos.TryGetRoom(out var owner) && owner != null) pickups.Add((item, pos, owner));
+                }
+                pickupUntil = now + .25;
+            }
+            foreach (var (pickup, position, room) in pickups)
+            {
+                if (!pickup.IsSpawned || room == null || !drawn.Anchors.ContainsKey(room) || room.Zone != shownZone || (tier < 5 && !sight.Contains(room))) continue;
                 bool rare = valuable.Contains(pickup.Type);
                 if (onlyValuable && !rare) continue;
-                items.Add((pickup, rare, position));
+                items.Add((pickup, rare, position, room));
             }
             var from = Player.Position;
             items.Sort((a, b) => a.Valuable != b.Valuable ? (a.Valuable ? -1 : 1) : (a.Position - from).sqrMagnitude.CompareTo((b.Position - from).sqrMagnitude));
@@ -429,12 +446,20 @@ namespace zCore.Features
             }
             var layout = Minimap.Get(shownZone);
             follow = zone == shownZone;
-            float wanted = follow ? FollowCell : Minimap.Fit(layout.Columns, layout.Rows, MapWidth, MapHeight - MapHead - MapFoot, 50, 80).Cell;
-            if (layout != drawn || wanted != drawnAt || drawnTiles.Count == 0) Draw(layout, wanted);
+            float wanted = Minimap.Fit(layout.Columns, layout.Rows, MapWidth, MapHeight - MapHead - MapFoot, 44, 104).Cell;
+            bool redraw = layout != drawn || wanted != drawnAt || drawnTiles.Count == 0;
+            if (redraw) Draw(layout, wanted);
 
             UpdateSight(here);
             UpdateRoute(here);
-            ShadePlan(drawnTiles, drawnLinks, tileOf, here);
+            if (redraw || shadedRoom != here || shadedTarget != routeTo || shadedTier != tier || shadedMemory != Opt(OptMemory))
+            {
+                ShadePlan(drawnTiles, drawnLinks, tileOf, here);
+                shadedRoom = here;
+                shadedTarget = routeTo;
+                shadedTier = tier;
+                shadedMemory = Opt(OptMemory);
+            }
 
             bool blind = !drawnTiles.Any(t => t.Goal > 0);
             if (Changed((fogNote, "on"), blind ? 1 : 0) && blind) Animate(fogNote, clock, .4f, k => Display(fogNote, k), true);
@@ -442,7 +467,9 @@ namespace zCore.Features
 
             CollectSeen();
             CollectItems();
-            var inZone = seen.Where(s => s.Room.Zone == shownZone).OrderBy(s => s.Enemy).ThenBy(s => s.Player.Nickname).ToList();
+            inZone.Clear();
+            foreach (var person in seen) if (person.Room.Zone == shownZone) inZone.Add(person);
+            inZone.Sort((a, b) => a.Enemy != b.Enemy ? a.Enemy.CompareTo(b.Enemy) : string.CompareOrdinal(a.Player.Nickname, b.Player.Nickname));
             int allies = inZone.Count(s => !s.Enemy), enemies = inZone.Count - allies;
 
             // Znaczniki: wygląd tylko przy zmianie (każdy setter pamięta wartość), pozycje w MapFrame.
@@ -450,12 +477,6 @@ namespace zCore.Features
             {
                 var pin = pins[i];
                 bool used = i < inZone.Count;
-                if (!used || pinned.Count <= i || pinned[i].Player != inZone[i].Player)
-                {
-                    pin.Placed = false;
-                    var box = pin.Box;
-                    if (used) Animate(box, clock, .2f, k => Display(box, k), true);
-                }
                 Show(pin.Box, used);
                 if (!used) continue;
                 var s = inZone[i];
@@ -477,30 +498,31 @@ namespace zCore.Features
                 if (Changed((pin.Tag, "tw"), pin.Width)) pin.Tag.Size.Width = pin.Width;
             }
             pinned.Clear();
-            pinned.AddRange(inZone.Take(pins.Count));
+            for (int i = 0; i < inZone.Count && i < pins.Count; i++) pinned.Add(inZone[i]);
 
+            taken.Clear();
             for (int i = 0; i < blips.Count; i++)
             {
                 var blip = blips[i];
                 bool used = i < items.Count;
                 Show(blip.Box, used);
                 if (!used) { blip.Item = null; continue; }
-                var (item, rare, position) = items[i];
-                blip.At = ToPlan(position);
-                if (blip.Item != item)
-                {
-                    blip.Item = item;
-                    var box = blip.Box;
-                    Animate(box, clock, .25f, k => Display(box, k), true);
-                }
+                var (item, rare, position, room) = items[i];
+                blip.Item = item;
+                blip.At = Minimap.PlanPoint(drawn, cell, position, room);
                 Tone(blip.Dot, Minimap.ItemColor(item.Category));
                 Edge(blip.Dot, rare ? Gold : Dark);
-                Show(blip.Pill, rare && Opt(OptNicks));
-                if (!rare) continue;
+                bool label = rare && Opt(OptNicks);
+                Show(blip.Pill, label);
+                if (!label) continue;
                 string name = Minimap.ItemName(item.Type);
                 Set(blip.Name, name);
                 float width = Mathf.Round(14 + name.Length * 6.4f);
                 if (Changed((blip.Pill, "w"), width)) blip.Pill.Size.Width = width;
+                var point = Screen(blip.At);
+                var rect = FreeSpot(point, width);
+                taken.Add(rect);
+                Shift(blip.Pill, rect.x - point.x - 12, rect.y - point.y + 16);
             }
 
             for (int i = 0; i < playerRows.Count; i++)
@@ -549,7 +571,10 @@ namespace zCore.Features
             var target = Minimap.Waypoint(Player);
             Show(wp, target != null && target.Zone == shownZone && drawn.Anchors.ContainsKey(target));
             if (target != null) Label(wpTag, wpText, $"{Minimap.Title(target)}  ·  {Meters(target)} M");
+            LayoutMarkers();
+            MapHover(cursorX * 1920f, cursorY * 1080f);
             if (hovered != null) UpdateTip();
+            MapFrame(true);
         }
 
         /// <summary>Przestawia pulę pod nową strefę albo nowe przybliżenie i wprowadza plan krótkim przenikaniem.</summary>
@@ -561,7 +586,6 @@ namespace zCore.Features
             drawnLinks.Clear();
             drawnLabels.Clear();
             tileOf.Clear();
-            snap = true;
             PlaceLayout(layout, cell, linkPool, tilePool, drawnTiles, drawnLinks, tileOf);
 
             int i = 0;
@@ -573,94 +597,78 @@ namespace zCore.Features
                 float width = 14 + label.Length * 7.6f;
                 PlacePx(box, -width / 2, 0, width, 20);
                 Set(text, label);
-                drawnLabels.Add((box, PlanCell(pair.Value), cell * .25f + 6, tileOf.TryGetValue(pair.Key, out var owner) ? owner : null));
+                drawnLabels.Add((box, PlanCell(pair.Value), cell * .32f + 2, tileOf.TryGetValue(pair.Key, out var owner) ? owner : null));
             }
             for (; i < labelPool.Count; i++) Show(labelPool[i].Box, false);
 
-            // Nowy plan wyłania się z mgły: wszystko startuje od zera i dojeżdża do swojej jasności w MapFrame.
-            foreach (var f in drawnTiles) f.Shown = 0;
-            foreach (var f in drawnLinks) f.Shown = 0;
-            Animate(world, clock, .3f, k => Scale(world, .94f + .06f * k), true);
+            mapFocus = new Vector2(Mathf.Round(layout.Columns * cell / 2), Mathf.Round(layout.Rows * cell / 2));
+            Shift(plan, -mapFocus.x, -mapFocus.y);
         }
 
-        /// <summary>
-        /// Co klatkę: kąt i środek planu dojeżdżają do celu wykładniczo (bez szarpania przy szybkim obrocie), znaczniki tak samo.
-        /// Kąt jest zaokrąglany do 1°, pozycje do piksela, więc stojący gracz nic nie wysyła.
-        /// </summary>
-        private void MapFrame()
+        private void LayoutMarkers()
         {
-            if (drawn == null) return;
-            float dt = Mathf.Min(Time.deltaTime, .1f), k = snap ? 1 : 1 - Mathf.Exp(-Smooth * dt);
-            bool camera = follow && Player.CameraTransform != null;
-            float fog = 1 - Mathf.Exp(-FogSpeed * dt);
-            foreach (var f in drawnTiles) FadeFog(f, fog);
-            foreach (var f in drawnLinks) FadeFog(f, fog);
-            Vector2 center = follow ? Middle : Overview;
-            Vector2 target = camera ? ToPlan(Player.Position) : new Vector2(drawn.Columns * cell / 2, drawn.Rows * cell / 2);
-            float wantedYaw = 0;
-            // W menu kamera jest zablokowana w przypadkowym kierunku, więc plan zawsze ma północ u góry; obracanie zostaje dla GPS.
-            if (camera && Opt(OptRotate) && hidden)
-            {
-                var f = Player.CameraTransform.forward;
-                wantedYaw = Mathf.Atan2(f.x, f.z) * Mathf.Rad2Deg;
-            }
-            mapFocus = Vector2.Lerp(mapFocus, target, k);
-            yaw = Mathf.LerpAngle(yaw, wantedYaw, k);
-            snap = false;
-
-            float shown = Mathf.Round(yaw);
-            if (Changed((world, "yaw"), shown)) Turn(world, -shown);
-            Shift(world, center.x - Middle.x, center.y - Middle.y);
-            Shift(plan, -mapFocus.x, -mapFocus.y);
-
-            Show(me, camera);
-            if (camera)
-            {
-                float pulse = Time.time * .8f % 1f;
-                Scale(mePulse, .7f + pulse * .8f);
-                Display(mePulse, 1 - pulse);
-            }
-
-            var spot = NorthEdge(center, Screen(mapFocus + new Vector2(0, -1), center, shown) - center);
-            Shift(north, spot.x, spot.y);
+            Shift(north, 26, MapHead + 26);
 
             foreach (var (box, at, below, room) in drawnLabels)
             {
-                float alpha = room == null ? 1 : Quantize(room.Shown);
+                float alpha = room == null ? 1 : room.Shown;
                 Show(box, alpha > 0);
                 if (alpha <= 0) continue;
                 Display(box, alpha);
-                var s = Screen(at, center, shown);
+                var s = Screen(at);
                 Shift(box, s.x, s.y + below);
             }
 
             var marked = Minimap.Waypoint(Player);
             if (marked != null && drawn.Anchors.TryGetValue(marked, out var anchor))
             {
-                var s = Screen(PlanCell(anchor), center, shown);
+                var s = Screen(PlanCell(anchor));
                 var edge = new Vector2(Mathf.Clamp(s.x, 26, MapWidth - 26), Mathf.Clamp(s.y, MapHead + 26, MapHeight - MapFoot - 50));
                 Shift(wp, edge.x, edge.y);
-                float pulse = Time.time * .9f % 1f;
-                Scale(wpPulse, .6f + pulse * .9f);
-                Display(wpPulse, 1 - pulse);
             }
 
             foreach (var blip in blips)
             {
                 if (blip.Item == null) continue;
-                var s = Screen(blip.At, center, shown);
+                var s = Screen(blip.At);
                 Shift(blip.Box, s.x, s.y);
             }
+        }
 
+        private float nextMapFrame;
+        private void MapFrame(bool force = false)
+        {
+            if (drawn == null || !force && clock < nextMapFrame) return;
+            if (!force && follow != (PlayerZone() == shownZone)) { RefreshMap(); return; }
+            nextMapFrame = clock + .05f;
+            bool camera = follow && Player.CameraTransform != null;
+            Show(me, camera);
+            Vector2 self = Overview;
+            if (camera)
+            {
+                self = Screen(Minimap.PlanPoint(drawn, cell, Player.Position, PlayerRoom()));
+                Shift(me, self.x, self.y);
+                var dir = Player.CameraTransform.forward;
+                float bearing = Mathf.Round(Mathf.Atan2(dir.x, dir.z) * Mathf.Rad2Deg);
+                if (Changed((me, "bearing"), bearing)) Turn(me, bearing);
+            }
+            if (pinned.Count == 0) return;
             taken.Clear();
-            if (camera) taken.Add(new Rect(center.x - 18, center.y - 18, 36, 36));
+            if (camera) taken.Add(new Rect(self.x - 18, self.y - 18, 36, 36));
             for (int i = 0; i < pinned.Count; i++)
             {
                 var p = pinned[i].Player;
-                if (!p.IsConnected || !p.IsAlive) continue;
-                var s = Screen(ToPlan(p.Position), center, shown);
                 var pin = pins[i];
-                pin.Shown = pin.Placed ? Vector2.Lerp(pin.Shown, s, k) : s;
+                var room = p.IsConnected && p.IsAlive ? p.CurrentRoom?.Identifier : null;
+                if (room != pinned[i].Room || room == null)
+                {
+                    Show(pin.Box, false);
+                    pin.Placed = false;
+                    continue;
+                }
+                Show(pin.Box, true);
+                var s = Screen(Minimap.PlanPoint(drawn, cell, p.Position, room));
+                pin.Shown = s;
                 pin.Placed = true;
                 Shift(pin.Box, pin.Shown.x, pin.Shown.y);
                 taken.Add(new Rect(pin.Shown.x - 10, pin.Shown.y - 10, 20, 20));
@@ -668,58 +676,45 @@ namespace zCore.Features
             for (int i = 0; i < pinned.Count; i++)
             {
                 var pin = pins[i];
-                if (!pin.Placed) continue;
+                if (!pin.Placed || !Opt(OptNicks)) continue;
                 var rect = FreeSpot(pin.Shown, pin.Width);
                 taken.Add(rect);
                 Shift(pin.Tag, rect.x - pin.Shown.x, rect.y - pin.Shown.y);
             }
         }
 
-        private static float Quantize(float v) => Mathf.Round(v * FogStep) / FogStep;
-
-        /// <summary>Jasność dojeżdża do celu; kafelek przy tym rośnie z .8 do 1, więc pokój "wyłania się" z mgły. Wysyła tylko co krok .04.</summary>
-        private void FadeFog(Fog f, float k)
+        private void SetFog(Fog f)
         {
-            f.Shown = Mathf.Abs(f.Goal - f.Shown) < .01f ? f.Goal : Mathf.Lerp(f.Shown, f.Goal, k);
-            float q = Quantize(f.Shown);
-            Show(f.Box, q > 0);
-            if (q <= 0) return;
-            Display(f.Box, q);
-            if (f.Tile) Scale(f.Box, .8f + .2f * q);
+            if (f.Shown == f.Goal && f.Applied) return;
+            f.Applied = true;
+            f.Shown = f.Goal;
+            Show(f.Box, f.Goal > 0);
+            if (f.Goal > 0) Display(f.Box, f.Goal);
         }
 
-        /// <summary>Pierwsze wolne miejsce na plakietkę (prawo/lewo, wyżej/niżej), żeby nie zasłaniała znacznika ani innej plakietki.</summary>
         private Rect FreeSpot(Vector2 at, float width)
         {
             Rect first = default;
             bool any = false;
             foreach (int k in Slots)
-                foreach (int side in new[] { 1, -1 })
+                for (int side = 1; side >= -1; side -= 2)
                 {
                     var rect = new Rect(side > 0 ? at.x + 14 : at.x - 14 - width, at.y - 16 + k * 36, width, 32);
                     if (!any) { first = rect; any = true; }
                     bool inside = rect.x >= 10 && rect.xMax <= MapWidth - 10 && rect.y >= MapHead + 4 && rect.yMax <= MapHeight - MapFoot - 4;
-                    if (inside && !taken.Any(t => rect.x < t.xMax + 3 && t.x < rect.xMax + 3 && rect.y < t.yMax + 3 && t.y < rect.yMax + 3)) return rect;
+                    if (!inside) continue;
+                    bool clear = true;
+                    foreach (var t in taken)
+                        if (rect.x < t.xMax + 3 && t.x < rect.xMax + 3 && rect.y < t.yMax + 3 && t.y < rect.yMax + 3)
+                        { clear = false; break; }
+                    if (clear) return rect;
                 }
+            first.x = Mathf.Clamp(first.x, 10, MapWidth - width - 10);
+            first.y = Mathf.Clamp(first.y, MapHead + 4, MapHeight - MapFoot - 36);
             return first;
         }
 
-        /// <summary>Znaczek N na krawędzi okna, w stronę północy.</summary>
-        private static Vector2 NorthEdge(Vector2 center, Vector2 dir)
-        {
-            dir.Normalize();
-            float tx = dir.x > 0 ? (MapWidth - 30 - center.x) / dir.x : dir.x < 0 ? (30 - center.x) / dir.x : float.MaxValue;
-            float ty = dir.y > 0 ? (MapHeight - MapFoot - 24 - center.y) / dir.y : dir.y < 0 ? (MapHead + 24 - center.y) / dir.y : float.MaxValue;
-            return center + dir * Mathf.Min(tx, ty);
-        }
-
-        /// <summary>Punkt planu na ekranie okna: obrót o -yaw wokół gracza (zgodnie z obrotem elementu world).</summary>
-        private Vector2 Screen(Vector2 point, Vector2 center, float degrees)
-        {
-            var d = point - mapFocus;
-            float a = -degrees * Mathf.Deg2Rad, cos = Mathf.Cos(a), sin = Mathf.Sin(a);
-            return center + new Vector2(d.x * cos - d.y * sin, d.x * sin + d.y * cos);
-        }
+        private Vector2 Screen(Vector2 point) => Overview + point - mapFocus;
 
         /// <summary>Kursor nad mapą: dymek z nazwą pokoju i tym, kto w nim jest.</summary>
         private void MapHover(float x, float y)
@@ -727,20 +722,18 @@ namespace zCore.Features
             RoomIdentifier room = null;
             if (drawn != null && cell > 0 && x > MapLeft && x < MapLeft + MapWidth && y > MapTop + MapHead && y < MapTop + MapHeight - MapFoot)
             {
-                var center = follow ? Middle : Overview;
-                var d = new Vector2(x - MapLeft, y - MapTop) - center;
-                float a = Mathf.Round(yaw) * Mathf.Deg2Rad, cos = Mathf.Cos(a), sin = Mathf.Sin(a);
-                var q = mapFocus + new Vector2(d.x * cos - d.y * sin, d.x * sin + d.y * cos);
+                var d = new Vector2(x - MapLeft, y - MapTop) - Overview;
+                var q = mapFocus + d;
                 var c = new Vector2Int(Mathf.FloorToInt(q.x / cell) + drawn.MinX, drawn.MaxZ - Mathf.FloorToInt(q.y / cell));
                 drawn.Cells.TryGetValue(c, out room);
             }
-            if (room != null) Shift(tip, Mathf.Min(x + 22, 1900 - 250), y + 18);
+            if (room != null && hovered != room) Shift(tip, Mathf.Clamp(x + 22, MapLeft, MapLeft + MapWidth - 260), Mathf.Min(y + 18, MapTop + MapHeight - MapFoot - 58));
             if (room == hovered) return;
             hovered = room;
             Show(tip, room != null);
             if (room == null) return;
             UpdateTip();
-            Animate(tip, clock, .14f, k => Display(tip, k));
+
         }
 
         private void UpdateTip()
@@ -768,7 +761,7 @@ namespace zCore.Features
             tiles.Clear();
             joins.Clear();
             owners.Clear();
-            float side = size * .5f, arm = size * .3f;
+            float side = size * .64f, arm = size * .22f;
             int i = 0;
             foreach (var (a, b) in layout.Links)
             {
@@ -788,7 +781,7 @@ namespace zCore.Features
                 var center = Minimap.PlanPoint(layout, size, pair.Key);
                 var box = boxes[i++];
                 PlacePx(box, center.x - side / 2, center.y - side / 2, side, side);
-                var fog = new Fog { Box = box, A = pair.Value, Tile = true };
+                var fog = new Fog { Box = box, A = pair.Value };
                 tiles.Add(fog);
                 owners[pair.Value] = fog; // pokój na kilku polach: wszystkie pola mają tę samą jasność, wystarczy jedno
             }
@@ -812,6 +805,7 @@ namespace zCore.Features
             {
                 bool mine = t.A == here, lit = Minimap.Visited(Player, t.A), onRoute = routeSet.Contains(t.A);
                 t.Goal = onRoute ? Mathf.Max(Goal(t.A), .6f) : Goal(t.A);
+                SetFog(t);
                 Tone(t.Box, mine ? Tint(.45f) : lit ? FloorLit : Floor);
                 Edge(t.Box, mine ? accent : onRoute ? Gps : Clear);
             }
@@ -820,6 +814,7 @@ namespace zCore.Features
                 bool onRoute = l.A == l.B ? routeSet.Contains(l.A) : routePairs.Contains((l.A, l.B)) || routePairs.Contains((l.B, l.A));
                 float goal = Mathf.Min(owners.TryGetValue(l.A, out var a) ? a.Goal : 0, owners.TryGetValue(l.B, out var b) ? b.Goal : 0);
                 l.Goal = onRoute ? 1 : goal;
+                SetFog(l);
                 Tone(l.Box, onRoute ? Gps : Minimap.Visited(Player, l.A) && Minimap.Visited(Player, l.B) ? FloorLit : Floor);
             }
         }
@@ -840,7 +835,6 @@ namespace zCore.Features
             for (int i = 1; i < route.Count; i++) routePairs.Add((route[i - 1], route[i]));
         }
 
-        private Vector2 ToPlan(Vector3 world) => Minimap.PlanPoint(drawn, cell, world);
 
         private void Scale(DisplayElement e, float s)
         {

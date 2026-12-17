@@ -44,6 +44,7 @@ namespace zCore.Features
         public static void Reset()
         {
             layouts.Clear();
+            MenuView.ClearPickups();
             visited.Clear();
             waypoints.Clear();
         }
@@ -300,8 +301,35 @@ namespace zCore.Features
         public static Vector2 PlanPoint(Layout layout, float cell, Vector2Int c) =>
             new((c.x - layout.MinX + .5f) * cell, (layout.MaxZ - c.y + .5f) * cell);
 
-        public static Vector2 PlanPoint(Layout layout, float cell, Vector3 world) =>
-            new((world.x / RoomIdentifier.GridScale.x - layout.MinX + .5f) * cell, (layout.MaxZ - world.z / RoomIdentifier.GridScale.z + .5f) * cell);
+        // The plan is schematic. Keep local offsets inside the room, including multi-cell rooms.
+        public static Vector2 PlanPoint(Layout layout, float cell, Vector3 world, RoomIdentifier room)
+        {
+            float x = world.x / RoomIdentifier.GridScale.x, z = world.z / RoomIdentifier.GridScale.z;
+            var grid = new Vector2Int(Mathf.RoundToInt(x), Mathf.RoundToInt(z));
+            if (room != null && (!layout.Cells.TryGetValue(grid, out var owner) || owner != room)
+                && layout.Anchors.TryGetValue(room, out var anchor)) grid = anchor;
+            return PlanPoint(layout, cell, grid) + new Vector2(LocalOffset(x - grid.x), -LocalOffset(z - grid.y)) * cell;
+        }
+
+        internal static float LocalOffset(float delta) => Mathf.Clamp(delta, -.5f, .5f) * .4f;
+
+        internal static Vector2 EdgePoint(Vector2 delta, float halfWidth, float halfHeight)
+        {
+            float scale = Mathf.Max(1f, Mathf.Max(Mathf.Abs(delta.x) / halfWidth, Mathf.Abs(delta.y) / halfHeight));
+            return delta / scale;
+        }
+
+        internal static (int Tiles, int Links) Capacity()
+        {
+            int tiles = 0, links = 0;
+            foreach (var zone in Zones)
+            {
+                var layout = Get(zone);
+                tiles = Mathf.Max(tiles, layout.Cells.Count);
+                links = Mathf.Max(links, layout.Links.Count);
+            }
+            return (tiles, links);
+        }
 
         private static Vector2Int Flat(Vector3Int c) => new(c.x, c.z);
 

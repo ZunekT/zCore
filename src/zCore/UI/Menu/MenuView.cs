@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using DisplayKit.Elements;
@@ -35,8 +35,8 @@ namespace zCore.Features
             Array.Empty<string>(), Array.Empty<string>(), Array.Empty<string>(), Array.Empty<string>(), Array.Empty<string>(), Array.Empty<string>()
         };
 
-        private static readonly Color Background = Hex("#060b10"), Panel = Hex("#0f1b24", .94f), PanelLine = Hex("#203240"),
-            Hover = Hex("#172a36"), Line = Hex("#1b2a35"), Track = Hex("#22323e"), Muted = Hex("#7f909e"), Soft = Hex("#cdd7de"),
+        private static readonly Color Background = Hex("#070E1C"), Panel = Hex("#122139", .94f), PanelLine = Hex("#2A4261"),
+            Hover = Hex("#234268"), Line = Hex("#223753"), Track = Hex("#294564"), Muted = Hex("#9CB2CA"), Soft = Hex("#D9E7FA"),
             White = Hex("#f1f5f8"), Gold = Hex("#f2b84b"), Dark = Hex("#05100f"), Clear = new(0, 0, 0, 0);
 
         private enum Kind { Flat, Normal, Card, Primary }
@@ -90,14 +90,18 @@ namespace zCore.Features
         private readonly Dictionary<(object, string), float> numbers = new();
         private readonly List<Tween> tweens = new();
 
-        private readonly DisplayElement bg, logo, slashGroup, chrome, homeGroup, tabGroup, content, playGroup, cursor, chipXp, progress;
+        private readonly DisplayElement bg, logo, slashGroup, chrome, homeGroup, tabGroup, cursor, chipXp;
+        private DisplayElement content, playGroup, progress;
         private readonly DisplayElement[] slashes = new DisplayElement[3];
         private readonly float slashOffset;
-        private readonly DisplayText word, crumb, chipName, chipMeta, badge, page, homeStatus, homeSub, title, name, meta, caption, big, sub;
-        private readonly Stat[] homeCards, cards, bars;
-        private readonly (DisplayText Left, DisplayText Right)[][] stats;
-        private readonly Rows list;
-        private readonly Btn back, ready, hide, menuButton;
+        private readonly DisplayText word, crumb, chipName, chipMeta, badge, page, homeStatus, homeSub;
+        private DisplayText title, name, meta, caption, big, sub;
+        private readonly Stat[] homeCards;
+        private Stat[] cards, bars;
+        private (DisplayText Left, DisplayText Right)[][] stats;
+        private Rows list;
+        private readonly Btn back, menuButton;
+        private Btn ready, hide;
         private readonly List<Btn> homeButtons = new(), tabs = new(), options = new();
         private readonly List<Btn> active = new();
 
@@ -105,12 +109,13 @@ namespace zCore.Features
         private Btn focus;
         private bool constructed;
         private float clock, cursorX = .5f, cursorY = .5f;
+        private int pixelX = 960, pixelY = 540;
         private readonly CameraLock look = new();
         public byte Buttons;
         /// <summary>Menu w trakcie rundy: bez ekranu głównego i intro logo, zakładki z minimapą, sterowanie klawiszami.</summary>
         public readonly bool InRound;
         private readonly int[] screens;
-        private readonly DisplayElement cardGroup, sideGroup;
+        private DisplayElement cardGroup, sideGroup;
         private PlayerRoles.RoleTypeId role;
 
         public MenuView(Plugin plugin, LobbyMenu menu, Player player, bool inRound = false)
@@ -129,7 +134,7 @@ namespace zCore.Features
             var game = inRound ? new[] { plugin.Staff.On("minimap", player) ? Map : Home, Profile, MissionTab, PassTab, SkillTab, Ranking }
                 : new[] { Play, Profile, MissionTab, PassTab, SkillTab, Queue, Ranking };
             screens = game.Concat(new[] { HudTab, Settings }).Where(Enabled).Concat(panels).ToArray();
-            screen = inRound ? Map : Home;
+            screen = inRound ? screens[0] : Home;
             accent = ColorUtility.TryParseHtmlString(plugin.Vip.Accent(player) ?? PlayerSettings.Accent(player), out var c) ? c : new Color(.4f, .89f, .76f);
             string brandTitle = plugin.Config.MenuTitle;
 
@@ -137,7 +142,7 @@ namespace zCore.Features
             canvas.SortOrder = 500;
             canvas.Flex.Grow = 1f;
             // W rundzie tło lekko prześwituje, żeby było widać, że coś się dzieje; w lobby jest kryjące (Micro-HID w ręce).
-            canvas.Background.Color = inRound ? new Color(Background.r, Background.g, Background.b, .9f) : Background;
+            canvas.Background.Color = inRound ? new Color(Background.r, Background.g, Background.b, .975f) : Background;
             canvas.Text.Color = White;
             canvas.Text.Font = FontType.RobotoRegular;
             var root = Abs(canvas, 0, 0, 100, 100);
@@ -145,27 +150,15 @@ namespace zCore.Features
             // ---- tło: poświata, ukośne pasy jak na filmiku, winieta ----
             bg = Abs(root, 0, 0, 100, 100);
             Display(bg, 0);
-            for (int i = 0; i < 4; i++)
-                Fill(Abs(bg, 16 + i * 8f, 6 + i * 7f, 68 - i * 16f, 58 - i * 14f), Tint(.022f), 0, Clear, 2000);
-            foreach (var (x, w, a) in new[] { (14f, 9f, .04f), (40f, 12f, .055f), (68f, 8f, .035f) })
-                Turn(Fill(Abs(bg, x, -30, w, 160), Tint(a)), 24);
-            foreach (var (x, a) in new[] { (29.5f, .22f), (58f, .16f) })
-            {
-                var hairline = Turn(Fill(Abs(bg, x, -30, 0, 160), Tint(a)), 24);
-                hairline.Size.Width = 2f;
-            }
-            for (int i = 0; i < 2; i++)
-            {
-                Fill(Abs(root, 0, i * 3f, 100, 3f), new Color(0, 0, 0, .28f - i * .14f));
-                Fill(Abs(root, 0, 97f - i * 3f, 100, 3f), new Color(0, 0, 0, .3f - i * .15f));
-                Fill(Abs(root, i * 2.4f, 0, 2.4f, 100), new Color(0, 0, 0, .28f - i * .14f));
-                Fill(Abs(root, 97.6f - i * 2.4f, 0, 2.4f, 100), new Color(0, 0, 0, .28f - i * .14f));
-            }
+            Fill(Abs(bg, 0, 0, 100, 10.6f), Hex("#101C30", .96f));
+            Fill(Abs(bg, 0, 89.4f, 100, 10.6f), Hex("#0B1526", .97f));
+            Fill(Abs(bg, 4, 10.45f, 8, .25f), accent);
+            Fill(Abs(bg, 0, 0, .28f, 100), Tint(.55f));
 
             // ---- logo: trzy ukośniki rosną od dołu, zjeżdżają w lewo, potem wchodzi napis ----
             float wordWidth = brandTitle.Length * LogoSize * .6f, slashesWidth = 2 * SlashStep + SlashWidth + 40;
             float left = 960 - (slashesWidth + LogoGap + wordWidth) / 2;
-            logo = Abs(root, 0, 20, 100, 18);
+            logo = Abs(root, 0, 13, 100, 18);
             slashGroup = Px(logo, left, 0, slashesWidth, 194);
             slashOffset = 960 - slashesWidth / 2 - left;
             for (int i = 0; i < 3; i++)
@@ -224,35 +217,68 @@ namespace zCore.Features
             // ---- ekran główny ----
             homeGroup = Abs(root, 0, 0, 100, 100);
             Display(homeGroup, 0);
-            homeStatus = Caption(Abs(homeGroup, 0, 39.6f, 100, 3.4f));
-            homeSub = Txt(Center(Abs(homeGroup, 0, 43.6f, 100, 3)), "", 16, Muted, FontType.RobotoMonoMedium, 2);
-            homeButtons.Add(Button(homeGroup, 8, 51, 20, 17, TabNames[0], TabHints[0], () => Open(Play), 56, Kind.Primary, "01"));
-            var homeTabs = new[] { Profile, MissionTab, screens.Contains(PassTab) ? PassTab : Queue, screens.Contains(SkillTab) ? SkillTab : Ranking, screens.Contains(HudTab) ? HudTab : Settings };
-            for (int i = 0; i < homeTabs.Length; i++)
+            if (!inRound)
             {
-                int tab = homeTabs[i];
-                homeButtons.Add(Button(homeGroup, 28.8f + i * 12.8f, 51, 12, 17, TabNames[tab], TabHints[tab], () => Open(tab), 26, Kind.Card, $"0{i + 2}"));
+                homeStatus = Caption(Abs(homeGroup, 8, 32, 84, 3.4f));
+                homeSub = Txt(Center(Abs(homeGroup, 0, 36, 100, 3)), "", 16, Muted, FontType.RobotoMonoMedium, 2);
+                homeButtons.Add(Button(homeGroup, 8, 42, 23, 26, TabNames[0], TabHints[0], () => Open(Play), 66, Kind.Primary, "01"));
+                var homeTabs = new[] { Profile, MissionTab, screens.Contains(PassTab) ? PassTab : Queue, screens.Contains(SkillTab) ? SkillTab : Ranking, screens.Contains(HudTab) ? HudTab : Settings, VipTab };
+                for (int i = 0; i < homeTabs.Length; i++)
+                {
+                    int tab = homeTabs[i];
+                    var tile = Button(homeGroup, 32 + i % 3 * 20.3f, 42 + i / 3 * 13.5f, 19.5f, 12.5f,
+                        TabNames[tab], TabHints[tab], () => Open(tab), 24, Kind.Card, $"0{i + 2}");
+                    tile.Accent = SectionColor(tab);
+                    Tone(tile.Fill, tile.Accent);
+                    homeButtons.Add(tile);
+                }
+                homeCards = new[] { ("DOŚWIADCZENIE", accent), ("ZCOINY", Gold), ("MISJE DZIENNE", accent), ("MISJE TYGODNIOWE", accent) }
+                    .Select((s, i) => StatCard(Abs(homeGroup, 8 + i * 21.2f, 71, 20.4f, 11.6f), s.Item1, s.Item2, i >= 2)).ToArray();
             }
-            homeCards = new[] { ("DOŚWIADCZENIE", accent), ("ZCOINY", Gold), ("MISJE DZIENNE", accent), ("MISJE TYGODNIOWE", accent) }
-                .Select((s, i) => StatCard(Abs(homeGroup, 8 + i * 21.2f, 71, 20.4f, 11.6f), s.Item1, s.Item2, i >= 2)).ToArray();
 
             // ---- zakładki: lewa kolumna jak raport rundy, prawa z treścią ----
             tabGroup = Abs(root, 0, 0, 100, 100);
             menuButton = Button(tabGroup, 4, 3.6f, 8.4f, 5.2f, "MENU", null, ToggleDrawer, 17, Kind.Normal);
             back = Button(tabGroup, 13.2f, 4.2f, 6.4f, 4f, inRound ? "◂ ZAMKNIJ" : "◂ MENU", null, () => Back(true), 15, Kind.Flat);
-            content = Abs(tabGroup, 0, 0, 100, 100);
+            if (screens.Contains(Map)) BuildMap();
+            BuildStaff();
+            InitDrawer();
+
+            // Kursor: warstwa na cały ekran, przesuwana transformacją, więc klient nie przelicza układu przy każdym ruchu.
+            cursor = NewLayer(530);
+            Fill(Px(cursor, -7, -7, 14, 14), White, 2, Background, 7);
+            Fill(Px(cursor, -3, -3, 6, 6), Hex("#168CFF"), 0, Clear, 3);
+            Display(cursor, 1);
+            cursor.Transform.Translate = new Translate(Length.Percent(50), Length.Percent(50));
+
+            ShowScreen();
+            UpdateActive();
+            Refresh();
+
+            canvas.OnPlayerCanvasConstructed += _ => Intro();
+            canvas.Spawn(player.ReferenceHub);
+            SpawnLayers(false);
+        }
+
+        private void BuildOverview()
+        {
+            content = NewLayer(503);
             cardGroup = Abs(content, 0, 0, 100, 100);
             sideGroup = Abs(content, 0, 0, 100, 100);
-            title = Txt(Abs(cardGroup, 4, 13, 46, 13), "", 112, White, FontType.RobotoBold, -1);
-            var nameRow = Row(Abs(cardGroup, 4, 27, 46, 4));
+            Fill(Abs(cardGroup, 4, 13, 44.8f, 18.4f), Hex("#112942"), 1, PanelLine, 14);
+            Fill(Abs(cardGroup, 4, 14.5f, .28f, 15.4f), accent);
+            Fill(Abs(sideGroup, 53, 13, 43, 15.4f), Hex("#101F37"), 1, PanelLine, 14);
+            title = Txt(Abs(cardGroup, 5.6f, 13, 42, 12), "", 82, White, FontType.RobotoBold, -1);
+            var nameRow = Row(Abs(cardGroup, 5.6f, 25.7f, 42, 4));
             name = Txt(nameRow, "", 30, accent, FontType.RobotoBold);
             name.Spacing.MarginRight = 26f;
             meta = Txt(nameRow, "", 18, Muted, FontType.RobotoMonoRegular, 1);
-            cards = new[] { ("DOŚWIADCZENIE", accent), ("ZCOINY", Gold), (inRound ? "CZAS RUNDY" : "RUNDA ZA", White) }
+            cards = new[] { ("DOŚWIADCZENIE", accent), ("ZCOINY", Gold), (InRound ? "CZAS RUNDY" : "RUNDA ZA", White) }
                 .Select((s, i) => StatCard(Abs(cardGroup, 4 + i * 15.2f, 33, 14.4f, 10.6f), s.Item1, s.Item2, false)).ToArray();
             stats = new[] { 4f, 27.4f }.Select(x =>
             {
-                var col = Abs(cardGroup, x, 46.6f, 21.6f, 22);
+                var col = Fill(Abs(cardGroup, x, 45.6f, 21.6f, 23), Hex("#0D1A2E"), 1, PanelLine, 12);
+                col.Spacing.PaddingLeft = col.Spacing.PaddingRight = 16f;
                 return Enumerable.Range(0, 4).Select(_ =>
                 {
                     var row = Row(col.AddElement(), Justify.SpaceBetween);
@@ -264,8 +290,9 @@ namespace zCore.Features
             }).ToArray();
             bars = new[] { 4f, 27.4f }.Select(x => Segments(Abs(cardGroup, x, 72, 21.6f, 7), 21, null)).ToArray();
 
-            caption = Caption(Abs(sideGroup, 53, 13.2f, 43, 3.2f));
-            big = Txt(Center(Abs(sideGroup, 53, 16.6f, 43, 7.4f)), "", 60, White, FontType.RobotoBold);
+            caption = Caption(Abs(sideGroup, 54, 13.7f, 41, 3.2f));
+            big = Txt(Center(Abs(sideGroup, 53, 16.6f, 43, 7.4f)), "", 46, White, FontType.RobotoBold);
+            big.Text.Overflow = TextOverflow.Ellipsis;
             sub = Txt(Center(Abs(sideGroup, 53, 24.2f, 43, 3)), "", 19, Gold, FontType.RobotoBold);
             for (int i = 0; i < 4; i++)
             {
@@ -279,45 +306,35 @@ namespace zCore.Features
             progress = Fill(Abs(track, 0, 0, 100, 100), accent);
             ready = Button(playGroup, 53, 78.4f, 21.1f, 8.8f, "GOTOWY", null, () => menu.ToggleReady(Player), 28, Kind.Primary);
             hide = Button(playGroup, 74.9f, 78.4f, 21.1f, 8.8f, "UKRYJ MENU", null, () => menu.Close(Player), 22, Kind.Card);
-            if (InRound) BuildMap();
-            BuildSettings();
-            BuildStaff();
-            InitDrawer();
-
-            // Kursor: warstwa na cały ekran, przesuwana transformacją, więc klient nie przelicza układu przy każdym ruchu.
-            cursor = NewLayer(530);
-            var mark = Center(Px(cursor, -14, -17, 28, 28));
-            Txt(mark, "+", 30, White, FontType.RobotoLight).Text.TextShadow = new TextShadow { color = Color.black, offset = new Vector2(1, 1), blurRadius = 2f };
-            Display(cursor, 0);
-            cursor.Transform.Translate = new Translate(Length.Percent(50), Length.Percent(50));
-
-            ShowScreen();
-            UpdateActive();
-            Refresh();
-
-            canvas.OnPlayerCanvasConstructed += _ => Intro();
-            canvas.Spawn(player.ReferenceHub);
-            SpawnLayers(false);
         }
 
         public void Destroy()
         {
             DetachStaff();
-            canvas.Destroy();
+            canvas?.Destroy();
             DestroyLayers();
             gps?.Destroy();
         }
 
-        /// <summary>Wywoływane co klatkę serwera. Dane z profilu odświeża tylko, gdy <paramref name="slow"/>.</summary>
+        // Spread the slow refreshes across frames after a simultaneous join.
+        private double nextData;
+        public bool RefreshDue(double now)
+        {
+            if (now < nextData) return false;
+            nextData = now + (nextData == 0 ? .25 + (Player.Id % 13) * .02 : .5);
+            return true;
+        }
+
         public void Frame(float delta, bool slow)
         {
             if (unspawned.Count > 0) SpawnLayers(true);
             if (!constructed) return;
+            if (resyncPending) Resync();
             Tick(delta);
             MoveCursor();
-            if (screen == Map) MapFrame();
+            if (screen == Map && !drawerOpen && !slow) MapFrame();
             StaffFrame();
-            if (slow) Refresh();
+            if (slow && !drawerOpen) Refresh();
         }
 
         private void Tick(float delta)
@@ -336,7 +353,10 @@ namespace zCore.Features
         /// <summary>Klik: uruchamia przycisk pod kursorem. False, gdy kursor jest poza przyciskami.</summary>
         public bool Click()
         {
-            var b = constructed ? Hit() : null;
+            if (!constructed) return true;
+            MoveCursor();
+            interactionVersion++;
+            var b = Hit();
             if (b == null && drawerOpen) { ToggleDrawer(); return true; }
             // Klik w pokój na mapie stawia albo zdejmuje znacznik GPS (zamiast osobnego klawisza z ustawień serwera).
             if (b == null && screen == Map && hovered != null) { ToggleMarker(); return true; }
@@ -376,28 +396,27 @@ namespace zCore.Features
             ShowLayers(false);
             tweens.Clear();
             hidden = true;
+            ParkedAt = Mirror.NetworkTime.time;
         }
 
         public void Reveal()
         {
             hidden = false;
-            if (gps != null) Show(gps, false);
             Show(canvas, true);
             ShowLayers(true);
             look.Reset();
             followZone = true;
             Refresh();
-            if (constructed) FadeIn();
+            if (constructed) { ShowScreen(); UpdateActive(); FadeIn(); }
         }
 
         private void FadeIn()
         {
-            foreach (var e in new[] { bg, chrome, tabGroup, cursor })
+            foreach (var e in new[] { bg, chrome, tabGroup })
             {
                 var element = e;
-                Animate(element, clock, .25f, k => Display(element, k));
+                Display(element, 1);
             }
-            Animate(content, clock, .3f, k => Shift(content, 0, 18 * (1 - k)), true);
         }
 
         // Kolejność jak na filmiku: ukośniki rosną jeden po drugim, zjeżdżają w lewo, napis ściąga rozstrzelone litery,
@@ -419,12 +438,12 @@ namespace zCore.Features
                 var s = slashes[i];
                 Animate(s, .15f + i * .13f, .26f, k => ScaleY(s, k), true);
             }
-            Animate(slashGroup, .72f, .32f, Slide, true);
-            Animate(word, .9f, .65f, Word, true);
-            Animate(bg, 1f, .8f, k => Display(bg, k));
-            Animate(chrome, 1.3f, .5f, k => Display(chrome, k));
-            Animate(homeGroup, 1.4f, .55f, k => { Display(homeGroup, k); Shift(homeGroup, 0, 26 * (1 - k)); }, true);
-            Animate(cursor, 1.8f, .3f, k => Display(cursor, k));
+            Animate(slashGroup, .38f, .24f, Slide, true);
+            Animate(word, .46f, .32f, Word, true);
+            Animate(bg, 0f, .35f, k => Display(bg, k));
+            Animate(chrome, .3f, .25f, k => Display(chrome, k));
+            Animate(homeGroup, .64f, .28f, k => { Display(homeGroup, k); Shift(homeGroup, 0, 26 * (1 - k)); }, true);
+            Display(cursor, 1);
         }
 
         private void Slide(float k) => Shift(slashGroup, slashOffset * (1 - k), 0);
@@ -432,7 +451,7 @@ namespace zCore.Features
         private void Word(float k)
         {
             Display(word, k);
-            Spacing(word, 44 * (1 - k));
+            Shift(word, 24 * (1 - k), 0);
         }
 
         private void MoveCursor()
@@ -447,13 +466,23 @@ namespace zCore.Features
             if (snap && Player.Role is Exiled.API.Features.Roles.FpcRole)
                 Player.Rotation = Quaternion.Euler(look.AnchorPitch, look.AnchorYaw, 0);
             float x = Mathf.Clamp01(cursorX + delta.x / SpanX), y = Mathf.Clamp01(cursorY + delta.y / SpanY);
-            if (Mathf.Abs(x - cursorX) < .0006f && Mathf.Abs(y - cursorY) < .0006f) return;
+            if (x == cursorX && y == cursorY) return;
             cursorX = x;
             cursorY = y;
+            int px = Mathf.RoundToInt(x * 1920f), py = Mathf.RoundToInt(y * 1080f);
+            if (pixelX == px && pixelY == py) return;
+            pixelX = px;
+            pixelY = py;
             cursor.Transform.Translate = new Translate(Length.Percent(x * 100), Length.Percent(y * 100));
             var hit = Hit();
-            if (hit != null && hit != focus) { focus = hit; Paint(); }
-            if (screen == Map) MapHover(x * 1920, y * 1080);
+            if (hit != focus)
+            {
+                var previous = focus;
+                focus = hit;
+                if (previous != null) Paint(previous);
+                if (hit != null) Paint(hit);
+            }
+            if (screen == Map && !drawerOpen) MapHover(x * 1920, y * 1080);
         }
 
         private Btn Hit()
@@ -468,42 +497,54 @@ namespace zCore.Features
         {
             if (drawerOpen) ToggleDrawer();
             if (target == screen) return;
-            int from = screen;
+            interactionVersion++;
             screen = target;
             option = 0;
             ShowScreen();
-            var group = screen == Home ? homeGroup : content;
-            bool sideways = from != Home && screen != Home;
-            Animate("screen", clock, .24f, k => { Display(group, k); Shift(group, sideways ? 30 * (1 - k) : 0, sideways ? 0 : 18 * (1 - k)); }, true);
-            if (screen == Home) Animate(logo, clock, .24f, k => Display(logo, k));
             UpdateActive();
             Refresh();
         }
 
+        private Color SectionColor(int tab) => tab switch
+        {
+            AdminTab => AdminRed, DevTab => DevViolet, VipTab or Ranking => Gold,
+            MissionTab => Hex("#69E4BD"), SkillTab => Hex("#83B7FF"), PassTab => Hex("#CEACFF"),
+            Profile => Hex("#83DDFF"), Queue => Hex("#FFC18B"), _ => accent,
+        };
+
         private void ShowScreen()
         {
             ShowGroups();
-            if (screen == Settings) IntroSettings();
-            Set(title, screen == Home ? "" : TabNames[screen]);
+            Ink(crumb, SectionColor(screen));
             Set(crumb, screen == Home ? "MENU GŁÓWNE" : TabNames[screen]);
-            bool hasOptions = Options[Math.Max(0, screen)].Length > 0;
+            if (!OverviewActive) return;
+            Ink(title, SectionColor(screen));
+            Set(title, TabNames[screen]);
+            bool hasOptions = Options[screen].Length > 0;
             Place(list.Box, hasOptions ? 36.8f : screen == Play ? 34.6f : 30.4f, hasOptions ? 50 : screen == Play ? 41.6f : 56.4f);
         }
 
         /// <summary>Sama widoczność grup, bez animacji wejścia: używana też przy ponownym wysłaniu stanu.</summary>
+        private bool OverviewActive => screen is Play or Profile or MissionTab or Queue or Ranking;
+
         private void ShowGroups()
         {
             Show(homeGroup, screen == Home);
             Show(logo, screen == Home);
-            Show(tabGroup, screen != Home);
-            Show(playGroup, screen == Play);
-            Show(cardGroup, screen is not (Home or Map or Settings or AdminTab or DevTab or VipTab or HudTab or PassTab or SkillTab));
-            Show(sideGroup, screen is not (Home or Map or Settings or AdminTab or DevTab or VipTab or HudTab or PassTab or SkillTab));
+            Show(tabGroup, true);
+            Show(back.Box, screen != Home);
+            if (OverviewActive && content == null) BuildOverview();
+            if (content != null)
+            {
+                Show(content, OverviewActive);
+                Show(playGroup, screen == Play);
+            }
             if (mapGroup != null) Show(mapGroup, screen == Map);
-            Show(settingsGroup, screen == Settings);
+            if (screen == Settings && settingsGroup == null) BuildSettings();
+            if (settingsGroup != null) Show(settingsGroup, screen == Settings);
             ShowStaff();
             ShowExtra();
-            Shift(pathBox, screen == Home ? 0 : 310, 0);
+            Shift(pathBox, screen == Home ? 190 : 310, 0);
         }
 
         private void SetOption(int index)
@@ -516,12 +557,12 @@ namespace zCore.Features
         private void UpdateActive()
         {
             active.Clear();
-            if (screen == Home) active.AddRange(homeButtons);
-            else if (drawerOpen)
+            if (drawerOpen)
             {
                 active.Add(menuButton);
                 active.AddRange(tabs);
             }
+            else if (screen == Home) { active.AddRange(homeButtons); active.Add(menuButton); }
             else
             {
                 active.Add(menuButton);
@@ -547,43 +588,33 @@ namespace zCore.Features
         // Stan: 0 zwykły, 1 aktualna zakładka / opcja, 2 pod kursorem. Pod kursorem przycisk zalewa się akcentem od lewej.
         private void Paint()
         {
-            foreach (var b in active)
+            foreach (var b in active) Paint(b);
+        }
+
+        private void Paint(Btn b)
+        {
+            var ac = b.Accent.a > 0 ? b.Accent : accent;
+            int state = b == focus ? 2 : b.Target == screen || (screen >= 0 && Options[screen].Length > 0 && b == options[option]) || IsShownZone(b) || IsToggleOn(b) || IsStaffOn(b) || IsExtraOn(b) ? 1 : 0;
+            if (b.State == state) return;
+            b.State = state;
+            bool flat = b.Kind == Kind.Flat, primary = b.Kind == Kind.Primary, on = state == 2;
+            Tone(b.Box, on && flat ? Hover : flat ? Clear : state == 1 ? Hex("#203B5D") : Panel);
+            Edge(b.Box, on ? (flat ? Clear : ac) : state == 1 || primary ? ac : flat ? Clear : PanelLine);
+            Ink(b.Label, on ? (flat ? White : Dark) : state == 1 || primary ? ac : flat ? Muted : White);
+            if (b.Sub != null) Ink(b.Sub, on ? Dark : Muted);
+            if (b.Index != null) Ink(b.Index, on ? Dark : Muted);
+            if (b.Arrow != null) Ink(b.Arrow, on ? Dark : primary ? ac : Muted);
+            if (b.Fill != null)
             {
-                var ac = b.Accent.a > 0 ? b.Accent : accent;
-                int state = b == focus ? 2 : b.Target == screen || (screen >= 0 && Options[screen].Length > 0 && b == options[option]) || IsShownZone(b) || IsToggleOn(b) || IsStaffOn(b) || IsExtraOn(b) ? 1 : 0;
-                if (b.State == state) continue;
-                b.State = state;
-                bool flat = b.Kind == Kind.Flat, primary = b.Kind == Kind.Primary, on = state == 2;
-                Tone(b.Box, on && flat ? Hover : flat ? Clear : Panel);
-                Edge(b.Box, on ? (flat ? Clear : ac) : state == 1 || primary ? ac : flat ? Clear : PanelLine);
-                Ink(b.Label, on ? (flat ? White : Dark) : state == 1 || primary ? ac : flat ? Muted : White);
-                foreach (var t in new[] { b.Sub, b.Index, b.Arrow })
-                    if (t != null) Ink(t, on ? Dark : t == b.Arrow && primary ? ac : Muted);
-                if (b.Fill != null)
-                {
-                    tweens.RemoveAll(t => t.Key == b.Fill);
-                    if (on) Animate(b.Fill, clock, .16f, k => Width(b.Fill, k * 100), true);
-                    else Width(b.Fill, 0);
-                }
-                if (b.Arrow != null)
-                {
-                    var arrow = b.Arrow;
-                    Animate(arrow, clock, .16f, k => Shift(arrow, on ? -10 * (1 - k) : 0, 0), true);
-                }
+                if (on) Width(b.Fill, 100);
+                Show(b.Fill, on);
             }
         }
 
         private void Refresh()
         {
             var profile = plugin.Profiles.Get(Player);
-            var lobby = LobbyMenu.Lobby().ToList();
-            short wait = Round.LobbyWaitingTime;
-            bool counting = wait >= 0 && !Round.IsLobbyLocked;
-            int readyCount = lobby.Count(menu.Ready.Contains);
-            float countdown = menu.Progress(wait) * 100;
-            string status = counting ? $"START ZA {wait} S" : Round.IsLobbyLocked ? "LOBBY ZABLOKOWANE" : "CZEKAMY NA GRACZY";
-            var midnight = DateTime.Today.AddDays(1) - DateTime.Now;
-
+            var lobby = InRound ? null : LobbyMenu.Lobby().ToList();
             var elapsed = Round.ElapsedTime;
             Set(page, (InRound ? $"RUNDA {(int)elapsed.TotalMinutes:00}:{elapsed.Seconds:00}" : $"LOBBY {lobby.Count} / {Server.MaxPlayerCount}") +
                 $"     {plugin.Config.MenuTitle}  /  {Array.IndexOf(screens, screen) + 2:00}");
@@ -597,8 +628,6 @@ namespace zCore.Features
             long need = max ? 0 : plugin.Levels.GetRequiredXp(profile.Level);
             float xp = max || need <= 0 ? 100 : Mathf.Clamp01((float)profile.Xp / need) * 100;
             string level = $"{(profile.Prestige > 0 ? $"P{profile.Prestige}  ·  " : "")}LVL {profile.Level}";
-            var daily = plugin.Missions.GetToday(profile, DateTime.Now, false).ToList();
-            var weekly = plugin.Missions.GetToday(profile, DateTime.Now, true).ToList();
 
             Set(chipName, Player.Nickname);
             Set(chipMeta, $"{level}  ·  {profile.Coins:N0} zC");
@@ -627,6 +656,16 @@ namespace zCore.Features
                 RefreshStaff(profile);
                 return;
             }
+            lobby ??= LobbyMenu.Lobby().ToList();
+            short wait = Round.LobbyWaitingTime;
+            bool counting = wait >= 0 && !Round.IsLobbyLocked;
+            int readyCount = lobby.Count(menu.Ready.Contains);
+            float countdown = menu.Progress(wait) * 100;
+            string status = counting ? $"START ZA {wait} S" : Round.IsLobbyLocked ? "LOBBY ZABLOKOWANE" : "CZEKAMY NA GRACZY";
+            var now = DateTime.Now;
+            var midnight = now.Date.AddDays(1) - now;
+            var daily = plugin.Missions.GetToday(profile, now, false);
+            var weekly = plugin.Missions.GetToday(profile, now, true);
             if (screen == Home)
             {
                 Set(homeStatus, $"NASTĘPNA RUNDA  ·  {status}");
@@ -758,36 +797,25 @@ namespace zCore.Features
 
         private DisplayText Caption(DisplayElement box, float dash = 140f)
         {
-            Row(box, Justify.Center);
-            void Diamond()
-            {
-                var d = Fill(box.AddElement(), accent);
-                d.Size.Width = 8f;
-                d.Size.Height = 8f;
-                Turn(d, 45);
-            }
-            void Dash()
-            {
-                var l = Fill(box.AddElement(), PanelLine);
-                l.Size.Width = dash;
-                l.Size.Height = 1f;
-                l.Spacing.MarginLeft = 18f;
-                l.Spacing.MarginRight = 18f;
-            }
-            Diamond();
-            Dash();
-            var text = Txt(box, "", 16, accent, FontType.RobotoMonoBold, 4);
-            Dash();
-            Diamond();
+            Row(box, Justify.FlexStart);
+            var rule = Fill(box.AddElement(), accent, 0, Clear, 2);
+            rule.Size.Width = 4;
+            rule.Size.Height = 18;
+            rule.Spacing.MarginRight = 12;
+            var text = Txt(box, "", 15, Soft, FontType.RobotoMonoBold, 2);
+            var line = Fill(box.AddElement(), PanelLine);
+            line.Flex.Grow = 1;
+            line.Size.Height = 1;
+            line.Spacing.MarginLeft = 16;
             return text;
         }
 
         private Stat StatCard(DisplayElement box, string label, Color color, bool segments)
         {
-            Fill(box, Panel, 1, PanelLine, 5);
+            Fill(box, Panel, 1, PanelLine, 12);
             box.Spacing.PaddingLeft = 22f;
             box.Spacing.PaddingRight = 22f;
-            box.Spacing.PaddingTop = 20f;
+            box.Spacing.PaddingTop = 14f;
             var bar = Fill(Abs(box, 0, 0, 34, 0), color == White ? Muted : color);
             bar.Size.Height = 3f;
             if (segments)
@@ -797,7 +825,7 @@ namespace zCore.Features
                 return s;
             }
             Txt(box, label, 14, Muted, FontType.RobotoMonoMedium, 1.5f);
-            var value = Txt(box, "", 40, color, FontType.RobotoBold);
+            var value = Txt(box, "", 34, color, FontType.RobotoBold);
             value.Spacing.MarginTop = 8f;
             return new Stat { Bar = bar, Value = value };
         }
@@ -837,7 +865,8 @@ namespace zCore.Features
             else
             {
                 b.Box.Border.Width = kind == Kind.Primary ? 2f : 1f;
-                b.Box.Border.Radius = 6f;
+                b.Box.Border.Radius = large ? 14f : 9f;
+                b.Box.Display.Overflow = Overflow.Hidden;
                 b.Fill = Fill(Abs(b.Box, 0, 0, 0, 100), accent);
             }
             if (large)
@@ -846,7 +875,7 @@ namespace zCore.Features
                 b.Box.Align.JustifyContent = Justify.FlexEnd;
                 b.Box.Spacing.PaddingLeft = 26f;
                 b.Box.Spacing.PaddingRight = 26f;
-                b.Box.Spacing.PaddingBottom = 24f;
+                b.Box.Spacing.PaddingBottom = h > 10 ? 18f : 8f;
                 var stripe = Fill(Abs(b.Box, 0, 0, 0, 100), kind == Kind.Primary ? accent : Track);
                 stripe.Size.Width = 5f;
                 if (index != null) b.Index = Txt(Px(b.Box, 26, 20, 60, 24), index, 15, Muted, FontType.RobotoMonoBold, 2);
@@ -879,8 +908,10 @@ namespace zCore.Features
             for (int i = 0; i < count; i++)
             {
                 var row = Row(rows.Box.AddElement(), Justify.SpaceBetween);
-                row.Spacing.PaddingTop = 9f;
-                row.Spacing.PaddingBottom = 9f;
+                if (i % 2 == 0) row.Background.Color = Hex("#1A2D48", .62f);
+                row.Spacing.PaddingLeft = row.Spacing.PaddingRight = 9f;
+                row.Spacing.PaddingTop = 6f;
+                row.Spacing.PaddingBottom = 6f;
                 row.Border.TopWidth = 1f;
                 row.Border.TopColor = Line;
                 rows.Items.Add((row, Txt(row, "", 20, Soft, FontType.RobotoRegular), Txt(row, "", 19, accent, FontType.RobotoMonoBold)));

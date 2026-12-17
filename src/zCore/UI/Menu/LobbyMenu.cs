@@ -24,7 +24,8 @@ namespace zCore.Features
         private readonly Plugin plugin;
         private readonly Dictionary<Player, MenuView> views = new();
         // Menu z rundy po zamknięciu zostaje u klienta schowane, żeby ponowne otwarcie nie wysyłało setek elementów.
-        private readonly Dictionary<Player, MenuView> parked = new();
+        private readonly Dictionary<Player, MenuView> parked = new(), radars = new();
+        private double sweepAt;
         private readonly HashSet<Player> tutorials = new();
         private readonly Dictionary<RankingType, (double Until, List<RankingEntry> List)> rankings = new();
         internal readonly HashSet<Player> Ready = new();
@@ -120,6 +121,7 @@ namespace zCore.Features
             {
                 view.Hide();
                 parked[player] = view;
+                if (Minimap.Waypoint(player) != null && !radars.ContainsKey(player)) radars[player] = new MenuView(plugin, player);
                 return;
             }
             view.Destroy();
@@ -132,6 +134,8 @@ namespace zCore.Features
             foreach (var player in views.Keys.ToList()) Close(player);
             foreach (var view in parked.Values) view.Destroy();
             parked.Clear();
+            foreach (var radar in radars.Values) radar.Destroy();
+            radars.Clear();
             Ready.Clear();
             rankings.Clear();
             longestWait = 0;
@@ -146,6 +150,7 @@ namespace zCore.Features
             if (parked.TryGetValue(player, out view)) view.Destroy();
             views.Remove(player);
             parked.Remove(player);
+            if (radars.TryGetValue(player, out var radar)) { radar.Destroy(); radars.Remove(player); }
             tutorials.Remove(player);
             Ready.Remove(player);
         }
@@ -174,12 +179,13 @@ namespace zCore.Features
         /// <summary>Znacznik z komendy: przez widok gracza, żeby od razu powstał mały GPS w rogu.</summary>
         public bool MarkRoom(Player player, MapGeneration.RoomIdentifier room)
         {
-            if (player == null || !(views.TryGetValue(player, out var view) || parked.TryGetValue(player, out view)))
+            if (player == null || room == null) return false;
+            if (views.TryGetValue(player, out var view)) view.Mark(room);
+            else
             {
                 Minimap.SetWaypoint(player, room);
-                return false;
+                if (!radars.ContainsKey(player)) radars[player] = new MenuView(plugin, player);
             }
-            view.Mark(room);
             if (!loop.IsRunning) loop = Timing.RunCoroutine(Loop());
             return true;
         }
@@ -307,20 +313,18 @@ namespace zCore.Features
 
         private IEnumerator<float> Loop()
         {
-            double nextSlow = 0;
             // Po zamknięciu menu w rundzie pętla zostaje, dopóki ktoś ma znacznik: mała minimapa GPS w rogu ekranu.
-            while (views.Count > 0 || parked.Values.Any(v => v.NeedsHud))
+            while (views.Count > 0 || parked.Count > 0 || radars.Count > 0)
             {
                 double now = NetworkTime.time;
-                bool slow = now >= nextSlow;
-                if (slow) nextSlow = now + .5;
+                long stamp = System.Diagnostics.Stopwatch.GetTimestamp();
                 buffer.Clear();
-                buffer.AddRange(views);
+                foreach (var entry in views) buffer.Add(entry);
                 foreach (var pair in buffer)
                 {
                     try
                     {
-                        pair.Value.Frame(Timing.DeltaTime, slow);
+                        pair.Value.Frame(Timing.DeltaTime, pair.Value.RefreshDue(now));
                     }
                     catch (Exception e)
                     {
@@ -328,14 +332,33 @@ namespace zCore.Features
                         Forget(pair.Key);
                     }
                 }
+                if (buffer.Count > 0) plugin.Admin.Sample("Menu", stamp);
+                stamp = System.Diagnostics.Stopwatch.GetTimestamp();
                 buffer.Clear();
-                buffer.AddRange(parked);
+                if (parked.Count > 0 && now >= sweepAt)
+                {
+                    sweepAt = now + 1;
+                    foreach (var entry in parked)
+                        if (now - entry.Value.ParkedAt >= 8) buffer.Add(entry);
+                    foreach (var entry in buffer)
+                    {
+                        parked.Remove(entry.Key);
+                        entry.Value.Destroy();
+                    }
+                    buffer.Clear();
+                }
+                foreach (var entry in radars) buffer.Add(entry);
                 foreach (var pair in buffer)
                 {
-                    if (!pair.Value.NeedsHud) continue;
                     try
                     {
-                        pair.Value.HudFrame(Timing.DeltaTime, slow);
+                        if (Minimap.Waypoint(pair.Key) == null)
+                        {
+                            radars.Remove(pair.Key);
+                            pair.Value.Destroy();
+                            continue;
+                        }
+                        pair.Value.HudFrame(Timing.DeltaTime, pair.Value.RefreshDue(now), !views.ContainsKey(pair.Key));
                     }
                     catch (Exception e)
                     {
@@ -343,6 +366,8 @@ namespace zCore.Features
                         Forget(pair.Key);
                     }
                 }
+                if (buffer.Count > 0) plugin.Admin.Sample("GPS", stamp);
+                buffer.Clear();
                 yield return Timing.WaitForOneFrame;
             }
         }

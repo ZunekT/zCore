@@ -14,6 +14,11 @@ namespace zCore.Display
     {
         protected readonly List<T> Items = new();
 
+        public bool Visible
+        {
+            get { foreach (var item in Items) if (item.Root.Visible) return true; return false; }
+        }
+
         public void Tick(double now)
         {
             foreach (T item in Items)
@@ -23,8 +28,6 @@ namespace zCore.Display
 
                 if (now >= item.Until)
                     item.Root.Show(false);
-                else
-                    item.Root.Animate(now, item.Start, item.Until, Slide, sideways: Sideways);
             }
         }
 
@@ -36,10 +39,6 @@ namespace zCore.Display
                 item.Root.Show(false);
             }
         }
-
-        protected virtual float Slide => 10f;
-
-        protected virtual bool Sideways => false;
 
         protected T Take(double now, float duration)
         {
@@ -57,9 +56,8 @@ namespace zCore.Display
                     chosen = item;
             }
 
-            chosen.Start = now;
             chosen.Until = now + duration;
-            chosen.Root.Opacity(0);
+            chosen.Root.Opacity(1);
             chosen.Root.Show(true);
             return chosen;
         }
@@ -67,36 +65,35 @@ namespace zCore.Display
         internal abstract class Slot
         {
             public Box Root;
-            public double Start, Until;
+            public double Until;
         }
     }
 
     /// <summary>
-    /// Powiadomienia w prawym górnym rogu, najwyżej trzy naraz: karta z ikoną w kolorze, tytułem i paskiem czasu,
-    /// wsuwana z prawej. Ogłoszenia dla całego serwera idą osobno, na środku u góry.
+    /// Karty powiadomien i ogloszenia pojawiaja sie w jednej aktualizacji.
     /// </summary>
     internal sealed class ToastStack : Slots<ToastStack.Toast>
     {
         private readonly Box announcement, announceLine;
         private readonly Label announceTitle, announceBody;
-        private double announceStart, announceUntil;
+        private double announceUntil;
 
         public ToastStack(DisplayElement canvas)
         {
             Box center = Dk.Layer(canvas);
             center.Raw.Position.Top = Length.Percent(5f);
             announcement = Dk.Box(center.E);
-            announcement.Raw.Size.Width = 640;
+            announcement.Raw.Size.Width = 590;
             announcement.Raw.Align.AlignItems = Align.Center;
-            announcement.Raw.Background.Color = Dk.Hex("#0A1016", .9f);
+            announcement.Raw.Background.Color = Dk.Hex("#122B47", .9f);
             Dk.Border(announcement.Raw, 1, Dk.Fade(Dk.Gold, .35f), 12);
             Dk.Padding(announcement.Raw, 14, 28);
             announceLine = Dk.Box(announcement.E);
-            Dk.Size(announceLine.Raw, 120, 3);
+            Dk.Size(announceLine.Raw, 48, 4);
             announceLine.Raw.Border.Radius = 2;
             announceLine.Raw.Spacing.MarginBottom = 10;
             announceTitle = Dk.Label(announcement.E, "", FontType.RobotoBold, 20, Dk.Gold, TextAnchor.MiddleCenter);
-            announceTitle.Raw.Text.LetterSpacing = 5f;
+            announceTitle.Raw.Text.LetterSpacing = 2f;
             announceBody = Dk.Label(announcement.E, "", FontType.RobotoMedium, 16, Dk.Text, TextAnchor.MiddleCenter);
             announceBody.Raw.Text.Wrap = WhiteSpace.Normal;
             announceBody.Raw.Spacing.MarginTop = 6;
@@ -111,18 +108,14 @@ namespace zCore.Display
                 Items.Add(new Toast(corner.E));
         }
 
-        protected override float Slide => 40f;
-
-        protected override bool Sideways => true;
-
         public void Show(double now, Color color, string title, string body, float duration)
         {
             Toast toast = Take(now, duration);
             toast.Icon.BorderColor(color);
             toast.Icon.Background(Dk.Fade(color, .12f));
-            toast.Glyph.Set(string.IsNullOrEmpty(title) ? "!" : Dk.Clean(title).Substring(0, 1).ToUpperInvariant(), color);
+            string glyph = Dk.Clean(title);
+            toast.Glyph.Set(glyph.Length == 0 || glyph[0] == '<' ? "!" : glyph.Substring(0, 1).ToUpperInvariant(), color);
             toast.Bar.Background(color);
-            toast.Bar.WidthPercent(100);
             toast.Title.Set(title, color);
             toast.Body.Set(body);
             toast.Body.Show(!string.IsNullOrEmpty(body));
@@ -130,28 +123,22 @@ namespace zCore.Display
 
         public void Announce(double now, Color color, string title, string body, float duration)
         {
-            announceStart = now;
             announceUntil = now + duration;
             announcement.BorderColor(Dk.Fade(color, .35f));
             announceLine.Background(color);
             announceTitle.Set(title, color);
             announceBody.Set(body);
             announceBody.Show(!string.IsNullOrEmpty(body));
-            announcement.Opacity(0);
+            announcement.Opacity(1);
             announcement.Show(true);
         }
+
+        public new bool Visible => base.Visible || announcement.Visible;
 
         public new void Tick(double now)
         {
             base.Tick(now);
-            // Pasek czasu w krokach co 5%: około 20 zmian na powiadomienie zamiast jednej na klatkę.
-            foreach (var t in Items)
-                if (t.Root.Visible)
-                    t.Bar.WidthPercent(Mathf.Round((float)((t.Until - now) / (t.Until - t.Start)) * 20) * 5);
-
-            if (!announcement.Visible) return;
-            if (now >= announceUntil) announcement.Show(false);
-            else announcement.Animate(now, announceStart, announceUntil, 14f, .35, .5);
+            if (announcement.Visible && now >= announceUntil) announcement.Show(false);
         }
 
         public new void Clear()
@@ -168,43 +155,44 @@ namespace zCore.Display
             public Toast(DisplayElement parent)
             {
                 Root = Dk.Box(parent, true);
-                Root.Raw.Size.Width = 400;
+                Root.Raw.Size.Width = 362;
                 Root.Raw.Align.AlignItems = Align.Center;
-                Root.Raw.Background.Color = Dk.Hex("#0A121A", .9f);
+                Root.Raw.Background.Color = Dk.Hex("#0D1D35", .97f);
                 Dk.Border(Root.Raw, 1, Dk.Fade(Dk.Line, .9f), 10);
-                Dk.Padding(Root.Raw, 11, 14);
+                Dk.Padding(Root.Raw, 13, 16);
                 Root.Raw.Spacing.MarginBottom = 8;
 
                 Icon = Dk.Box(Root.E);
-                Dk.Size(Icon.Raw, 32, 32);
-                Icon.Raw.Border.Width = 2;
-                Icon.Raw.Border.Radius = 16;
+                Dk.Size(Icon.Raw, 36, 36);
+                Icon.Raw.Border.Width = 1;
+                Icon.Raw.Border.Radius = 10;
                 Icon.Raw.Align.AlignItems = Align.Center;
                 Icon.Raw.Align.JustifyContent = Justify.Center;
-                Glyph = Dk.Label(Icon.E, "", FontType.RobotoBold, 14, Color.white, TextAnchor.MiddleCenter);
+                Glyph = Dk.Label(Icon.E, "", FontType.RobotoBold, 18, Color.white, TextAnchor.MiddleCenter);
 
                 Box content = Dk.Box(Root.E);
                 content.Raw.Flex.Grow = 1;
                 content.Raw.Flex.Shrink = 1;
                 content.Raw.Spacing.MarginLeft = 12;
-                Title = Dk.Label(content.E, "", FontType.RobotoMonoBold, 12, Color.white);
-                Title.Raw.Text.LetterSpacing = 2f;
-                Body = Dk.Label(content.E, "", FontType.RobotoMedium, 15, Dk.Text);
+                Title = Dk.Label(content.E, "", FontType.RobotoBold, 15, Color.white);
+                Title.Raw.Text.LetterSpacing = 1f;
+                Body = Dk.Label(content.E, "", FontType.RobotoRegular, 14, Dk.Text);
                 Body.Raw.Text.Wrap = WhiteSpace.Normal;
                 Body.Raw.Spacing.MarginTop = 3;
 
                 Bar = Dk.Box(Root.E);
                 Bar.Raw.Position.Position = UnityEngine.UIElements.Position.Absolute;
-                Bar.Raw.Position.Left = 10;
-                Bar.Raw.Position.Bottom = 0;
-                Bar.Raw.Size.Height = 2;
+                Bar.Raw.Position.Left = 0;
+                Bar.Raw.Position.Top = 13;
+                Bar.Raw.Position.Bottom = 13;
+                Bar.Raw.Size.Width = 4;
                 Bar.Raw.Border.Radius = 1;
                 Root.Show(false);
             }
         }
     }
 
-    /// <summary>Krótkie wpisy po prawej stronie, np. zdobyte XP. Najwyżej cztery naraz, wsuwane z prawej.</summary>
+    /// <summary>Krótkie wpisy po prawej stronie, np. zdobyte XP. Najwyżej cztery naraz.</summary>
     internal sealed class FeedStack : Slots<FeedStack.Entry>
     {
         public FeedStack(DisplayElement canvas)
@@ -218,10 +206,6 @@ namespace zCore.Display
             for (int i = 0; i < 4; i++)
                 Items.Add(new Entry(layer.E));
         }
-
-        protected override float Slide => 24f;
-
-        protected override bool Sideways => true;
 
         public void Show(double now, Color color, string value, string description)
         {
@@ -240,16 +224,16 @@ namespace zCore.Display
             {
                 Root = Dk.Box(parent, true);
                 Root.Raw.Align.AlignItems = Align.Center;
-                Root.Raw.Background.Color = Dk.Hex("#0A121A", .78f);
+                Root.Raw.Background.Color = Dk.Hex("#0B1A32", .94f);
                 Dk.Border(Root.Raw, 1, Dk.Fade(Dk.Line, .7f), 12);
-                Dk.Padding(Root.Raw, 4, 12);
+                Dk.Padding(Root.Raw, 6, 12);
                 Root.Raw.Spacing.MarginBottom = 5;
                 Description = Dk.Label(Root.E, "", FontType.RobotoMedium, 13, Dk.Dim);
                 Value = Dk.Label(Root.E, "", FontType.RobotoBold, 16, Color.white);
                 Value.Raw.Spacing.MarginLeft = 9;
                 Dot = Dk.Box(Root.E);
-                Dk.Size(Dot.Raw, 6, 6);
-                Dot.Raw.Border.Radius = 3;
+                Dk.Size(Dot.Raw, 3, 16);
+                Dot.Raw.Border.Radius = 2;
                 Dot.Raw.Spacing.MarginLeft = 9;
                 Root.Show(false);
             }

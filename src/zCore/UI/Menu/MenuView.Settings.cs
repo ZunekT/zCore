@@ -42,17 +42,17 @@ namespace zCore.Features
 
         private void BuildSettings()
         {
-            settingsGroup = Abs(content, 0, 0, 100, 100);
+            settingsGroup = NewLayer(505);
 
-            Caption(Abs(settingsGroup, 4, 13.2f, 46, 3.2f), 80).Content = "TIER MINIMAPY";
-            var card = Fill(Abs(settingsGroup, 4, 17.6f, 46, 15.4f), Panel, 1, PanelLine, 6);
+            Caption(Abs(settingsGroup, 4, 13.2f, 46, 3.2f), 80).Content = "ZASIEG I DOSTEP";
+            var card = Fill(Abs(settingsGroup, 4, 17.6f, 46, 15.4f), Hex("#113652"), 1, Hex("#305F7A"), 14);
             Fill(Abs(card, 0, 0, 30, 0), accent).Size.Height = 3f;
             card.Flex.Direction = FlexDirection.Column;
             card.Align.JustifyContent = Justify.Center;
             card.Spacing.PaddingLeft = 28f;
             card.Spacing.PaddingRight = 28f;
             var head = Row(card.AddElement());
-            tierBig = Txt(head, "", 50, accent, FontType.RobotoBold);
+            tierBig = Txt(head, "", 44, accent, FontType.RobotoBold);
             tierName = Txt(head, "", 24, White, FontType.RobotoMonoBold, 3);
             tierName.Spacing.MarginLeft = 22f;
             var strip = Row(card.AddElement());
@@ -85,7 +85,7 @@ namespace zCore.Features
                 ladder.Add((box, stripe, name, need));
             }
 
-            Caption(Abs(settingsGroup, 53, 13.2f, 43, 3.2f), 80).Content = "USTAWIENIA MINIMAPY";
+            Caption(Abs(settingsGroup, 53, 13.2f, 43, 3.2f), 80).Content = "WARSTWY MAPY I GPS";
             for (int i = 0; i < MinimapToggles.Length; i++)
             {
                 int index = i;
@@ -152,23 +152,6 @@ namespace zCore.Features
             toggleRows[index].Button.State = -1;
             Paint();
             RefreshSettings(profile);
-        }
-
-        /// <summary>Wiersze wjeżdżają po kolei przy wejściu na zakładkę.</summary>
-        private void IntroSettings()
-        {
-            for (int i = 0; i < ladder.Count; i++)
-            {
-                var box = ladder[i].Box;
-                Display(box, 0);
-                Animate(box, clock + .05f + i * .045f, .28f, k => { Display(box, k); Shift(box, -24 * (1 - k), 0); }, true);
-            }
-            for (int i = 0; i < toggleRows.Count; i++)
-            {
-                var box = toggleRows[i].Button.Box;
-                Display(box, 0);
-                Animate(box, clock + .08f + i * .04f, .28f, k => { Display(box, k); Shift(box, 24 * (1 - k), 0); }, true);
-            }
         }
 
         private void RefreshSettings(PlayerProfile profile)

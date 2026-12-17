@@ -25,11 +25,11 @@ namespace zCore.Display
             root = Dk.Layer(canvas);
             root.Raw.Position.Top = Length.Percent(13);
 
-            emblem = new Emblem(root.E, .62f);
-            rank = Dk.Divider(root.E, "", 120, Dk.Gold, 15);
+            emblem = new Emblem(root.E, .49f);
+            rank = Dk.Divider(root.E, "", 84, Dk.Gold, 15);
 
-            title = Dk.Label(root.E, "NOWY POZIOM", FontType.RobotoBold, 56, Color.white, TextAnchor.MiddleCenter);
-            title.Raw.Text.LetterSpacing = 1f;
+            title = Dk.Label(root.E, "NOWY POZIOM", FontType.RobotoBold, 44, Color.white, TextAnchor.MiddleCenter);
+            title.Raw.Text.LetterSpacing = 4f;
             title.Raw.Spacing.MarginTop = 8;
             Dk.Shadow(title.Raw, 10);
 
@@ -55,7 +55,7 @@ namespace zCore.Display
             string gained = points > 0 ? $"+{points} {(points == 1 ? "punkt" : "punkty")} umiejetnosci" : "Nowe nagrody w tablecie";
             subtitle.Set(free > 0 ? $"{gained}   /   {free} wolne" : gained);
 
-            root.Opacity(0);
+            root.Opacity(1);
             root.Show(true);
         }
 
@@ -86,10 +86,7 @@ namespace zCore.Display
                 }
                 else
                 {
-                    float appear = Dk.Ease((float)((now - start) / .4));
-                    float vanish = Mathf.Clamp01((float)((until - now) / .6));
-                    root.Opacity(Mathf.Min(appear, vanish));
-                    root.Scale(.86f + .14f * appear);
+                    if (until - now < .3) root.Opacity((float)((until - now) / .3));
                 }
             }
 

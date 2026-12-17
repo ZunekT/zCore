@@ -15,8 +15,8 @@ namespace zCore.Features
     /// </summary>
     internal sealed partial class MenuView
     {
-        private const float GpsX = 28f, GpsY = 28f, GpsW = 360f, GpsH = 250f, GpsStrip = 46f, GpsCell = 40f;
-        private static readonly Vector2 GpsCenter = new(GpsW / 2, (GpsH - GpsStrip) * .62f);
+        private const float GpsX = 28f, GpsY = 28f, GpsW = 322f, GpsH = 242f, GpsStrip = 58f, GpsCell = 42f;
+        private static readonly Vector2 GpsCenter = new(GpsW / 2, (GpsH - GpsStrip) * .5f);
 
         private DisplayCanvas gps;
         private DisplayElement gpsFrame, gpsWorld, gpsPlan, gpsWp, gpsPulse, gpsMe;
@@ -29,8 +29,17 @@ namespace zCore.Features
         private float gpsYaw;
         private bool gpsReady, gpsOn, gpsSnap = true, hidden;
 
-        /// <summary>Pętla menu trzyma ten widok przy życiu, dopóki jest znacznik albo mapka jeszcze się nie schowała.</summary>
-        public bool NeedsHud => gps != null && (gpsOn || Minimap.Waypoint(Player) != null);
+
+        public double ParkedAt { get; private set; }
+
+        public MenuView(Plugin plugin, Exiled.API.Features.Player player)
+        {
+            this.plugin = plugin;
+            Player = player;
+            InRound = hidden = true;
+            accent = ColorUtility.TryParseHtmlString(PlayerSettings.Accent(player), out var c) ? c : White;
+            EnsureGps();
+        }
 
         private void EnsureGps()
         {
@@ -40,12 +49,13 @@ namespace zCore.Features
             gps.Flex.Grow = 1f;
             gps.Background.Color = Clear;
 
-            gpsFrame = Fill(Px(gps, GpsX, GpsY, GpsW, GpsH), Hex("#081016", .88f), 1, Alpha(accent, .45f), 10);
+            gpsFrame = Fill(Px(gps, GpsX, GpsY, GpsW, GpsH), Hex("#0A172B", .96f), 1, Alpha(accent, .45f), 10);
             gpsFrame.Display.Overflow = Overflow.Hidden;
             gpsWorld = Px(gpsFrame, GpsCenter.x, GpsCenter.y, 0, 0);
             gpsPlan = Px(gpsWorld, 0, 0, 0, 0);
-            for (int i = 0; i < LinkPool; i++) gpsLinkPool.Add(Hidden(Fill(Px(gpsPlan, 0, 0, 0, 0), Floor)));
-            for (int i = 0; i < TilePool; i++) gpsTilePool.Add(Hidden(Fill(Px(gpsPlan, 0, 0, 0, 0), Floor, 2, Clear, 3)));
+            var capacity = Minimap.Capacity();
+            for (int i = 0; i < capacity.Links; i++) gpsLinkPool.Add(Hidden(Fill(Px(gpsPlan, 0, 0, 0, 0), Floor)));
+            for (int i = 0; i < capacity.Tiles; i++) gpsTilePool.Add(Hidden(Fill(Px(gpsPlan, 0, 0, 0, 0), Floor, 2, Clear, 3)));
 
             gpsWp = BuildWaypoint(gpsFrame, out gpsPulse, out var tag, out _);
             Show(tag, false);
@@ -63,8 +73,12 @@ namespace zCore.Features
             bar.Spacing.MarginRight = 10f;
             var column = left.AddElement();
             column.Flex.Direction = FlexDirection.Column;
+            column.Size.MaxWidth = 210;
             gpsTitle = Txt(column, "", 15, White, FontType.RobotoBold);
-            gpsHint = Txt(column, "", 10, Gps, FontType.RobotoMonoBold, 1);
+            gpsTitle.Text.Overflow = TextOverflow.Ellipsis;
+            gpsHint = Txt(column, "", 11, Gps, FontType.RobotoMonoBold, 1);
+            gpsHint.Spacing.MarginTop = 2;
+            gpsHint.Text.Overflow = TextOverflow.Ellipsis;
             gpsDist = Txt(strip, "", 18, Gps, FontType.RobotoBold);
             foreach (var (x, y) in new[] { (0f, 0f), (1f, 0f) })
             {
@@ -78,10 +92,9 @@ namespace zCore.Features
         }
 
         /// <summary>Co klatkę dla schowanego menu: pokazuje/chowa mapkę, dwa razy na sekundę liczy plan, co klatkę obrót i pozycje.</summary>
-        public void HudFrame(float delta, bool slow)
+        public void HudFrame(float delta, bool slow, bool visible)
         {
-            Tick(delta);
-            bool on = hidden && gpsReady && Player.IsAlive && Minimap.Waypoint(Player) != null;
+            bool on = visible && gpsReady && Player.IsAlive && Minimap.Waypoint(Player) != null;
             if (on != gpsOn)
             {
                 gpsOn = on;
@@ -89,33 +102,37 @@ namespace zCore.Features
                 if (on)
                 {
                     gpsSnap = true;
-                    RefreshGps();
-                    var frame = gpsFrame;
-                    Animate(frame, clock, .35f, k => { Display(frame, k); Shift(frame, -24 * (1 - k), 0); }, true);
+                    slow = true;
                 }
             }
             if (!on) return;
-            if (slow) RefreshGps();
+            var here = PlayerRoom();
+            if (slow || here != routeFrom || Minimap.Waypoint(Player) != routeTo) RefreshGps(here);
             MoveGps(Mathf.Min(delta, .1f));
         }
 
-        private void RefreshGps()
+        private void RefreshGps(RoomIdentifier here)
         {
-            var here = PlayerRoom();
             var target = Minimap.Waypoint(Player);
             bool inside = here != null && Minimap.Zones.Contains(here.Zone);
             Show(gpsWorld, inside);
+            Show(gpsMe, inside);
             if (!inside || target == null)
             {
+                gpsLayout = null;
+                UpdateRoute(here);
                 Set(gpsTitle, target != null ? Minimap.Title(target) : "-");
                 Set(gpsHint, "GPS  ·  WRÓĆ DO PLACÓWKI");
                 Set(gpsDist, "");
                 Show(gpsWp, false);
                 return;
             }
+            int previous = tier;
             tier = Minimap.Tier(plugin, Player);
+            bool memory = Opt(OptMemory);
             LoadToggles();
             var layout = Minimap.Get(here.Zone);
+            bool shade = layout != gpsLayout || here != routeFrom || target != routeTo || previous != tier || memory != Opt(OptMemory);
             if (layout != gpsLayout)
             {
                 gpsLayout = layout;
@@ -124,7 +141,7 @@ namespace zCore.Features
             }
             UpdateSight(here);
             UpdateRoute(here);
-            ShadePlan(gpsTiles, gpsLinks, gpsTileOf, here);
+            if (shade) ShadePlan(gpsTiles, gpsLinks, gpsTileOf, here);
 
             Set(gpsTitle, Minimap.Title(target));
             bool other = routeNext != FacilityZone.None;
@@ -138,25 +155,24 @@ namespace zCore.Features
         private void MoveGps(float dt)
         {
             if (gpsLayout == null || Player.CameraTransform == null) return;
-            float k = gpsSnap ? 1 : 1 - Mathf.Exp(-Smooth * dt), fog = gpsSnap ? 1 : 1 - Mathf.Exp(-FogSpeed * dt);
+            float k = gpsSnap ? 1 : 1 - Mathf.Exp(-Smooth * dt);
             gpsSnap = false;
-            foreach (var f in gpsTiles) FadeFog(f, fog);
-            foreach (var f in gpsLinks) FadeFog(f, fog);
 
-            gpsFocus = Vector2.Lerp(gpsFocus, Minimap.PlanPoint(gpsLayout, GpsCell, Player.Position), k);
+            gpsFocus = Minimap.PlanPoint(gpsLayout, GpsCell, Player.Position, routeFrom);
             var forward = Player.CameraTransform.forward;
             gpsYaw = Mathf.LerpAngle(gpsYaw, Opt(OptRotate) ? Mathf.Atan2(forward.x, forward.z) * Mathf.Rad2Deg : 0, k);
             float shown = Mathf.Round(gpsYaw);
+            float bearing = Mathf.Round(Mathf.Atan2(forward.x, forward.z) * Mathf.Rad2Deg - shown);
+            if (Changed((gpsMe, "bearing"), bearing)) Turn(gpsMe, bearing);
             if (Changed((gpsWorld, "yaw"), shown)) Turn(gpsWorld, -shown);
+            gpsFocus = new Vector2(Mathf.Round(gpsFocus.x), Mathf.Round(gpsFocus.y));
             Shift(gpsPlan, -gpsFocus.x, -gpsFocus.y);
 
-            var end = routeNext != FacilityZone.None ? route.LastOrDefault() : Minimap.Waypoint(Player);
+            var end = routeNext != FacilityZone.None ? (route.Count > 0 ? route[route.Count - 1] : null) : routeTo;
             if (end == null || !gpsLayout.Anchors.TryGetValue(end, out var anchor)) return;
-            var s = GpsCenter + Spin(Minimap.PlanPoint(gpsLayout, GpsCell, anchor) - gpsFocus, -shown);
-            Shift(gpsWp, Mathf.Clamp(s.x, 16, GpsW - 16), Mathf.Clamp(s.y, 16, GpsH - GpsStrip - 16));
-            float pulse = Time.time * .9f % 1f;
-            Scale(gpsPulse, .6f + pulse * .9f);
-            Display(gpsPulse, 1 - pulse);
+            var delta = Spin(Minimap.PlanPoint(gpsLayout, GpsCell, anchor) - gpsFocus, -shown);
+            var point = GpsCenter + Minimap.EdgePoint(delta, GpsCenter.x - 22, GpsCenter.y - 22);
+            Shift(gpsWp, point.x, point.y);
         }
 
         private static Vector2 Spin(Vector2 d, float degrees)

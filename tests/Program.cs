@@ -27,6 +27,13 @@ try
     Check(c.Specializations.Count == 25 && c.Specializations.Select(x => x.Effect).Distinct().Count() == 25, "25 unique effects");
     Check(c.Cosmetics[0].Owned(new PlayerProfile { Collection = new() { "noc" } }), "cosmetic after YAML reload");
     Check(!c.Cosmetics.Single(x => x.Id == "echo").Owned(new PlayerProfile()), "hidden title locked");
+    Check(Minimap.LocalOffset(0) == 0 && Minimap.LocalOffset(.5f) == .2f && Minimap.LocalOffset(-.5f) == -.2f, "room center and edges");
+    Check(Minimap.LocalOffset(3f) < .32f && Minimap.LocalOffset(-3f) > -.32f, "room fallback stays on tile");
+    Check(Minimap.EdgePoint(new Vector2(30, -20), 140, 70) == new Vector2(30, -20), "GPS nearby marker");
+    Check(Minimap.EdgePoint(new Vector2(-210, 210), 140, 70) == new Vector2(-70, 70), "GPS preserves diagonal bearing");
+    Check(Minimap.EdgePoint(Vector2.zero, 140, 70) == Vector2.zero, "GPS arrival");
+    var fit = Minimap.Fit(13, 9, 1190, 689, 44, 104);
+    Check(fit.X >= 43.99 && fit.Y >= 43.99 && Math.Abs(fit.X * 2 + 13 * fit.Cell - 1190) < .01, "zone fits viewport");
     var look = new CameraLock();
     bool snap;
     Check(look.Step(10, 0, 0, out snap) == Vector2.zero && !snap && look.AnchorYaw == 10, "camera lock anchors on first read");

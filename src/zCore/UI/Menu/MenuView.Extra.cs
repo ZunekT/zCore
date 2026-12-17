@@ -6,7 +6,6 @@ using DisplayKit.Enums;
 using UnityEngine;
 using UnityEngine.UIElements;
 using zCore.Data;
-using UiScale = UnityEngine.UIElements.Scale;
 
 namespace zCore.Features
 {
@@ -27,8 +26,8 @@ namespace zCore.Features
         private readonly List<Btn> swatches = new(), sizes = new(), anchors = new();
         private readonly List<Toggle> partRows = new();
         private Toggle hideRow, compactRow;
-        private DisplayElement pvStripe, pvDiamond, pvFill, pvPanel;
-        private DisplayText pvLevel, pvNick, pvCoins, pvLine;
+        private zCore.Display.HudView preview;
+        private DisplayElement previewStage;
 
         // ---- PASS ----
         private DisplayText passTier, passSub, passXp, premTitle, premNote;
@@ -100,17 +99,13 @@ namespace zCore.Features
 
         private bool IsExtraOn(Btn b)
         {
+            if (screen != HudTab) return screen == SkillTab && branchButtons.IndexOf(b) == branch;
             var c = plugin.Profiles.Get(Player)?.Career;
-            if (c == null || !IsExtra(screen)) return false;
-            if (screen == HudTab)
-            {
-                int sw = swatches.IndexOf(b);
-                if (sw >= 0) return PlayerSettings.Palette[sw].Hex.Equals(PlayerSettings.Accent(Player), StringComparison.OrdinalIgnoreCase);
-                if (sizes.IndexOf(b) is var si && si >= 0) return c.HudSize == si;
-                if (anchors.IndexOf(b) is var ai && ai >= 0) return c.HudAnchor == ai;
-                return false;
-            }
-            return screen == SkillTab && branchButtons.IndexOf(b) == branch;
+            if (c == null) return false;
+            int sw = swatches.IndexOf(b);
+            if (sw >= 0) return PlayerSettings.Palette[sw].Hex.Equals(PlayerSettings.Accent(Player), StringComparison.OrdinalIgnoreCase);
+            int si = sizes.IndexOf(b), ai = anchors.IndexOf(b);
+            return si >= 0 && c.HudSize == si || ai >= 0 && c.HudAnchor == ai;
         }
 
         private void Repaint(IEnumerable<Btn> buttons)
@@ -169,35 +164,8 @@ namespace zCore.Features
             hudGroup = NewLayer(505);
 
             Caption(Abs(hudGroup, 4, 13.2f, 46, 3.2f), 90).Content = "PODGLAD";
-            var stage = Fill(Abs(hudGroup, 4, 17.6f, 46, 13f), Hex("#081016", .9f), 1, PanelLine, 8);
-            Center(stage);
-            for (int i = 0; i < 6; i++) Fill(Abs(stage, 8 + i * 16, 0, 0, 100), Tint(.03f)).Size.Width = 1f;
-            pvPanel = Row(Fill(stage.AddElement(), Hex("#0A121A", .92f), 1, PanelLine, 10));
-            pvPanel.Size.Width = 460f;
-            pvPanel.Size.Height = 58f;
-            pvPanel.Spacing.PaddingLeft = 18f;
-            pvPanel.Spacing.PaddingRight = 16f;
-            pvStripe = Fill(Px(pvPanel, 0, 10, 3, 38), accent, 0, Clear, 2);
-            var badge = Px(pvPanel, 18, 10, 38, 38);
-            pvDiamond = Turn(Fill(Px(badge, 7, 7, 24, 24), Hex("#16202B"), 2, accent, 3), 45);
-            pvLevel = Txt(Center(Px(badge, 0, 0, 38, 38)), "", 13, White, FontType.RobotoBold);
-            var mid = pvPanel.AddElement();
-            mid.Flex.Grow = 1f;
-            mid.Spacing.MarginLeft = 50f;
-            pvNick = Txt(mid, "", 15, White, FontType.RobotoBold);
-            var track = Fill(mid.AddElement(), Track, 0, Clear, 2);
-            track.Size.Height = 3f;
-            track.Spacing.MarginTop = 5f;
-            track.Spacing.MarginBottom = 5f;
-            pvFill = Fill(track.AddElement(), accent, 0, Clear, 2);
-            pvFill.Size.Height = Length.Percent(100);
-            pvLine = Txt(mid, "", 10, Muted, FontType.RobotoMonoMedium, 1);
-            var side = pvPanel.AddElement();
-            side.Align.AlignItems = Align.FlexEnd;
-            side.Spacing.PaddingLeft = 14f;
-            side.Border.LeftWidth = 1f;
-            side.Border.LeftColor = Line;
-            pvCoins = Txt(side, "", 15, Gold, FontType.RobotoBold);
+            previewStage = Fill(Abs(hudGroup, 4, 17.6f, 46, 13f), Hex("#162D48"), 1, PanelLine, 14);
+            preview = new zCore.Display.HudView(previewStage);
 
             Caption(Abs(hudGroup, 4, 33.2f, 46, 3.2f), 90).Content = "KOLOR";
             for (int i = 0; i < PlayerSettings.Palette.Length; i++)
@@ -206,7 +174,7 @@ namespace zCore.Features
                 var (n, hex) = PlayerSettings.Palette[i];
                 float x = 4 + i % 4 * 11.6f, y = 37.4f + i / 4 * 7.6f;
                 var b = Chip(hudGroup, x, y, 11f, 6.8f, n, () => SetColor(index));
-                var dot = Fill(Px(b.Box, 14, 0, 14, 14), Hex(hex), 2, Dark, 7);
+                var dot = Fill(Px(b.Box, 14, 0, 22, 16), Hex(hex), 1, Dark, 5);
                 dot.Position.Top = Length.Percent(50);
                 dot.Transform.Translate = new Translate(0, -7);
                 b.Label.Spacing.MarginLeft = 18f;
@@ -256,21 +224,8 @@ namespace zCore.Features
         private void RefreshHud(PlayerProfile profile)
         {
             var c = profile.Career;
-            var color = Hex(PlayerSettings.Accent(Player));
-            Tone(pvStripe, color);
-            Edge(pvDiamond, color);
-            Tone(pvFill, color);
-            bool max = plugin.Levels.IsMaxLevel(profile);
-            long need = plugin.Levels.GetRequiredXp(profile.Level);
-            Width(pvFill, c.HudHidden.Contains("xp") ? 0 : max || need <= 0 ? 100 : Mathf.Clamp01((float)profile.Xp / need) * 100);
-            Set(pvLevel, profile.Level.ToString());
-            Set(pvNick, Player.Nickname);
-            Set(pvCoins, c.HudHidden.Contains("coins") ? "" : $"{profile.Coins:N0} zC");
-            Set(pvLine, c.HudHidden.Contains("missions") ? "" : "DZIEN 1/3  ·  TYDZ 0/3  ·  PASS 4/30");
-            float scale = Hud.Scales[c.HudSize];
-            if (Changed((pvPanel, "sc"), scale)) pvPanel.Transform.Scale = new UiScale(new Vector3(scale, scale, 1));
-            if (Changed((pvPanel, "w"), c.Compact ? 1 : 0)) pvPanel.Size.Width = c.Compact ? 330f : 460f;
-            Display(pvPanel, c.HideHud ? .25f : 1);
+            preview.Apply(plugin.Hud.State(Player, profile), clock, true);
+            Display(previewStage, c.HideHud ? .35f : 1);
 
             SetToggle(hideRow, !c.HideHud);
             SetToggle(compactRow, c.Compact);
@@ -282,12 +237,12 @@ namespace zCore.Features
         private void BuildPass()
         {
             passGroup = NewLayer(505);
-            var head = Fill(Abs(passGroup, 4, 13.2f, 58, 19f), Panel, 1, PanelLine, 8);
+            var head = Fill(Abs(passGroup, 4, 13.2f, 58, 19f), Hex("#103457"), 1, Hex("#33688C"), 14);
             head.Spacing.PaddingLeft = 30f;
             head.Spacing.PaddingTop = 22f;
             head.Spacing.PaddingRight = 30f;
             Fill(Abs(head, 0, 0, 22, 0), accent).Size.Height = 3f;
-            for (int i = 0; i < 5; i++) Turn(Fill(Abs(head, 60 + i * 7, -40, 2.6f, 180), Tint(.05f)), 24);
+            Txt(Center(Abs(head, 69, 13, 30, 48)), "PASS", 70, Hex("#22527A"), FontType.RobotoBold, 5);
             passSub = Txt(head, "", 14, Muted, FontType.RobotoMonoBold, 3);
             var row = Row(head.AddElement());
             row.Align.AlignItems = Align.FlexEnd;
@@ -301,10 +256,10 @@ namespace zCore.Features
             passFill = Fill(track.AddElement(), accent, 0, Clear, 4);
             passFill.Size.Height = Length.Percent(100);
 
-            var prem = Fill(Abs(passGroup, 63.4f, 13.2f, 32.6f, 19f), Hex("#1a140a", .94f), 2, Gold, 8);
+            var prem = Fill(Abs(passGroup, 63.4f, 13.2f, 32.6f, 19f), Hex("#31223A", .94f), 2, Gold, 8);
             prem.Spacing.PaddingLeft = 26f;
             prem.Spacing.PaddingTop = 20f;
-            for (int i = 0; i < 4; i++) Turn(Fill(Abs(prem, 55 + i * 9, -40, 3, 180), new Color(Gold.r, Gold.g, Gold.b, .07f)), 24);
+            Fill(Abs(prem, 0, 12, .7f, 76), Gold);
             premTitle = Txt(prem, "PREMIUM", 30, Gold, FontType.RobotoBold, 4);
             premNote = Txt(prem, "", 14, Soft, FontType.RobotoMonoMedium, 1);
             premNote.Spacing.MarginTop = 6f;
@@ -321,7 +276,7 @@ namespace zCore.Features
                 col.Top.Size.Height = 4f;
                 col.Tier = Txt(Center(Abs(col.Box, 0, 1.6f, 100, 8)), "", 20, White, FontType.RobotoMonoBold, 2);
                 (col.Free, col.FreeText, col.FreeState) = RewardCard(col.Box, 11, Panel, PanelLine);
-                (col.Prem, col.PremText, col.PremState) = RewardCard(col.Box, 56, Hex("#171209", .94f), new Color(Gold.r, Gold.g, Gold.b, .45f));
+                (col.Prem, col.PremText, col.PremState) = RewardCard(col.Box, 56, Hex("#241E36", .94f), new Color(Gold.r, Gold.g, Gold.b, .45f));
                 passCols.Add(col);
             }
             prevButton = Chip(passGroup, 4, 81.6f, 6, 5.6f, "◂", () => Scroll(-PassColumns + 1));
@@ -333,6 +288,7 @@ namespace zCore.Features
         {
             var box = Fill(Abs(col, 0, y, 100, 42), bg, 1, line, 6);
             Center(box);
+            Txt(box, y > 50 ? "PREMIUM" : "FREE", 11, y > 50 ? Gold : accent, FontType.RobotoMonoBold, 2).Spacing.MarginBottom = 12f;
             box.Spacing.PaddingLeft = 8f;
             box.Spacing.PaddingRight = 8f;
             var text = Txt(box, "", 15, White, FontType.RobotoBold);
@@ -452,10 +408,11 @@ namespace zCore.Features
                 int index = i;
                 var b = Button(skillGroup, 4, 17.6f + i * 9.4f, 22, 8.6f, SkillTree.GetName(branches[i]).ToUpperInvariant(), "", () => SetBranch(index), 19, Kind.Normal);
                 b.Box.Align.AlignItems = Align.FlexStart;
-                b.Box.Spacing.PaddingLeft = 24f;
+                b.Box.Spacing.PaddingLeft = 60f;
+                b.Index = Txt(Center(Abs(b.Box, 0, 0, 14, 100)), (i + 1).ToString("00"), 16, Muted, FontType.RobotoMonoBold);
                 branchButtons.Add(b);
             }
-            var points = Fill(Abs(skillGroup, 4, 66, 22, 21), Panel, 2, accent, 8);
+            var points = Fill(Abs(skillGroup, 4, 66, 22, 21), Hex("#133653"), 1, accent, 16);
             Center(points);
             Txt(points, "WOLNE PUNKTY", 14, Muted, FontType.RobotoMonoBold, 3);
             freeBig = Txt(points, "", 72, accent, FontType.RobotoBold);
@@ -489,7 +446,7 @@ namespace zCore.Features
                     pips[p].Size.Height = 5f;
                     pips[p].Spacing.MarginRight = 5f;
                 }
-                var right = Center(Abs(b.Box, 74, 0, 26, 100));
+                var right = Center(Fill(Abs(b.Box, 75, 26, 23, 48), Tint(.12f), 0, Clear, 10));
                 b.Arrow = Txt(right, "", 13, Muted, FontType.RobotoMonoBold, 1);
                 skillTiles.Add((b, pips));
             }
@@ -498,12 +455,6 @@ namespace zCore.Features
         private void SetBranch(int index)
         {
             branch = index;
-            for (int i = 0; i < skillTiles.Count; i++)
-            {
-                var box = skillTiles[i].Button.Box;
-                Display(box, 0);
-                Animate(box, clock + i * .03f, .24f, k => { Display(box, k); Shift(box, 0, 16 * (1 - k)); }, true);
-            }
             Refresh();
             UpdateActive();
             Repaint(branchButtons);
@@ -591,9 +542,6 @@ namespace zCore.Features
         private void InitDrawer()
         {
             notice = Txt(Center(Abs(tabGroup, 30, 86.4f, 40, 2.8f)), "", 15, accent, FontType.RobotoMonoBold, 2);
-            drawerRoot = NewLayer(520);
-            BuildDrawer();
-            Show(drawerRoot, false);
             Row(menuButton.Box, Justify.Center);
             var bars = menuButton.Box.AddElement();
             bars.Spacing.MarginLeft = 16f;
@@ -610,11 +558,12 @@ namespace zCore.Features
         {
             drawerDim = Fill(Abs(drawerRoot, 0, 0, 100, 100), new Color(0, 0, 0, .62f));
             drawerSlide = Abs(drawerRoot, 0, 0, 100, 100);
-            var panel = Fill(Abs(drawerSlide, 0, 0, 22, 100), Hex("#071016", .985f));
+            var panel = Fill(Abs(drawerSlide, 0, 0, 22, 100), Hex("#0C1A30", .985f));
             panel.Border.RightWidth = 1f;
             panel.Border.RightColor = PanelLine;
             Fill(Abs(panel, 0, 0, 100, 0), accent).Size.Height = 3f;
-            for (int i = 0; i < 4; i++) Turn(Fill(Abs(panel, 30 + i * 18, -20, 4, 140), Tint(.025f)), 24);
+            Fill(Abs(panel, 0, 0, 100, 8), Hex("#132C4A"));
+            Txt(Row(Abs(panel, 7, 0, 90, 8)), "NAWIGACJA", 22, White, FontType.RobotoBold, 2);
             var head = Row(Abs(drawerSlide, 1.6f, 10.2f, 19, 3));
             Txt(head, "///", 18, accent, FontType.RobotoMonoBold).Spacing.MarginRight = 14f;
             Txt(head, plugin.Config.MenuTitle, 16, Soft, FontType.RobotoMonoBold, 3);
@@ -652,14 +601,9 @@ namespace zCore.Features
 
             drawerOpen = !drawerOpen;
             bool open = drawerOpen;
-            if (open) Show(drawerRoot, true);
-            Animate("drawer", clock, open ? .26f : .18f, k =>
-            {
-                float v = open ? k : 1 - k;
-                Display(drawerDim, v);
-                Shift(drawerSlide, -430 * (1 - v), 0);
-                if (!open && k >= 1) Show(drawerRoot, false);
-            }, true);
+            if (drawerRoot == null) { drawerRoot = NewLayer(520); BuildDrawer(); }
+            Show(drawerRoot, open);
+            if (screen == Map && open) { hovered = null; Show(tip, false); }
             foreach (var b in tabs) b.State = -1;
             UpdateActive();
         }
@@ -688,20 +632,33 @@ namespace zCore.Features
         {
             foreach (var c in unspawned)
             {
-                if (late) c.OnPlayerCanvasConstructed += _ => Resync();
+                if (late)
+                {
+                    int version = interactionVersion;
+                    c.OnPlayerCanvasConstructed += _ =>
+                    {
+                        if (hidden) { c.Display.Display = DisplayStyle.None; return; }
+                        if (version != interactionVersion) resyncPending = true;
+                    };
+                }
                 c.Spawn(Player.ReferenceHub);
             }
             unspawned.Clear();
         }
 
         /// <summary>Wysyła ponownie bieżący stan: pamięć „już wysłane” zerujemy, więc kolejne przypisania znowu idą do klienta.</summary>
+        private int interactionVersion;
+        private bool resyncPending;
+
         private void Resync()
         {
+            resyncPending = false;
             texts.Clear();
             colors.Clear();
             numbers.Clear();
             foreach (var b in active) b.State = -1;
             ShowGroups();
+            if (drawerRoot != null) Show(drawerRoot, drawerOpen);
             Refresh();
             Paint();
         }

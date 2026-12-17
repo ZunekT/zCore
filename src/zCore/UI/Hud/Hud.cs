@@ -16,13 +16,15 @@ namespace zCore.Features
         private const double RefreshTime = .8;
         private readonly Plugin plugin;
         private readonly HashSet<Player> shown = new();
-        private double nextRefresh;
+        private readonly Dictionary<Player, double> refreshAt = new();
 
         public Hud(Plugin plugin) => this.plugin = plugin;
 
         public void Forget(Player player)
         {
-            if (player != null) shown.Remove(player);
+            if (player == null) return;
+            shown.Remove(player);
+            refreshAt.Remove(player);
         }
 
         public void ResetRound() => HideAll();
@@ -31,6 +33,7 @@ namespace zCore.Features
         {
             foreach (var p in shown.ToList()) Overlay.RemoveHud(p);
             shown.Clear();
+            refreshAt.Clear();
         }
 
         public static int Interpolate(int from, int to, double elapsed)
@@ -41,9 +44,16 @@ namespace zCore.Features
 
         public void Tick(double now)
         {
-            if (!plugin.Config.HudEnabled || now < nextRefresh) return;
-            nextRefresh = now + RefreshTime;
-            foreach (var player in Player.List.ToList()) Refresh(player);
+            if (!plugin.Config.HudEnabled) return;
+            foreach (var player in Player.List)
+            {
+                if (!player.IsConnected || player.IsNPC || player.IsHost) continue;
+                if (!refreshAt.TryGetValue(player, out double due))
+                    due = refreshAt[player] = now + (player.Id % 12) * (RefreshTime / 12);
+                if (now < due) continue;
+                refreshAt[player] = now + RefreshTime;
+                Refresh(player);
+            }
         }
 
         /// <summary>Części HUD do wyłączenia w menu (zakładka HUD). Klucz trafia do <see cref="Career.HudHidden"/>.</summary>
@@ -65,21 +75,31 @@ namespace zCore.Features
         private void Refresh(Player player)
         {
             if (!player.IsConnected || player.IsNPC) return;
+            if (plugin.Menu.IsOpen(player))
+            {
+                if (shown.Remove(player)) Overlay.RemoveHud(player);
+                return;
+            }
             var p = plugin.Profiles.Get(player);
             if (p == null) return;
             // W menu i przy ładowaniu HUD znika: menu zasłania ekran, a pigułka na nim tylko przeszkadza.
-            if (p.Career.HideHud || plugin.Menu.IsOpen(player))
+            if (p.Career.HideHud)
             {
                 if (shown.Remove(player)) Overlay.RemoveHud(player);
                 return;
             }
 
+            shown.Add(player);
+            Overlay.ShowHud(player, State(player, p));
+        }
+
+        internal HudState State(Player player, PlayerProfile p)
+        {
             var off = p.Career.HudHidden;
             bool Show(string key) => !off.Contains(key);
-            shown.Add(player);
             var s = new HudState
             {
-                Accent = Dk.Hex(Wardrobe.Equipped(plugin.Config, p, StyleSlot.Hud)?.Color ?? PlayerSettings.Accent(player)),
+                Accent = Dk.Hex(string.IsNullOrEmpty(p.Career.HudColor) ? Wardrobe.Equipped(plugin.Config, p, StyleSlot.Hud)?.Color ?? PlayerSettings.Accent(player) : p.Career.HudColor),
                 Nick = Ui.Safe(player.Nickname),
                 Level = p.Level,
                 Prestige = p.Prestige,
@@ -97,14 +117,15 @@ namespace zCore.Features
 
             var progress = new List<string>();
             if (Show("missions"))
-                foreach (bool week in new[] { false, true })
+                for (int i = 0; i < 2; i++)
                 {
+                    bool week = i == 1;
                     var missions = plugin.Missions.GetToday(p, DateTime.Now, week);
                     if (missions.Count > 0) progress.Add($"{(week ? "TYDZ" : "DZIEN")} {missions.Count(m => m.Value.IsDone)}/{missions.Count}");
                 }
             if (Show("pass") && plugin.Config.PassEnabled && plugin.Pass.MaxTier > 0)
                 progress.Add($"PASS {plugin.Pass.GetTier(p)}/{plugin.Pass.MaxTier}");
-            s.Progress = string.Join("  ·  ", progress);
+            s.Progress = string.Join("   /   ", progress);
 
             if (Show("streak")) s.Streak = plugin.Streaks.Get(p.UserId);
 
@@ -132,7 +153,7 @@ namespace zCore.Features
                 if (p.IsPersistent) plugin.Api.AppendHud(player, s.Tags);
             }
 
-            Overlay.ShowHud(player, s);
+            return s;
         }
 
         /// <summary>Od razu po zmianie w menu, bez czekania na odświeżenie co 0,8 s.</summary>

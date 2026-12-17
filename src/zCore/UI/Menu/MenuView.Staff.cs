@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using DisplayKit.Elements;
@@ -55,7 +55,6 @@ namespace zCore.Features
         // blokada i Dynamic Island
         private DisplayElement lockGroup, faceBox, scanLine, islandRow, island, checkMark;
         private readonly DisplayElement[] corners = new DisplayElement[4];
-        private readonly List<DisplayElement> shimmer = new();
         private DisplayText lockClock, lockTitle, lockHint, islandText;
         private Btn faceButton;
         private bool scanning;
@@ -139,7 +138,11 @@ namespace zCore.Features
 
         // ================= budowanie =================
 
-        private void BuildStaff() => Staff.SessionEnded += OnSessionEnded;
+        private void BuildStaff()
+        {
+            session = Staff.Session(Player);
+            Staff.SessionEnded += OnSessionEnded;
+        }
 
         /// <summary>Panel powstaje przy pierwszym wejściu w zakładkę: kilkaset elementów tylko u tych, którzy go otwierają.</summary>
         private void EnsurePanel(int tab)
@@ -147,6 +150,7 @@ namespace zCore.Features
             if (tab is not (AdminTab or DevTab or VipTab) || panels.ContainsKey(tab)) return;
             var keep = accent;
             if (lockGroup == null) BuildLock();
+            if (Locked) { accent = keep; return; }
             if (tab == AdminTab) BuildAdmin();
             else if (tab == DevTab) BuildDev();
             else BuildVip();
@@ -157,6 +161,10 @@ namespace zCore.Features
         {
             accent = color;
             var p = new StaffPanel { Tab = tab, Accent = color, Group = NewLayer(505) };
+            var band = Fill(Abs(p.Group, 3.6f, 12.6f, 92.8f, 5.6f), Tint(.09f), 1, Tint(.32f), 12);
+            Txt(Row(Abs(band, 79, 0, 19, 100), Justify.FlexEnd),
+                tab == AdminTab ? "MODERACJA" : tab == DevTab ? "SERWER" : "STREFA VIP",
+                16, color, FontType.RobotoMonoBold, 3);
             p.Body = Abs(p.Group, 0, 0, 100, 100);
             Show(p.Group, false);
             panels[tab] = p;
@@ -186,7 +194,8 @@ namespace zCore.Features
         private Btn ListRow(View v, float x, float y, float w, float h, Action run)
         {
             var b = new Btn { Area = new Rect(x, y, w, h), Kind = Kind.Normal, Run = run, Accent = accent };
-            b.Box = Fill(Abs(v.Group, x, y, w, h), Panel, 1, PanelLine, 5);
+            b.Box = Fill(Abs(v.Group, x, y, w, h), Panel, 1, PanelLine, 9);
+            b.Box.Display.Overflow = Overflow.Hidden;
             b.Fill = Fill(Abs(b.Box, 0, 0, 0, 100), accent);
             var left = Row(Abs(b.Box, 0, 0, 62, 100));
             left.Spacing.PaddingLeft = 16f;
@@ -216,7 +225,7 @@ namespace zCore.Features
             filterButton = B(players, 14.2f, 85.2f, 9.6f, 3.6f, "", () => { filterMode = (filterMode + 1) % FilterNames.Length; listPage = 0; Refresh(); }, null, 12);
             pageButton = B(players, 24.4f, 85.2f, 9.6f, 3.6f, "", () => { listPage++; Refresh(); }, null, 12);
 
-            var card = Fill(Abs(players.Group, 36, 19.6f, 60, 12.2f), Panel, 1, PanelLine, 6);
+            var card = Fill(Abs(players.Group, 36, 19.6f, 60, 12.2f), Hex("#321C30"), 1, Tint(.48f), 12);
             Fill(Abs(card, 0, 0, 30, 0), accent).Size.Height = 3f;
             card.Flex.Direction = FlexDirection.Column;
             card.Align.JustifyContent = Justify.Center;
@@ -362,7 +371,7 @@ namespace zCore.Features
             var p = NewPanel(DevTab, DevViolet);
 
             var dash = AddView(p, "PULPIT", Nodes.Dev, RefreshDash);
-            var tps = Fill(Abs(dash.Group, 4, 19.6f, 30, 16), Panel, 1, PanelLine, 6);
+            var tps = Fill(Abs(dash.Group, 4, 19.6f, 30, 16), Hex("#241E45"), 1, Tint(.48f), 12);
             Fill(Abs(tps, 0, 0, 30, 0), accent).Size.Height = 3f;
             tps.Flex.Direction = FlexDirection.Column;
             tps.Align.JustifyContent = Justify.Center;
@@ -485,13 +494,13 @@ namespace zCore.Features
             var p = NewPanel(VipTab, VipGold);
 
             var status = AddView(p, "STATUS", null, RefreshVipStatus);
-            var card = Fill(Abs(status.Group, 4, 19.6f, 44, 22), Panel, 1, PanelLine, 6);
+            var card = Fill(Abs(status.Group, 4, 19.6f, 44, 22), Hex("#322536"), 1, Tint(.56f), 16);
             Fill(Abs(card, 0, 0, 30, 0), accent).Size.Height = 3f;
             card.Flex.Direction = FlexDirection.Column;
             card.Align.JustifyContent = Justify.Center;
             card.Spacing.PaddingLeft = 28f;
             card.Spacing.PaddingRight = 28f;
-            vipLevel = Txt(card, "", 56, VipGold, FontType.RobotoBold);
+            vipLevel = Txt(card, "", 52, VipGold, FontType.RobotoBold, 3);
             vipExpire = Txt(card, "", 17, White, FontType.RobotoMonoBold, 1);
             var track = Fill(card.AddElement(), Track, 0, Clear, 2);
             track.Size.Height = 6f;
@@ -505,9 +514,9 @@ namespace zCore.Features
             wallRows = RowPanel(status.Group, 52, 24, 44, 60, 12);
 
             var classes = AddView(p, "KLASA", null, RefreshClass);
-            var classCard = Fill(Abs(classes.Group, 24, 19.6f, 52, 50), Panel, 2, VipGold, 8);
+            var classCard = Fill(Abs(classes.Group, 24, 19.6f, 52, 50), Hex("#261E34"), 1, VipGold, 20);
             Center(classCard);
-            classIcon = Txt(Center(Fill(classCard.AddElement(), Track, 2, VipGold, 40).Also(e => { e.Size.Width = 84f; e.Size.Height = 84f; })), "", 44, VipGold, FontType.RobotoBold);
+            classIcon = Txt(Center(Fill(classCard.AddElement(), Hex("#46334B"), 2, VipGold, 16).Also(e => { e.Size.Width = 84f; e.Size.Height = 84f; })), "", 44, VipGold, FontType.RobotoBold);
             className = Txt(classCard, "", 46, White, FontType.RobotoBold);
             className.Spacing.MarginTop = 14f;
             classRoles = Txt(classCard, "", 15, Muted, FontType.RobotoMonoMedium, 1);
@@ -568,11 +577,7 @@ namespace zCore.Features
             accent = AdminRed;
             var lockLayer = NewLayer(506);
             lockGroup = Fill(Abs(lockLayer, 4, 12.6f, 92, 76), Hex("#03070a", .985f), 1, PanelLine, 10);
-            for (int i = 0; i < 8; i++)
-            {
-                var tile = Fill(Abs(lockGroup, 3 + i % 4 * 24, 8 + i / 4 * 70, 22, 18), Hex("#ffffff", .025f), 0, Clear, 8);
-                shimmer.Add(tile);
-            }
+            Fill(Abs(lockGroup, 31, 3, 38, 94), Hex("#101E35"), 1, PanelLine, 20);
             lockClock = Txt(Center(Abs(lockGroup, 0, 5, 100, 6)), "", 20, Muted, FontType.RobotoMonoMedium, 3);
             Txt(Center(Abs(lockGroup, 0, 12, 100, 6)), "///  " + plugin.Config.MenuTitle, 22, Soft, FontType.RobotoMonoBold, 2);
             lockTitle = Txt(Center(Abs(lockGroup, 0, 19, 100, 9)), "ZABLOKOWANE", 52, White, FontType.RobotoBold, 6);
@@ -628,22 +633,22 @@ namespace zCore.Features
             if (lockGroup == null) return;
             foreach (var p in panels.Values) Show(p.Group, p.Tab == screen && !Locked);
             Show(lockGroup, Locked);
+            if (Locked) { IntroLock(); return; }
             var cur = CurrentPanel;
             if (cur == null) return;
-            if (Locked) { IntroLock(); return; }
             for (int i = 0; i < cur.Views.Count; i++) Show(cur.Views[i].Group, i == cur.Current);
             if (screen == VipTab && !plugin.Vip.IsVip(Player)) Island("BRAK VIP  /  WYSTAWA", VipGold);
         }
 
         private void AddStaffButtons()
         {
-            var cur = CurrentPanel;
-            if (cur == null) return;
             if (Locked)
             {
                 if (!scanning) active.Add(faceButton);
                 return;
             }
+            var cur = CurrentPanel;
+            if (cur == null) return;
             foreach (var v in cur.Views)
             {
                 ApplyVisibility(v.Tab, true);
@@ -702,13 +707,13 @@ namespace zCore.Features
 
         private void RefreshStaff(PlayerProfile profile)
         {
-            var cur = CurrentPanel;
-            if (cur == null) return;
             if (Locked)
             {
                 Set(lockClock, DateTime.Now.ToString("HH:mm") + "   /   " + (Round.IsLobby ? "LOBBY" : "RUNDA"));
                 return;
             }
+            var cur = CurrentPanel;
+            if (cur == null) return;
             try { cur.View.Refresh?.Invoke(); }
             catch (Exception e) { Exiled.API.Features.Log.Error($"Panel {cur.View.Name}: {e}"); }
             if (cur.Tab == AdminTab) Set(cur.Views[2].Tab.Label, plugin.Reports.OpenCount > 0 ? $"ZGLOSZENIA {plugin.Reports.OpenCount}" : "ZGLOSZENIA");
@@ -734,9 +739,6 @@ namespace zCore.Features
                     Edge(confirmButton.Box, Danger);
                 }
             }
-            if (Locked && screen is AdminTab or DevTab && !scanning)
-                for (int i = 0; i < shimmer.Count; i++)
-                    Display(shimmer[i], Mathf.Round((.35f + .35f * Mathf.Sin(clock * 3f + i * .7f)) * 8) / 8);
         }
 
         private void Confirm(Btn b, string key, Action run)
@@ -821,7 +823,7 @@ namespace zCore.Features
             Animate("face-scan", start, .8f, k =>
             {
                 Shift(scanLine, 0, Mathf.PingPong(k * 2, 1) * 260f);
-                foreach (var c in corners) Edge(c, Color.Lerp(White, AdminRed, Mathf.PingPong(k * 4, 1)));
+
             });
             Animate("face-done", start + .82f, .01f, _ => FinishScan());
         }
@@ -854,12 +856,6 @@ namespace zCore.Features
                 scanning = false;
                 ShowScreen();
                 UpdateActive();
-                var p = CurrentPanel;
-                if (p != null)
-                {
-                    var g = p.Group;
-                    Animate(g, clock, .3f, k => { Display(g, k); Shift(g, 0, 20 * (1 - k)); }, true);
-                }
                 Refresh();
             });
         }
@@ -1302,7 +1298,7 @@ namespace zCore.Features
                 Tone(bar, v > 0 && v < max * .7f ? Danger : DevViolet);
             }
             var up = DateTime.Now - plugin.Dev.Started;
-            Fill(dashRows, "KOSZT PETLI (MS)", "", plugin.Admin.Measurements().Take(6).Select(m => (m.Label, m.Text))
+            Fill(dashRows, "KOSZT PETLI (MS)", "", plugin.Admin.Measurements().OrderByDescending(m => m.Label is "Menu" or "GPS" or "HUD" or "DisplayKit").Take(6).Select(m => (m.Label, m.Text))
                 .Concat(new[]
                 {
                     ("Pamiec GC", $"{plugin.Dev.HeapMb} MB"),
