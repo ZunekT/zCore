@@ -45,7 +45,7 @@ namespace zCore.Commands
                     if (!CommandHelper.TryFindPlayer(words.Skip(1), null, out var target, out response)) return false;
                     response = "Sprawdź uprawnienia właściciela, członkostwo i limit.";
                     if (!service.Invite(p, plugin.Profiles.Get(target))) return false;
-                    Ui.Notify(target, Hints.Green, "GILDIA", $"{g.Label} • .gildia dolacz w ciągu 60 s");
+                    Ui.Notify(target, Overlay.Green, "GILDIA", $"{g.Label} • .gildia dolacz w ciągu 60 s");
                     response = "Wysłano zaproszenie.";
                     return true;
                 case "dolacz":
@@ -84,7 +84,7 @@ namespace zCore.Commands
                 !CommandHelper.TryFindPlayer(args.Take(args.Count - 1), null, out var target, out response)) return false;
             response = "Głos niedostępny. Jeden głos po wspólnej rundzie, limit dla pary graczy.";
             if (!plugin.Honor.Vote(p, plugin.Profiles.Get(target), choice - 1, DateTime.UtcNow)) return false;
-            Ui.Notify(target, Hints.Green, "WYRÓŻNIENIE", Honor.Categories[choice - 1]);
+            Ui.Notify(target, Overlay.Green, "WYRÓŻNIENIE", Honor.Categories[choice - 1]);
             response = "Przyznano punkt reputacji.";
             return true;
         }

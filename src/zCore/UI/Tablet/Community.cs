@@ -38,7 +38,7 @@ namespace zCore.Features
                         {
                             if (!plugin.Honor.Vote(p, plugin.Profiles.Get(target), Array.IndexOf(Honor.Categories, name), DateTime.UtcNow))
                                 return "Nie można wyróżnić tej osoby.";
-                            Ui.Notify(target, Hints.Green, "WYRÓŻNIENIE", name);
+                            Ui.Notify(target, Overlay.Green, "WYRÓŻNIENIE", name);
                             return "Przyznano wyróżnienie.";
                         }, true, "Wyróżnij • " + target.Nickname));
                 }
@@ -56,7 +56,7 @@ namespace zCore.Features
                         rows.Add(new Entry(target.UserId, target.Nickname, "Zaproś", () =>
                         {
                             if (!service.Invite(p, plugin.Profiles.Get(target))) return "Brak wolnych miejsc lub zaproszenie już wysłane.";
-                            Ui.Notify(target, Hints.Blue, "GILDIA", $"{guild.Label} • .gildia dolacz");
+                            Ui.Notify(target, Overlay.Blue, "GILDIA", $"{guild.Label} • .gildia dolacz");
                             return "Wysłano zaproszenie.";
                         }, true));
                 return rows;
@@ -212,7 +212,7 @@ namespace zCore.Features
                                 plugin.Admin.Audit(player.DoNotTrack ? "DNT" : player.Nickname, "Poczta • " + subject.Id, ok);
                                 if (!ok) return "Błąd zapisu wiadomości.";
                                 panel.Entry = null;
-                                Ui.Notify(subject, Hints.Blue, "POCZTA", "Nowa wiadomość w tablecie.");
+                                Ui.Notify(subject, Overlay.Blue, "POCZTA", "Nowa wiadomość w tablecie.");
                                 return "Wiadomość wysłana.";
                             }, true, message));
                         break;

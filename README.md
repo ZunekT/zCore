@@ -1,6 +1,6 @@
 # zCore 2.1.0-preview.3
 
-Plugin do SCP: Secret Laboratory. Kompilacja Release dla .NET Framework 4.8, EXILED 9.15.3, LabAPI 1.1.7 i RueI 3.1.2. Testy automatyczne obejmują logikę poza grą. Przed włączeniem na głównym serwerze sprawdź wygląd i sterowanie z dwoma klientami.
+Plugin do SCP: Secret Laboratory. Kompilacja Release dla .NET Framework 4.8, EXILED 10.0 i LabAPI 2.0. Interfejs na ekranie gracza rysuje DisplayKit z LabAPI, bez hintów i bez RueI. Testy automatyczne obejmują logikę poza grą. Przed włączeniem na głównym serwerze sprawdź wygląd i sterowanie z dwoma klientami.
 
 [API dla autorów pluginów](docs/API.md) jest częścią `zCore.dll`. Kod pluginu znajdziesz w `src/zCore`. Folder `Api` zawiera interfejs rozszerzeń, `Commands` komendy, `Configuration` ustawienia, `Data` zapis, `Features` systemy gry, `Runtime` obsługę zdarzeń i `UI` interfejsy. Testy są w `tests`, stare plany w `docs/archive`.
 
@@ -20,7 +20,7 @@ Wersja 2.1.0-preview.3 udostępnia wyłącznie API 2.0. Zainstaluj jedną biblio
 ## Wdrożenie i aktualizacja
 
 1. Zatrzymaj serwer. Zachowaj poprzednią DLL, konfigurację EXILED oraz kopię całego katalogu danych `zCore`.
-2. Zastąp poprzednią kopię. Wgraj `zCore.dll` do `EXILED/Plugins`. Wymagane są EXILED z modułami Events i Permissions oraz działające RueI w `LabAPI/plugins/global` z zależnościami dla tej wersji.
+2. Zastąp poprzednią kopię. Wgraj `zCore.dll` do `EXILED/Plugins`. Wymagane są EXILED 10 z modułami Events i Permissions. RueI nie jest już potrzebne.
 3. Uruchom serwer. Plugin zachowuje format profili YAML i dotychczasowe salda. Przy pierwszym starcie pobiera istniejące wartości z konfiguracji EXILED. Nowe limity obowiązują też stare profile. Zakupione wcześniej ulepszenia pozostają w zapisie.
 4. Od tej pory edytuj pliki w `<Paths.Configs>/zCore/systems/`. Mają pierwszeństwo przed odpowiadającymi im polami EXILED. W głównym konfigu działają `is_enabled`, `debug` i `console_colors`. Po zmianach zrestartuj serwer. Brakujące klucze i produkty są dopisywane podczas ładowania, co może zmienić formatowanie YAML i usunąć komentarze.
 
@@ -145,7 +145,7 @@ Przykład kodu przyznaje 15 zCoin, maksymalnie 100 użyć przez 7 dni. Kopie obe
 
 ## Kompilacja i testy
 
-Ustaw `SL_MANAGED`, `LABAPI_DEPENDENCIES` i `EXILED_PLUGINS` zgodnie z `src/zCore/zCore.csproj`. Potrzebujesz bibliotek serwera, w tym `Unity.TextMeshPro.dll` z katalogu Managed, pakietu deweloperskiego .NET Framework 4.8 i kompilatora C# 9. Testy konsolowe wymagają dodatkowo SDK .NET 9.
+Ustaw `SL_MANAGED`, `LABAPI_DEPENDENCIES` i `EXILED_PLUGINS` zgodnie z `src/zCore/zCore.csproj`. Potrzebujesz bibliotek serwera, w tym `Northwood.SCPSL.dll`, `DigitalDust.dll`, `UnityEngine.UIElementsModule.dll` i `Unity.TextMeshPro.dll` z katalogu Managed, pakietu deweloperskiego .NET Framework 4.8 i kompilatora C# 10. Testy konsolowe wymagają dodatkowo SDK .NET 9.
 
 ```sh
 dotnet msbuild src/zCore/zCore.csproj -p:Configuration=Release

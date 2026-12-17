@@ -68,7 +68,7 @@ namespace zCore.Features
                 a.Name = a.External.Name;
             }
             assigned.Add(player.UserId, a);
-            Ui.Notify(player, Hints.Blue, "KONTRAKT • " + a.Status, Ui.Safe(a.Name) + "  /  .kontrakt");
+            Ui.Notify(player, Overlay.Blue, "KONTRAKT • " + a.Status, Ui.Safe(a.Name) + "  /  .kontrakt");
         }
 
         public string Describe(string id)
@@ -159,7 +159,7 @@ namespace zCore.Features
             plugin.Levels.GiveXp(player, plugin.Config.ContractXp * a.Tier, "kontrakt");
             plugin.Guilds.FlushCredits(p);
             if (p.IsDirty) plugin.Profiles.Save(p);
-            Ui.Notify(player, Hints.Green, "KONTRAKT WYKONANY", Ui.Safe(Describe(player.UserId)));
+            Ui.Notify(player, Overlay.Green, "KONTRAKT WYKONANY", Ui.Safe(Describe(player.UserId)));
         }
     }
 }

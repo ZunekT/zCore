@@ -166,12 +166,12 @@ namespace zCore.Features
             if (profile.IsPersistent && api != null)
                 foreach (var entry in api.Achievements.Items)
                     if (api.UnlockAchievement(profile, player, entry))
-                        Ui.Notify(player, Hints.Gold, "OSIĄGNIĘCIE", $"{Ui.Safe(entry.Name)}  +{entry.Coins} zCoin");
+                        Ui.Notify(player, Overlay.Gold, "OSIĄGNIĘCIE", $"{Ui.Safe(entry.Name)}  +{entry.Coins} zCoin");
 
             foreach (UnlockedAchievement unlocked in Unlock(profile))
             {
                 string title = unlocked.TierNumber > 1 ? "OSIĄGNIĘCIE EWOLUOWAŁO" : "OSIĄGNIĘCIE";
-                Ui.Notify(player, Hints.Gold, title, $"{unlocked.Tier.Name} ({unlocked.TierNumber}/{unlocked.Achievement.Tiers.Count})  <color={Hints.Green}>+{unlocked.Reward} zCoin</color>");
+                Ui.Notify(player, Overlay.Gold, title, $"{unlocked.Tier.Name} ({unlocked.TierNumber}/{unlocked.Achievement.Tiers.Count})  <color={Overlay.Green}>+{unlocked.Reward} zCoin</color>");
             }
         }
     }

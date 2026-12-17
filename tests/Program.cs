@@ -56,6 +56,8 @@ try
         RoundReport.KillReward(25, 2, 40) == 0, "repeat kills");
     Check(RoundReport.Discover(new RoundReport.Score { Escapes = 1, Hacks = 3 }).SequenceEqual(new[] { "echo", "klucz" }), "secret predicates");
     Check(Hud.Interpolate(0, 20, .2) > 0 && Hud.Interpolate(0, 20, .2) < 20 && Hud.Interpolate(0, 20, 2) == 20, "XP animation");
+    Check(zCore.Display.PlainText.Clean("<size=20>Zażółć gęślą jaźń • ×3</size> <color=#fff>Łódź</color>") == "Zazolc gesla jazn / x3 <color=#fff>Lodz</color>" &&
+        zCore.Display.PlainText.Number(1248) == "1 248" && zCore.Display.PlainText.Roman(2) == "II", "DisplayKit text without Polish letters");
     var now = new DateTime(2026, 1, 4, 17, 0, 0, DateTimeKind.Utc);
     RoundReport.CheckReturn(p, c, now);
     Check(p.ReturnRounds == 0, "no return on first visit");

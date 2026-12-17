@@ -301,7 +301,7 @@ namespace zCore.Features.Coin
             player.Position = other.Position;
             other.Position = position;
 
-            Hints.Toast(other, Hints.Blue, "ZAMIANA MIEJSC", "Czyjaś monetka przeniosła Cię w inne miejsce");
+            Overlay.Toast(other, Overlay.Blue, "ZAMIANA MIEJSC", "Czyjaś monetka przeniosła Cię w inne miejsce");
             return text;
         }
 

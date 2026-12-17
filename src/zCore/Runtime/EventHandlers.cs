@@ -122,7 +122,7 @@ namespace zCore
 
             RoundReport.CheckReturn(profile, plugin.Config, DateTime.UtcNow);
             if (profile.ReturnRounds > 0)
-                Ui.Notify(player, Hints.Green, "WITAJ PONOWNIE", $"Podwójne XP • pozostałe rundy: {profile.ReturnRounds}");
+                Ui.Notify(player, Overlay.Green, "WITAJ PONOWNIE", $"Podwójne XP • pozostałe rundy: {profile.ReturnRounds}");
             Ui.Print(player, $"Witaj, <b>{Ui.Safe(player.Nickname)}</b>! Listę komend pokazuje {Ui.Highlight(".zcore")}");
 
             if (player.DoNotTrack)
@@ -132,7 +132,7 @@ namespace zCore
                 Ui.Print(player, Ui.Good($"Trwa event: {plugin.XpEvent.Description}"));
 
             if (plugin.Daily.CanClaim(profile, DateTime.Now))
-                Ui.Notify(player, Hints.Green, "NAGRODA DZIENNA", "Odbierz ją w konsoli: .daily");
+                Ui.Notify(player, Overlay.Green, "NAGRODA DZIENNA", "Odbierz ją w konsoli: .daily");
 
             if (plugin.Missions.GetToday(profile, DateTime.Now).Any(m => !m.Value.IsDone) ||
                 plugin.Missions.GetToday(profile, DateTime.Now, true).Any(m => !m.Value.IsDone))
@@ -140,18 +140,18 @@ namespace zCore
 
             // Skasowane są tylko umiejętności spoza obecnego drzewka, a ich punkty wracają.
             if (plugin.Skills.RemoveUnknown(profile))
-                Ui.Notify(player, Hints.Purple, "NOWE DRZEWKO", $"Punkty wróciły ({plugin.Skills.GetFree(profile)}). Wydaj je: .umiejetnosci");
+                Ui.Notify(player, Overlay.Purple, "NOWE DRZEWKO", $"Punkty wróciły ({plugin.Skills.GetFree(profile)}). Wydaj je: .umiejetnosci");
 
             // Po obniżeniu wymagań w configu zebrane XP może wystarczać na wyższy LVL.
             if (profile.Xp >= plugin.Levels.GetRequiredXp(profile.Level) && !plugin.Levels.IsMaxLevel(profile))
             {
                 plugin.Levels.ApplyXp(profile, 0);
                 plugin.Profiles.Save(profile);
-                Ui.Notify(player, Hints.Gold, "AWANS", $"Nowe wymagania XP. Masz teraz {profile.Level} LVL");
+                Ui.Notify(player, Overlay.Gold, "AWANS", $"Nowe wymagania XP. Masz teraz {profile.Level} LVL");
             }
 
             foreach (string notice in profile.Notices)
-                Ui.Notify(player, Hints.Gold, "GDY CIĘ NIE BYŁO", notice);
+                Ui.Notify(player, Overlay.Gold, "GDY CIĘ NIE BYŁO", notice);
 
             if (profile.Notices.Count > 0)
             {
@@ -180,6 +180,7 @@ namespace zCore
             plugin.Hacking.ForgetDoors(ev.Player?.UserId);
             plugin.Streaks.End(ev.Player?.UserId);
             plugin.Hud.Forget(ev.Player);
+            Overlay.Forget(ev.Player);
             plugin.Profiles.Unload(ev.Player?.UserId, true);
         }
 
@@ -284,7 +285,7 @@ namespace zCore
             ev.IsAllowed = false;
 
             if (plugin.Coins.Charge(ev.Item.Serial))
-                Hints.Toast(ev.Player, Hints.Gold, "MONETA ULEPSZONA", "Teraz rzut daje losowy efekt");
+                Overlay.Toast(ev.Player, Overlay.Gold, "MONETA ULEPSZONA", "Teraz rzut daje losowy efekt");
         }
 
         private void OnUpgradingPickup(UpgradingPickupEventArgs ev)
@@ -498,7 +499,7 @@ namespace zCore
                 .ToList();
 
             if (top.Count > 0)
-                Map.Broadcast(10, $"<size=30><color=#ffd700><b>Top graczy</b></color>\n{string.Join("   ", top)}</size>");
+                Overlay.Announce("TOP GRACZY", string.Join("     ", top), 10f);
         }
 
         private void ResetWorld()
@@ -535,7 +536,7 @@ namespace zCore
             plugin.Streaks.ResetRound();
             plugin.RoundEvents.ResetRound();
             plugin.Hud.ResetRound();
-            Hints.ResetRound();
+            Overlay.ResetRound();
             StartTicking();
         }
 
@@ -567,6 +568,7 @@ namespace zCore
                     }
                     long hudStamp = Stopwatch.GetTimestamp();
                     plugin.Hud.Tick(now);
+                    Overlay.Tick(now);
                     plugin.Admin.Sample("HUD", hudStamp);
                     long saveStamp = Stopwatch.GetTimestamp();
                     plugin.Profiles.Pump();
@@ -597,7 +599,7 @@ namespace zCore
                 {
                     plugin.Api.Dispatch();
                     if (plugin.XpEvent.CheckExpired())
-                        Map.Broadcast(8, "<color=#ffd700><b>Event XP dobiegł końca!</b></color>");
+                        Overlay.Announce("EVENT XP", "Event XP dobiegł końca!", 8f);
 
                     if (!IsRoundInProgress)
                         continue;

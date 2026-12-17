@@ -111,7 +111,7 @@ namespace zCore.Features
                 return;
 
             foreach (Player player in Player.List)
-                Hints.Toast(player, Hints.Gold, "LOTERIA", $"{Ui.Safe(winner.Nickname)} wygrywa <color={Hints.Green}>{prize} zCoin</color>", 10f);
+                Overlay.Toast(player, Overlay.Gold, "LOTERIA", $"{Ui.Safe(winner.Nickname)} wygrywa <color={Overlay.Green}>{prize} zCoin</color>", 10f);
         }
 
         /// <summary>Losuje zwycięzcę dla liczby od 0 do 1 (bez 1), wypłaca pulę i zaczyna nową loterię.</summary>

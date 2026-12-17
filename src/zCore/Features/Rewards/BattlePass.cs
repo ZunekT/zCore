@@ -109,7 +109,7 @@ namespace zCore.Features
             amount += amount * skills.GetBonus(profile, SkillEffect.PassXp) / 100;
 
             if (AddXp(profile, amount) && config.PassEnabled)
-                Ui.Notify(player, Hints.Purple, $"BATTLE PASS {GetTier(profile)}", "Nowa nagroda! Odbierz ją w konsoli: .pass odbierz");
+                Ui.Notify(player, Overlay.Purple, $"BATTLE PASS {GetTier(profile)}", "Nowa nagroda! Odbierz ją w konsoli: .pass odbierz");
         }
 
         public bool TryBuyPremium(PlayerProfile profile, out string error)

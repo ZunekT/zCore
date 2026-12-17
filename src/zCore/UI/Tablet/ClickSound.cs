@@ -7,6 +7,7 @@ using Exiled.API.Features.Toys;
 using UnityEngine;
 using VoiceChat.Codec;
 using VoiceChat.Codec.Enums;
+using VoiceChat.Networking;
 using zCore.Data;
 
 namespace zCore.Features
@@ -56,7 +57,7 @@ namespace zCore.Features
                 int id = 254;
                 while (id > 0 && used.Contains((byte)id)) id--;
                 if (id == 0) return;
-                var speaker = Speaker.Create(panel.Anchor, Vector3.zero, Vector3.one, false);
+                var speaker = Speaker.Create(null, panel.Anchor, .6f, false, 1, 15, (byte)id, false);
                 speaker.ControllerId = (byte)id;
                 speaker.IsSpatial = false;
                 speaker.Volume = .6f;
@@ -77,8 +78,8 @@ namespace zCore.Features
             {
                 try
                 {
-                    var recipients = new[] { player };
-                    foreach (var frame in clickFrames) panel.Speaker.Play(frame, frame.Length, recipients);
+                    // Ramki trafiają tylko do właściciela tabletu, więc inni gracze nie słyszą kliknięć.
+                    foreach (var frame in clickFrames) player.Connection.Send(new AudioMessage(panel.Speaker.ControllerId, frame, frame.Length));
                     return;
                 }
                 catch (Exception e)

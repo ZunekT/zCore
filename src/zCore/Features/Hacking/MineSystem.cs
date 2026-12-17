@@ -65,9 +65,9 @@ namespace zCore.Features.Hacking
             if (!Round.InProgress || item == null || item.Type != ItemType.GrenadeHE || !items.Contains(item.Serial))
                 return;
 
-            Hints.Hack(player, HackScreen.FormatResult(Hints.Blue, "MINA   •   LPM", "Zielone pole pozwala położyć minę   •   Czerwone blokuje"), 5f);
+            Overlay.HackResult(player, Overlay.Blue, "MINA   •   LPM", "Zielone pole pozwala położyć minę   •   Czerwone blokuje", 5f);
             var position = Placement(player, out bool ok);
-            Primitive ghost = Primitive.Create(PrimitiveType.Cylinder, PrimitiveFlags.Visible, position, Vector3.zero, Size, false, ok ? Green : Red);
+            Primitive ghost = Primitive.Create(null, position, Quaternion.identity, Size, PrimitiveToyType.Cylinder, PrimitiveFlags.Visible, ok ? Green : Red, false);
             try
             {
                 // Przed spawnem blokujemy rozesłanie do całej rundy, również do osób dołączających później.
@@ -154,8 +154,8 @@ namespace zCore.Features.Hacking
             var point = Placement(player, out bool valid);
             if (!valid)
             {
-                Hints.Hack(player, HackScreen.FormatResult(Hints.Red, "MINA", AtLimit(player)
-                    ? "Osiągnięto limit aktywnych min" : "Wybierz wolną podłogę z dala od drzwi i wind"), 2.5f);
+                Overlay.HackResult(player, Overlay.Red, "MINA", AtLimit(player)
+                    ? "Osiągnięto limit aktywnych min" : "Wybierz wolną podłogę z dala od drzwi i wind", 2.5f);
                 return;
             }
 
@@ -163,9 +163,9 @@ namespace zCore.Features.Hacking
                 ReadyAt = NetworkTime.time + Math.Max(0, config.MineArmSeconds) };
             try
             {
-                mine.Body = Primitive.Create(PrimitiveType.Cylinder, PrimitiveFlags.Visible, point, Vector3.zero, Size, true, Dark);
-                mine.Lamp = Primitive.Create(PrimitiveType.Cylinder, PrimitiveFlags.Visible, point + Up, Vector3.zero,
-                    new Vector3(0.16f, 0.012f, 0.16f), true, Color.yellow);
+                mine.Body = Primitive.Create(null, point, Quaternion.identity, Size, PrimitiveToyType.Cylinder, PrimitiveFlags.Visible, Dark, true);
+                mine.Lamp = Primitive.Create(null, point + Up, Quaternion.identity,
+                    new Vector3(0.16f, 0.012f, 0.16f), PrimitiveToyType.Cylinder, PrimitiveFlags.Visible, Color.yellow, true);
                 mine.Button = InteractableToy.Create(position: point + Up, scale: new Vector3(.52f, .20f, .52f),
                     shape: InvisibleInteractableToy.ColliderShape.Box, interactionDuration: 0f);
                 if (!player.RemoveItem(serial, true)) return;
@@ -178,8 +178,8 @@ namespace zCore.Features.Hacking
             }
 
             Hide(player);
-            Hints.Hack(player, HackScreen.FormatResult(Hints.Green, "MINA POŁOŻONA",
-                $"Aktywacja za {Math.Max(0, config.MineArmSeconds):0.#} s   •   Zasięg {Radius:0.#} m"), 3f);
+            Overlay.HackResult(player, Overlay.Green, "MINA POŁOŻONA",
+                $"Aktywacja za {Math.Max(0, config.MineArmSeconds):0.#} s   •   Zasięg {Radius:0.#} m", 3f);
         }
 
         public void OnInteract(ToyEvent ev)
@@ -232,7 +232,7 @@ namespace zCore.Features.Hacking
                 mine.Side = player.Role.Side;
                 mine.Version++;
                 if (previous.IsConnected)
-                    Hints.Toast(previous, Hints.Red, "MINA PRZEJĘTA", "Przeciwnik przejął Twoją minę", 4f);
+                    Overlay.Toast(previous, Overlay.Red, "MINA PRZEJĘTA", "Przeciwnik przejął Twoją minę", 4f);
             }, () => Explode(mine));
         }
 

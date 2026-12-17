@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Exiled.API.Features;
 using zCore.Data;
+using zCore.Display;
 
 namespace zCore.Features
 {
@@ -147,22 +148,41 @@ namespace zCore.Features
                     {
                         p.Secrets.Add(key);
                         p.IsDirty = true;
-                        Ui.Notify(player, Hints.Purple, "SEKRET ODKRYTY", $"{Secrets[key]}   •   .styl");
+                        Ui.Notify(player, Overlay.Purple, "SEKRET ODKRYTY", $"{Secrets[key]}   •   .styl");
                     }
                 if (!plugin.Config.SummaryEnabled) continue;
-                string accent = PlayerSettings.Accent(player);
-                string header = s.Won ? "ZWYCIĘSTWO" : "RAPORT RUNDY";
-                string award = best > 0 && Support(s) == best ? "    /    MVP WSPARCIA" : "";
                 var daily = plugin.Missions.GetToday(p, DateTime.Now);
                 var weekly = plugin.Missions.GetToday(p, DateTime.Now, true);
-                string goals = daily.Count + weekly.Count == 0 ? "" :
-                    $"\nMisje  +{s.Missions}   •   Dzień  {daily.Count(x => x.Value.IsDone)}/{daily.Count}    Tydzień  {weekly.Count(x => x.Value.IsDone)}/{weekly.Count}";
-                string body = $"<line-height=31><size=18><color={accent}>zCORE     /     {header}{award}</color></size>\n" +
-                    $"<size=26><b>{Cosmetic.Signature(plugin.Config, p)}</b></size>\n" +
-                    $"<size=23><color={accent}><b>+{s.Xp} XP     +{s.Coins} zCoin</b></color>    <color=#A6B6C7>wydano {s.Spent}</color></size>\n" +
-                    $"<size=19><color=#E3EBF5>Zabójstwa  {s.Kills}    Seria  {s.Best}    Asysty  {s.Assists}    Hakowania  {s.Hacks}\n" +
-                    $"Leczenie  {s.Healed:0} HP    Eskorty  {s.Escorts}    Ucieczki  {s.Escapes}{goals}</color></size></line-height>";
-                Hints.Summary(player, body, plugin.Config.SummarySeconds);
+                var title = plugin.Config.Cosmetics.Find(x => x.Id == p.TitleId && x.Slot == StyleSlot.Tytul && x.Owned(p));
+                TimeSpan time = Round.ElapsedTime;
+                Overlay.Report(player, new ReportData
+                {
+                    Won = s.Won,
+                    Mvp = best > 0 && Support(s) == best,
+                    Honor = plugin.Activity.HasPlayed(player.UserId),
+                    Accent = Dk.Hex(PlayerSettings.Accent(player)),
+                    Nick = Ui.Safe(player.Nickname),
+                    Title = title?.Name,
+                    Specialty = s.Specialty,
+                    Duration = $"{(int)time.TotalMinutes:00}:{time.Seconds:00}",
+                    Level = p.Level,
+                    Prestige = p.Prestige,
+                    Xp = s.Xp,
+                    Coins = s.Coins,
+                    Spent = s.Spent,
+                    Kills = s.Kills,
+                    Best = s.Best,
+                    Hacks = s.Hacks,
+                    Escapes = s.Escapes,
+                    Assists = s.Assists,
+                    Escorts = s.Escorts,
+                    Missions = s.Missions,
+                    Healed = s.Healed,
+                    DailyDone = daily.Count(x => x.Value.IsDone),
+                    DailyTotal = daily.Count,
+                    WeeklyDone = weekly.Count(x => x.Value.IsDone),
+                    WeeklyTotal = weekly.Count,
+                }, plugin.Config.SummarySeconds);
             }
         }
     }

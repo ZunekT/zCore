@@ -115,13 +115,13 @@ namespace zCore.Features
                     if (rooms.Length == 0) { Stop(); return false; }
                     var room = rooms[random.Next(rooms.Length)];
                     Vector3 pos = room.Position + Vector3.up * .45f;
-                    parcel = Primitive.Create(PrimitiveType.Cube, PrimitiveFlags.Visible, pos, Vector3.zero,
-                        new Vector3(.9f, .8f, .9f), true, new Color(.07f, .76f, .6f));
-                    label = Text.Create(pos + Vector3.up * .8f, Quaternion.identity, Vector3.one * .02f,
-                        "<color=#61EFCD>zCORE  /  .paczka</color>", new Vector2(32, 6), null, true);
+                    parcel = Primitive.Create(null, pos, Quaternion.identity,
+                        new Vector3(.9f, .8f, .9f), PrimitiveToyType.Cube, PrimitiveFlags.Visible, new Color(.07f, .76f, .6f), true);
+                    label = Text.Create(null, pos + Vector3.up * .8f, Quaternion.identity, Vector3.one * .02f,
+                        "<color=#61EFCD>zCORE  /  .paczka</color>", new Vector2(32, 6), true);
                     message += " • Entrance";
                 }
-                foreach (var player in Player.List) Ui.Notify(player, Hints.Blue, Ui.Safe(Status), Ui.Safe(message));
+                foreach (var player in Player.List) Ui.Notify(player, Overlay.Blue, Ui.Safe(Status), Ui.Safe(message));
                 return true;
             }
             catch (Exception e) { Log.Error($"Wydarzenie {id}: {e}"); Stop(); return false; }

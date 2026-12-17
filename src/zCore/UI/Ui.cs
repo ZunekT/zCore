@@ -45,16 +45,22 @@ namespace zCore
             return $"[{Good(new string('|', filled))}{Muted(new string('|', width - filled))}]";
         }
 
-        /// <summary>Nick bez znaków, którymi gracz mógłby wstrzyknąć własne formatowanie do konsoli albo hintów RueI.</summary>
+        /// <summary>Nick bez znaków, którymi gracz mógłby wstrzyknąć własne formatowanie do konsoli albo ekranu DisplayKit.</summary>
         public static string Safe(string nickname) => (nickname ?? "?").Replace('<', '(').Replace('{', '(').Replace('}', ')').Replace('\\', '/');
 
         public static string StripTags(string text) => Tags.Replace(text, string.Empty);
 
-        /// <summary>Hint na ekranie i ta sama wiadomość w konsoli, żeby dało się do niej wrócić.</summary>
+        /// <summary>Powiadomienie na ekranie i ta sama wiadomość w tablecie i konsoli, żeby dało się do niej wrócić.</summary>
         public static void Notify(Player player, string color, string title, string body)
         {
+            Overlay.Toast(player, color, title, body);
+            Remember(player, color, title, body);
+        }
+
+        /// <summary>Wpis w tablecie i konsoli bez powiadomienia, gdy ekran pokazuje to inaczej, np. banerem awansu.</summary>
+        public static void Remember(Player player, string color, string title, string body)
+        {
             Plugin.Instance?.Tablet?.Remember(player, title, body);
-            Hints.Toast(player, color, title, body);
             Print(player, $"<b>{Color(title, color)}</b> {body}");
         }
 

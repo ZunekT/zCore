@@ -159,7 +159,7 @@ namespace zCore.Features
                     return false;
                 }
                 response = $"{Ui.Safe(winner.Nickname)} wygrywa pulę {pot} zCoin po podatku.";
-                foreach (var participant in new[] { player, invite.From }) Ui.Notify(participant, Hints.Gold, "POJEDYNEK", response);
+                foreach (var participant in new[] { player, invite.From }) Ui.Notify(participant, Overlay.Gold, "POJEDYNEK", response);
                 return true;
             }
 
@@ -177,7 +177,7 @@ namespace zCore.Features
             sent[player.UserId] = DateTime.UtcNow;
             pending.Add(new Invite { From = player, To = target, Stake = stake, Until = DateTime.UtcNow.AddSeconds(30) });
             string rules = $"{stake} zCoin • 50/50 • pula netto {Net(stake, plugin.Config.DuelTaxPercent)} zCoin";
-            Ui.Notify(target, Hints.Gold, "POJEDYNEK", $"{Ui.Safe(player.Nickname)} • {rules}\n.pojedynek przyjmij / odrzuc • 30 s");
+            Ui.Notify(target, Overlay.Gold, "POJEDYNEK", $"{Ui.Safe(player.Nickname)} • {rules}\n.pojedynek przyjmij / odrzuc • 30 s");
             response = $"Wysłano zaproszenie na 30 s. {rules}";
             return true;
         }

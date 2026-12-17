@@ -83,7 +83,7 @@ namespace zCore.Features
 
             profiles.Save(profile);
 
-            Hints.Toast(player, Hints.Purple, "SKRZYNKA", reward.Name);
+            Overlay.Toast(player, Overlay.Purple, "SKRZYNKA", reward.Name);
             response = $"{Ui.Good("Ze skrzynki wypada:")} <b>{reward.Name}</b> (szansa {GetChance(profile, reward):0.#}%). Masz {Ui.Coins(profile.Coins)}.";
             return true;
         }

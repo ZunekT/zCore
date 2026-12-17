@@ -44,13 +44,6 @@ namespace zCore.Features.Hacking
         // Jak często sprawdzać ruch gracza i przejścia między fazami. Płynność znacznika od tego nie zależy.
         private const float RefreshTime = 0.05f;
 
-        // Jak długo hint żyje bez odświeżenia i co ile jest odświeżany.
-        private const float HintTime = 2.5f;
-        private const double HintRefresh = 1.5;
-
-        // Bez animacji znacznik porusza się tylko przy odświeżeniu.
-        private const double StaticRefresh = 0.1;
-
         // Gra gracza pokazuje animacje z takim opóźnieniem względem ostatnich danych z serwera.
         private const double ClientBuffer = 0.035;
         private const float MaxMove = 0.3f;
@@ -67,7 +60,7 @@ namespace zCore.Features.Hacking
             [DoorType.GateA] = "BRAMA A",
             [DoorType.GateB] = "BRAMA B",
             [DoorType.SurfaceGate] = "BRAMA NA POWIERZCHNI",
-            [DoorType.Scp914Gate] = "SCP-914",
+            [DoorType.Scp914Door] = "SCP-914",
             [DoorType.Scp049Gate] = "SCP-049",
             [DoorType.Scp173Gate] = "SCP-173",
             [DoorType.Scp173NewGate] = "SCP-173",
@@ -132,7 +125,7 @@ namespace zCore.Features.Hacking
         public void OnItemChanged(Player player, Item item)
         {
             if (item != null && devices.Contains(item.Serial) && !sessions.ContainsKey(player))
-                Hints.Hack(player, HackScreen.FormatResult(Hints.Blue, "URZĄDZENIE HAKERSKIE", "Jedno użycie   •   Instrukcja w konsoli .hakuj"), 3f);
+                Overlay.HackResult(player, Overlay.Blue, "URZĄDZENIE HAKERSKIE", "Jedno użycie   •   Instrukcja w konsoli .hakuj", 3f);
         }
 
         public HackResult OnDoor(Player player, Door door)
@@ -305,7 +298,7 @@ namespace zCore.Features.Hacking
 
             if (blockedUntil.TryGetValue(player.UserId, out double until) && until > now)
             {
-                Hints.Hack(player, HackScreen.FormatResult(Hints.Red, "ZAMEK ZABLOKOWANY", $"Spróbuj ponownie za {Math.Ceiling(until - now)} s"), 2f);
+                Overlay.HackResult(player, Overlay.Red, "ZAMEK ZABLOKOWANY", $"Spróbuj ponownie za {Math.Ceiling(until - now)} s", 2f);
                 return;
             }
 
@@ -370,7 +363,7 @@ namespace zCore.Features.Hacking
 
             if (problem != null)
             {
-                Finish(session, Hints.Red, "HAKOWANIE PRZERWANE", problem);
+                Finish(session, Overlay.Red, "HAKOWANIE PRZERWANE", problem);
                 return;
             }
 
@@ -382,7 +375,7 @@ namespace zCore.Features.Hacking
                     session.Opening = session.Target.Door != null;
                     session.Target.Open();
                     if (session.Opening)
-                        Hints.Hack(player, HackScreen.FormatResult(Hints.Blue, "OTWIERANIE", session.Target.Name), (float)OpeningTimeout);
+                        Overlay.HackResult(player, Overlay.Blue, "OTWIERANIE", session.Target.Name, (float)OpeningTimeout);
                     else
                         Complete(session);
                     break;
@@ -390,7 +383,7 @@ namespace zCore.Features.Hacking
                 case HackPhase.Failure:
                     double cooldown = config.HackingCooldown * (1 - Math.Min(100, skills.GetBonus(profiles.Get(player), SkillEffect.HackCooldown)) / 100.0);
                     blockedUntil[player.UserId] = now + cooldown;
-                    Finish(session, Hints.Red, "HAKOWANIE NIEUDANE", $"Zamek zablokował się na {cooldown:0} s");
+                    Finish(session, Overlay.Red, "HAKOWANIE NIEUDANE", $"Zamek zablokował się na {cooldown:0} s");
                     session.Target.OnFailure?.Invoke();
                     break;
 
@@ -405,7 +398,7 @@ namespace zCore.Features.Hacking
             Door door = session.Target.Door;
             if (door.IsLocked)
             {
-                Finish(session, Hints.Red, "HAKOWANIE PRZERWANE", "Drzwi zostały zablokowane");
+                Finish(session, Overlay.Red, "HAKOWANIE PRZERWANE", "Drzwi zostały zablokowane");
                 return;
             }
 
@@ -421,7 +414,7 @@ namespace zCore.Features.Hacking
             if (elapsed >= OpeningTimeout)
             {
                 Log.Warn($"Nie udało się otworzyć {door.Type} po hakowaniu (cel: {door.IsOpen}, położenie: {door.ExactState:0.00}).");
-                Finish(session, Hints.Red, "BŁĄD OTWIERANIA", "Drzwi nie zareagowały. Spróbuj ponownie");
+                Finish(session, Overlay.Red, "BŁĄD OTWIERANIA", "Drzwi nie zareagowały. Spróbuj ponownie");
                 return;
             }
 
@@ -439,7 +432,7 @@ namespace zCore.Features.Hacking
             if (config.HackingMode == HackingMode.Once && session.Target.Door != null)
                 unlocked[session.Target.Key] = player.UserId;
 
-            Finish(session, Hints.Green, "DOSTĘP PRZYZNANY", session.Target.Result ?? session.Target.Name);
+            Finish(session, Overlay.Green, "DOSTĘP PRZYZNANY", session.Target.Result ?? session.Target.Name);
             shortcuts.Remove(new KeyValuePair<string, object>(player.UserId, session.Target.Key));
             UseDevice(player, session.Card);
             Hacked?.Invoke(player);
@@ -452,7 +445,7 @@ namespace zCore.Features.Hacking
 
             if (random.Next(100) < skills.GetBonus(profiles.Get(player), SkillEffect.DeviceSaver))
             {
-                Hints.Toast(player, Hints.Green, "OSZCZĘDNY SPRZĘT", "Urządzenie hakerskie się nie zużyło", 4f);
+                Overlay.Toast(player, Overlay.Green, "OSZCZĘDNY SPRZĘT", "Urządzenie hakerskie się nie zużyło", 4f);
                 return;
             }
 
@@ -460,22 +453,8 @@ namespace zCore.Features.Hacking
             player.RemoveItem(serial, true);
         }
 
-        /// <summary>Nowy hint tylko przy zmianie fazy, bo ruch znacznika animuje gra gracza. Co jakiś czas ten sam jest przedłużany.</summary>
-        private static void ShowGame(Session session, double now)
-        {
-            if (session.Screen == null || session.ScreenPhaseStart != session.Game.PhaseStart)
-            {
-                session.Screen = HackScreen.Format(session.Game, session.Target.Name);
-                session.ScreenPhaseStart = session.Game.PhaseStart;
-            }
-            else if (now < session.NextHint)
-            {
-                return;
-            }
-
-            session.NextHint = now + (Hints.AnimationsWork ? HintRefresh : StaticRefresh);
-            Hints.Hack(session.Player, session.Screen, HintTime);
-        }
+        /// <summary>Terminal na ekranie DisplayKit czyta stan minigry sam, więc wystarczy podtrzymać go przy każdej aktualizacji.</summary>
+        private static void ShowGame(Session session, double now) => Overlay.Hack(session.Player, session.Game, session.Target.Name);
 
         private string GetProblem(Session session)
         {
@@ -496,7 +475,7 @@ namespace zCore.Features.Hacking
         private void Finish(Session session, string color, string title, string text)
         {
             sessions.Remove(session.Player);
-            Hints.Hack(session.Player, HackScreen.FormatResult(color, title, text), 3f);
+            Overlay.HackResult(session.Player, color, title, text, 3f);
         }
 
         private class Target
@@ -540,13 +519,6 @@ namespace zCore.Features.Hacking
             public bool Opening { get; set; }
 
             public bool Retried { get; set; }
-
-            /// <summary>Ostatnio wysłany hint i faza, której dotyczy.</summary>
-            public HintContent Screen { get; set; }
-
-            public double ScreenPhaseStart { get; set; }
-
-            public double NextHint { get; set; }
 
             public CoroutineHandle Coroutine { get; set; }
         }

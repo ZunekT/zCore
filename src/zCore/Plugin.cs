@@ -164,6 +164,7 @@ namespace zCore
             Hacking?.ResetRound();
             Tablet?.Reset();
             Hud?.HideAll();
+            Overlay.DestroyAll();
             Incidents?.Stop();
             Economy?.Flush();
             Api?.Close();

@@ -153,7 +153,7 @@ namespace zCore.Features.Hacking
         }
 
         internal static void Info(Player player, string message) =>
-            Hints.Hack(player, HackScreen.FormatResult(Hints.Blue, "HAKOWANIE", message), 3f);
+            Overlay.HackResult(player, Overlay.Blue, "HAKOWANIE", message, 3f);
 
         private static void UnlockLift(Lift lift)
         {

@@ -121,9 +121,9 @@ namespace zCore.Features.Coin
                 return;
 
             if (!charged.Contains(item.Serial))
-                Hints.Coin(player, "#9a9a9a", "ZWYKŁA MONETA", "Nie daje żadnych efektów", "Wrzuć ją do SCP-914 na ustawieniu Fine", 3f);
+                Overlay.Coin(player, "#9a9a9a", "ZWYKŁA MONETA", "Nie daje żadnych efektów", "Wrzuć ją do SCP-914 na ustawieniu Fine", 3f);
             else
-                Hints.Coin(player, Hints.Gold, "MONETA Z SCP-914", "Rzuć nią, a wylosujesz efekt", FormatUses(GetUses(item.Serial)), 3f);
+                Overlay.Coin(player, Overlay.Gold, "MONETA Z SCP-914", "Rzuć nią, a wylosujesz efekt", FormatUses(GetUses(item.Serial)), 3f);
         }
 
         /// <summary>
@@ -195,7 +195,7 @@ namespace zCore.Features.Coin
             {
                 // Podczas animacji nie zasłaniamy napisu o kręcącej się monetce.
                 if ((next - now).TotalSeconds < config.CoinCooldown - FlipTime)
-                    Hints.Coin(player, "#9a9a9a", "MONETKA", "Moneta musi odpocząć", $"Jeszcze {Math.Ceiling((next - now).TotalSeconds)} s", 2f);
+                    Overlay.Coin(player, "#9a9a9a", "MONETKA", "Moneta musi odpocząć", $"Jeszcze {Math.Ceiling((next - now).TotalSeconds)} s", 2f);
 
                 return;
             }
@@ -207,7 +207,7 @@ namespace zCore.Features.Coin
             bool isSaved = random.Next(100) < skills.GetBonus(profile, SkillEffect.CoinSaver);
             int left = isSaved ? GetUses(coin.Serial) : TakeUse(coin.Serial);
 
-            Hints.Coin(player, Hints.Gold, "MONETKA", "Moneta wiruje w powietrzu...", FormatUses(left), FlipTime + 0.5f);
+            Overlay.Coin(player, Overlay.Gold, "MONETKA", "Moneta wiruje w powietrzu...", FormatUses(left), FlipTime + 0.5f);
 
             ushort serial = coin.Serial;
             RoleTypeId role = player.Role.Type;
@@ -273,7 +273,7 @@ namespace zCore.Features.Coin
 
             string header = $"{GetName(effect.Rarity).ToUpperInvariant()}  <color={GetColor(effect.Kind)}>{GetName(effect.Kind).ToUpperInvariant()}</color>";
 
-            Hints.Coin(player, GetColor(effect.Rarity), header, text, footer, 6f);
+            Overlay.Coin(player, GetColor(effect.Rarity), header, text, footer, 6f);
             Ui.Print(player, $"Monetka: {Ui.Color(GetName(effect.Rarity), GetColor(effect.Rarity))}, {Ui.Color(GetName(effect.Kind).ToLowerInvariant(), GetColor(effect.Kind))} - {text}");
 
             if (effect.Rarity == CoinRarity.Mythic && config.CoinAnnounceMythic)
@@ -281,7 +281,7 @@ namespace zCore.Features.Coin
                 foreach (Player other in Player.List)
                 {
                     if (other != player)
-                        Hints.Toast(other, GetColor(CoinRarity.Mythic), "MITYCZNA MONETKA", $"{Ui.Safe(player.Nickname)}: {effect.Name}");
+                        Overlay.Toast(other, GetColor(CoinRarity.Mythic), "MITYCZNA MONETKA", $"{Ui.Safe(player.Nickname)}: {effect.Name}");
                 }
             }
 

@@ -121,7 +121,7 @@ namespace zCore
 
         public float HudPosition { get; set; } = 60;
 
-        [Description("Czy pokazywać graczowi hint po zdobyciu XP (hint o nowym poziomie jest zawsze).")]
+        [Description("Czy pokazywać graczowi wpis po prawej stronie po zdobyciu XP (baner nowego poziomu jest zawsze).")]
         public bool ShowXpHints { get; set; } = true;
 
         [Description("Prestiż: po osiągnięciu max_level gracz może wrócić na 1 LVL. Każdy prestiż daje stały bonus do XP.")]
@@ -318,7 +318,7 @@ namespace zCore
             [DoorType.GateA] = 3,
             [DoorType.GateB] = 3,
             [DoorType.SurfaceGate] = 3,
-            [DoorType.Scp914Gate] = 3,
+            [DoorType.Scp914Door] = 3,
             [DoorType.Scp049Gate] = 3,
             [DoorType.Scp173Gate] = 3,
             [DoorType.Scp173NewGate] = 3,
@@ -345,7 +345,7 @@ namespace zCore
             [DoorType.GateA] = HackingDifficulty.Normal,
             [DoorType.GateB] = HackingDifficulty.Normal,
             [DoorType.SurfaceGate] = HackingDifficulty.Normal,
-            [DoorType.Scp914Gate] = HackingDifficulty.Hard,
+            [DoorType.Scp914Door] = HackingDifficulty.Hard,
             [DoorType.Scp049Gate] = HackingDifficulty.Hard,
             [DoorType.Scp173Gate] = HackingDifficulty.Hard,
             [DoorType.Scp173NewGate] = HackingDifficulty.Hard,

@@ -25,7 +25,7 @@ namespace zCore.Commands
             if (!plugin.Transfers.TryTransfer(profile, plugin.Profiles.Get(target), amount, out long received, out response))
                 return false;
 
-            Ui.Notify(target, Hints.Green, "PRZELEW", $"{Ui.Safe(player.Nickname)} przelewa Ci {Ui.Coins(received)}");
+            Ui.Notify(target, Overlay.Green, "PRZELEW", $"{Ui.Safe(player.Nickname)} przelewa Ci {Ui.Coins(received)}");
 
             response = string.Join("\n",
                 Ui.Title("PRZELEW"),

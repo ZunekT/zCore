@@ -106,7 +106,7 @@ namespace zCore.Features
                 {
                     if (instance != Plugin.Instance || !player.IsConnected) return;
                     string stars = Pulse(item.Variant, step);
-                    Hints.Advance(player, $"<size=27><color={item.Color}>{stars}   {Ui.Safe(title)}   {stars}</color></size>", step == 3 ? 2f : .4f);
+                    Overlay.Advance(player, item.Color, $"{stars}   {Ui.Safe(title)}   {stars}", step == 3 ? 2f : .4f);
                 });
             }
         }

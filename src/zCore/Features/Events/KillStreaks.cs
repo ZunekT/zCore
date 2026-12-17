@@ -56,7 +56,7 @@ namespace zCore.Features
             if (victimStreak > 0 && victimStreak >= config.KillStreakRewards.Keys.DefaultIfEmpty(int.MaxValue).Min())
             {
                 levels.GiveXp(killer, config.KillStreakEndXp, "przerwana seria");
-                Announce(killer, Hints.Blue, "SERIA PRZERWANA", $"{Ui.Safe(killer.Nickname)} przerywa serię {victimStreak} zabójstw gracza {Ui.Safe(victim?.Nickname)}");
+                Announce(killer, Overlay.Blue, "SERIA PRZERWANA", $"{Ui.Safe(killer.Nickname)} przerywa serię {victimStreak} zabójstw gracza {Ui.Safe(victim?.Nickname)}");
             }
 
             // SCP zabija z natury dużo, więc domyślnie nie ma serii.
@@ -70,7 +70,7 @@ namespace zCore.Features
 
             int streak = Get(profile.UserId);
             levels.GiveXp(killer, bonus, $"seria {streak}");
-            Announce(killer, Hints.Red, $"SERIA {streak}", $"{Ui.Safe(killer.Nickname)} ma {streak} zabójstw z rzędu");
+            Announce(killer, Overlay.Red, $"SERIA {streak}", $"{Ui.Safe(killer.Nickname)} ma {streak} zabójstw z rzędu");
         }
 
         private void Announce(Player killer, string color, string title, string text)
@@ -78,7 +78,7 @@ namespace zCore.Features
             foreach (Player player in Player.List)
             {
                 if (player == killer || config.KillStreakAnnounce)
-                    Hints.Toast(player, color, title, text, 5f);
+                    Overlay.Toast(player, color, title, text, 5f);
             }
         }
     }

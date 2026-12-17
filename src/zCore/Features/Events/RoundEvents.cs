@@ -106,7 +106,7 @@ namespace zCore.Features
                 Map.ChangeLightsColor(new Color(0.12f, 0.12f, 0.18f));
 
             foreach (Player player in Player.List)
-                Ui.Notify(player, Hints.Purple, $"EVENT RUNDY: {GetName(type).ToUpperInvariant()}", GetDescription(type));
+                Ui.Notify(player, Overlay.Purple, $"EVENT RUNDY: {GetName(type).ToUpperInvariant()}", GetDescription(type));
         }
 
         /// <summary>Kończy event w trakcie rundy.</summary>

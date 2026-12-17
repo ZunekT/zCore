@@ -138,13 +138,13 @@ namespace zCore
             if (!quotes.TryGetValue(player, out var quote) || quote.Index != index || quote.Price != price || now >= quote.Until)
             {
                 quotes[player] = (index, price, now + 8);
-                Ui.Notify(player, Hints.Blue, "POTWIERDŹ W 8 S", $"{product.Name}  •  {price} zCoin");
+                Ui.Notify(player, Overlay.Blue, "POTWIERDŹ W 8 S", $"{product.Name}  •  {price} zCoin");
                 return;
             }
             quotes.Remove(player);
             bool bought = plugin.Shop.TryBuy(player, product, out string message);
             if (bought) plugin.Achievements.Check(player);
-            Ui.Notify(player, bought ? Hints.Green : Hints.Red, "SKLEP", message);
+            Ui.Notify(player, bought ? Overlay.Green : Overlay.Red, "SKLEP", message);
         }
 
         private void OnValueReceived(ReferenceHub hub, ServerSpecificSettingBase setting)

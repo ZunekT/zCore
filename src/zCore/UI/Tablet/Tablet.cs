@@ -110,7 +110,7 @@ namespace zCore.Features
                 distance = Mathf.Min(distance, hit.distance - .035f);
             if (distance < .36f)
             {
-                Ui.Notify(player, Hints.Blue, "TABLET", "Za mało miejsca. Odsuń się od ściany.");
+                Ui.Notify(player, Overlay.Blue, "TABLET", "Za mało miejsca. Odsuń się od ściany.");
                 return false;
             }
             if (!initial)
@@ -167,8 +167,8 @@ namespace zCore.Features
             void Box(float x, float y, float depth, float w, float h, float thickness, string html)
             {
                 ColorUtility.TryParseHtmlString(html, out var color);
-                var cube = Primitive.Create(PrimitiveType.Cube, PrimitiveFlags.Visible, player.CameraTransform.position,
-                    Vector3.zero, new Vector3(w, h, thickness), false, color);
+                var cube = Primitive.Create(null, player.CameraTransform.position, Quaternion.identity,
+                    new Vector3(w, h, thickness), PrimitiveToyType.Cube, PrimitiveFlags.Visible, color, false);
                 panel.Attach(player, cube, new Vector3(x, y, depth));
             }
 
@@ -183,14 +183,14 @@ namespace zCore.Features
             string accent = Wardrobe.Equipped(plugin.Config, profile, StyleSlot.Tablet)?.Color ?? Accent;
             Box(-.279f, .207f, -.012f, .065f, .003f, .003f, accent);
             // Text opakowuje AdminToys.TextToy. Ustawiamy widoczność przed Spawn.
-            panel.Text = TextToy.Create(player.CameraTransform.position, Quaternion.identity, Vector3.one * .01f,
-                "", new Vector2(63f, 37f), null, false);
+            panel.Text = TextToy.Create(null, player.CameraTransform.position, Quaternion.identity, Vector3.one * .01f,
+                "", new Vector2(63f, 37f), false);
             panel.Attach(player, panel.Text, new Vector3(0, 0, -.023f));
             if (panel.Pointer)
             {
                 ColorUtility.TryParseHtmlString(accent, out var tint);
-                panel.Cursor = Primitive.Create(PrimitiveType.Cube, PrimitiveFlags.Visible, player.CameraTransform.position,
-                    Vector3.zero, new Vector3(.005f, .005f, .001f), false, tint);
+                panel.Cursor = Primitive.Create(null, player.CameraTransform.position, Quaternion.identity,
+                    new Vector3(.005f, .005f, .001f), PrimitiveToyType.Cube, PrimitiveFlags.Visible, tint, false);
                 panel.Attach(player, panel.Cursor, Vector3.zero);
                 panel.Cursor.MovementSmoothing = 0;
             }

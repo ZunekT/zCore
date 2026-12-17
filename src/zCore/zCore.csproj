@@ -11,8 +11,8 @@
         <RootNamespace>zCore</RootNamespace>
         <AssemblyName>zCore</AssemblyName>
         <TargetFrameworkVersion>v4.8</TargetFrameworkVersion>
-        <!-- RueI ma właściwości "init", a te można ustawić dopiero od C# 9. -->
-        <LangVersion>9.0</LangVersion>
+        <!-- C# 10 dla aliasu global using po przeniesieniu typów gry do Northwood.SCPSL.dll. -->
+        <LangVersion>10.0</LangVersion>
         <FileAlignment>512</FileAlignment>
     </PropertyGroup>
     <!-- Ścieżki do bibliotek serwera i EXILED. Można je nadpisać zmiennymi środowiskowymi o tych samych nazwach. -->
@@ -71,8 +71,20 @@
             <HintPath>$(SL_MANAGED)\Pooling.dll</HintPath>
             <Private>False</Private>
         </Reference>
-        <Reference Include="RueI">
-            <HintPath>lib\RueI.dll</HintPath>
+        <Reference Include="Northwood.SCPSL">
+            <HintPath>$(SL_MANAGED)\Northwood.SCPSL.dll</HintPath>
+            <Private>False</Private>
+        </Reference>
+        <Reference Include="DigitalDust">
+            <HintPath>$(SL_MANAGED)\DigitalDust.dll</HintPath>
+            <Private>False</Private>
+        </Reference>
+        <Reference Include="UnityEngine.UIElementsModule">
+            <HintPath>$(SL_MANAGED)\UnityEngine.UIElementsModule.dll</HintPath>
+            <Private>False</Private>
+        </Reference>
+        <Reference Include="UnityEngine.TextRenderingModule">
+            <HintPath>$(SL_MANAGED)\UnityEngine.TextRenderingModule.dll</HintPath>
             <Private>False</Private>
         </Reference>
         <Reference Include="UnityEngine.CoreModule">

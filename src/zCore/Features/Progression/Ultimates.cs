@@ -130,7 +130,7 @@ namespace zCore.Features
         public void OnKeyPressed(Player player)
         {
             if (!TryUse(player, out string error))
-                Hints.Toast(player, Hints.Red, "UMIEJĘTNOŚĆ OSTATECZNA", error, 3f);
+                Overlay.Toast(player, Overlay.Red, "UMIEJĘTNOŚĆ OSTATECZNA", error, 3f);
         }
 
         public bool TryUse(Player player, out string error)
@@ -160,7 +160,7 @@ namespace zCore.Features
                 used.Add(profile.UserId);
             profile.UltimatesUsed++;
             profile.IsDirty = true;
-            Hints.Toast(player, Hints.Purple, GetName(branch.Value).ToUpperInvariant(), GetUsedText(branch.Value), 4f);
+            Overlay.Toast(player, Overlay.Purple, GetName(branch.Value).ToUpperInvariant(), GetUsedText(branch.Value), 4f);
             return true;
         }
 
@@ -184,7 +184,7 @@ namespace zCore.Features
             profile.UltimatesUsed++;
             profile.IsDirty = true;
             player.Health = 1;
-            Hints.Toast(player, Hints.Purple, "NIEŚMIERTELNY", "Przeżywasz śmiertelne trafienie. Uciekaj!", 4f);
+            Overlay.Toast(player, Overlay.Purple, "NIEŚMIERTELNY", "Przeżywasz śmiertelne trafienie. Uciekaj!", 4f);
             return true;
         }
 
@@ -197,7 +197,7 @@ namespace zCore.Features
         public void OnKill(Player killer, PlayerProfile profile)
         {
             if (killer.IsHuman && CountKill(profile))
-                Hints.Toast(killer, Hints.Purple, "SZAŁ BOJOWY", $"+{RageDamage}% obrażeń przez {RageSeconds} s", 4f);
+                Overlay.Toast(killer, Overlay.Purple, "SZAŁ BOJOWY", $"+{RageDamage}% obrażeń przez {RageSeconds} s", 4f);
         }
 
         /// <summary>Dolicza zabójstwo w tym życiu i zwraca true, gdy właśnie zaczyna się szał.</summary>
@@ -259,7 +259,7 @@ namespace zCore.Features
                 HealAlly(player, target, HealAmount);
 
                 if (target != player)
-                    Hints.Toast(target, Hints.Green, "FALA LECZENIA", $"Leczy Cię {Ui.Safe(player.Nickname)}", 3f);
+                    Overlay.Toast(target, Overlay.Green, "FALA LECZENIA", $"Leczy Cię {Ui.Safe(player.Nickname)}", 3f);
             }
 
             return null;

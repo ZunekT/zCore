@@ -124,22 +124,24 @@ namespace zCore.Features
             if (profile.Level > oldLevel)
             {
                 int points = GetSkillPoints(profile) - oldPoints;
-                string pointsText = points > 0 ? $"  <color={Hints.Green}>+{points} pkt umiejętności</color>" : string.Empty;
+                string pointsText = points > 0 ? $"  +{points} pkt umiejętności" : string.Empty;
 
+                // Awans ma własny baner na środku ekranu. Wpis trafia też do tabletu i konsoli.
+                Overlay.LevelUp(player, profile.Level, profile.Prestige, points, Plugin.Instance?.Skills?.GetFree(profile) ?? 0);
                 Wardrobe.Animate(config, profile, player, $"LVL {profile.Level}");
-                Ui.Notify(player, Hints.Gold, "AWANS", $"Masz teraz {profile.Level} LVL{pointsText}");
+                Ui.Remember(player, Overlay.Gold, "AWANS", $"Masz teraz {profile.Level} LVL{pointsText}");
 
                 if (reward > 0)
-                    Ui.Notify(player, Hints.Green, "CHECKPOINT", $"+{reward} zCoin");
+                    Ui.Notify(player, Overlay.Green, "CHECKPOINT", $"+{reward} zCoin");
 
                 if (IsMaxLevel(profile) && profile.Prestige < config.MaxPrestige)
-                    Ui.Notify(player, Hints.Purple, "MAKSYMALNY LVL", "Wpisz w konsoli .prestiz");
+                    Ui.Notify(player, Overlay.Purple, "MAKSYMALNY LVL", "Wpisz w konsoli .prestiz");
 
                 profiles.Save(profile);
             }
             else if (config.ShowXpHints)
             {
-                Hints.AddFeed(player, Hints.Blue, $"+{gained} XP", reason);
+                Overlay.AddFeed(player, Overlay.Blue, $"+{gained} XP", reason);
             }
             return true;
         }

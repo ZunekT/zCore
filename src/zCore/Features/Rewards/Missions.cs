@@ -134,12 +134,12 @@ namespace zCore.Features
 
             foreach (Mission mission in completed)
             {
-                Ui.Notify(player, Hints.Green, "MISJA WYKONANA", $"{mission.Name}  <color={Hints.Gold}>+{config.Reward(mission.Coins)} zCoin</color>");
+                Ui.Notify(player, Overlay.Green, "MISJA WYKONANA", $"{mission.Name}  <color={Overlay.Gold}>+{config.Reward(mission.Coins)} zCoin</color>");
                 levels.GiveXp(player, skills.AddPercent(profile, SkillEffect.MissionXp, mission.Xp), "misja");
             }
 
             if (allDone && bonus > 0)
-                Ui.Notify(player, Hints.Gold, weekly ? "MISJE TYGODNIA" : "MISJE DNIA", $"Bonus: +{bonus} zCoin");
+                Ui.Notify(player, Overlay.Gold, weekly ? "MISJE TYGODNIA" : "MISJE DNIA", $"Bonus: +{bonus} zCoin");
 
             if (completed.Count > 0)
             {

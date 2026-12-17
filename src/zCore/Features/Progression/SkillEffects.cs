@@ -105,7 +105,7 @@ namespace zCore.Features
                 return;
 
             player.AddAhp(shield, ShieldLimit);
-            Hints.Toast(player, Hints.Green, "DRUGI ODDECH", $"+{shield} AHP", 3f);
+            Overlay.Toast(player, Overlay.Green, "DRUGI ODDECH", $"+{shield} AHP", 3f);
         }
 
         public void OnHealing(HealingEventArgs ev)
@@ -155,7 +155,7 @@ namespace zCore.Features
             if (rewardCoins && Roll(profile, SkillEffect.CoinOnKill))
             {
                 wallet.Change(profile, 1, "Łowca nagród");
-                Hints.AddFeed(killer, Hints.Gold, "+1 zCoin", "łowca nagród");
+                Overlay.AddFeed(killer, Overlay.Gold, "+1 zCoin", "łowca nagród");
             }
         }
 
@@ -262,7 +262,7 @@ namespace zCore.Features
             if (target.IsScp)
                 percent += skills.GetBonus(profile, SkillEffect.ScpDamage);
 
-            if (type == DamageType.Explosion)
+            if (type is DamageType.ExplosionGrenade or DamageType.ExplosionScp018 or DamageType.ExplosionCustom)
                 percent += skills.GetBonus(profile, SkillEffect.GrenadeDamage);
 
             if (handler != null && handler.Hitbox == HitboxType.Headshot)
@@ -302,7 +302,7 @@ namespace zCore.Features
 
             switch (type)
             {
-                case DamageType.Explosion: return percent + skills.GetBonus(profile, SkillEffect.ExplosionResistance);
+                case DamageType.ExplosionGrenade or DamageType.ExplosionScp018 or DamageType.ExplosionCustom: return percent + skills.GetBonus(profile, SkillEffect.ExplosionResistance);
                 case DamageType.Falldown: return percent + skills.GetBonus(profile, SkillEffect.FallResistance);
                 case DamageType.Tesla: return percent + skills.GetBonus(profile, SkillEffect.TeslaResistance);
                 default: return percent;

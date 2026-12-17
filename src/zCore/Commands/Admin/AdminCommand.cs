@@ -325,7 +325,7 @@ namespace zCore.Commands
                 }
 
                 plugin.XpEvent.Stop();
-                Map.Broadcast(8, "<color=#ffd700><b>Event XP został zakończony.</b></color>");
+                Overlay.Announce("EVENT XP", "Event XP został zakończony.", 8f);
                 response = "Event XP zakończony.";
                 return true;
             }
@@ -337,7 +337,7 @@ namespace zCore.Commands
             }
 
             plugin.XpEvent.Start(multiplier, duration);
-            Map.Broadcast(10, $"<color=#ffd700><b>Event XP!</b></color> {plugin.XpEvent.Description}");
+            Overlay.Announce("EVENT XP", plugin.XpEvent.Description, 10f);
             response = $"Event włączony: {plugin.XpEvent.Description}";
             return true;
         }
