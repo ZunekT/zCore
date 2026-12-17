@@ -112,6 +112,7 @@ namespace zCore.Features
         private bool pendingClick;
         private long previousMovement;
         private PointerCadence cadence;
+        internal bool SmoothPointer { get; set; }
         private readonly CameraLock look = new();
         public byte Buttons;
         /// <summary>Menu w trakcie rundy: bez ekranu głównego i intro logo, zakładki z minimapą, sterowanie klawiszami.</summary>
@@ -126,6 +127,7 @@ namespace zCore.Features
             this.menu = menu;
             Player = player;
             InRound = inRound;
+            SmoothPointer = plugin.Profiles.Get(player)?.Career?.SmoothPointer == true;
             var staffAccess = plugin.Staff.Of(player);
             var panels = new List<int>();
             if (staffAccess.Has(zCore.Staff.Nodes.Panel)) panels.Add(AdminTab);
@@ -243,15 +245,14 @@ namespace zCore.Features
             InitDrawer();
 
             // Kursor: warstwa na cały ekran, przesuwana transformacją, więc klient nie przelicza układu przy każdym ruchu.
-            cursor = Abs(NewLayer(530, out var cursorLayer), 50, 50, 1, 1);
+            cursor = Abs(NewLayer(530, out var cursorLayer), 50, 50, PointerCadence.ReferencePercent, PointerCadence.ReferencePercent);
             Fill(Px(cursor, -7, -7, 14, 14), White, 2, Background, 7);
             Fill(Px(cursor, -3, -3, 6, 6), Dark, 0, Clear, 3);
             Display(cursor, 1);
             cursorLayer.OnPlayerCanvasConstructed += _ =>
             {
                 // Movement can arrive after the base canvas but before this layer is ready.
-                cursor.Position.Left = Length.Percent(cursorX * 100);
-                cursor.Position.Top = Length.Percent(cursorY * 100);
+                PlacePointer();
             };
 
             ShowScreen();
@@ -528,15 +529,14 @@ namespace zCore.Features
             var step = new Vector2(delta.x * (1920 / SpanX), delta.y * (1080 / SpanY));
             var target = new Vector2(cursorX * 1920f, cursorY * 1080f) + cadence.Pending + step;
             bool edge = target.x <= 0 || target.y <= 0 || target.x >= 1920 || target.y >= 1080;
-            var motion = cadence.Advance(step, click || snap || edge || Time.unscaledDeltaTime > .024f || Mirror.NetworkServer.sendRate < 50);
+            var motion = cadence.Advance(step, !SmoothPointer || click || snap || edge || Time.unscaledDeltaTime > .024f || Mirror.NetworkServer.sendRate < 50);
             float x = Mathf.Clamp01(cursorX + motion.x / 1920f);
             float y = Mathf.Clamp01(cursorY + motion.y / 1080f);
             if (x != cursorX || y != cursorY)
             {
-                if (x != cursorX) cursor.Position.Left = Length.Percent(x * 100);
-                if (y != cursorY) cursor.Position.Top = Length.Percent(y * 100);
                 cursorX = x;
                 cursorY = y;
+                PlacePointer();
             }
             else if (!click) return;
             var hit = Hit();
@@ -548,6 +548,15 @@ namespace zCore.Features
                 if (hit != null) Paint(hit);
             }
             if (screen == Map && !drawerOpen) MapHover(x * 1920, y * 1080);
+        }
+
+        private void PlacePointer()
+        {
+            // Translate is relative to a transparent container anchored at screen centre.
+            // One transform update keeps both axes together without invalidating layout.
+            cursor.Transform.Translate = new Translate(
+                Length.Percent(PointerCadence.Offset(cursorX)),
+                Length.Percent(PointerCadence.Offset(cursorY)));
         }
 
         private Btn Hit()
@@ -663,12 +672,12 @@ namespace zCore.Features
             if (b.State == state) return;
             b.State = state;
             bool flat = b.Kind == Kind.Flat, primary = b.Kind == Kind.Primary, on = state == 2;
-            Tone(b.Box, on ? (flat ? Hover : ac) : flat ? Clear : state == 1 ? Hover : Panel);
+            Tone(b.Box, on || state == 1 ? Hover : flat ? Clear : Panel);
             Edge(b.Box, on ? (flat ? Clear : ac) : state == 1 || primary ? ac : flat ? Clear : PanelLine);
-            Ink(b.Label, on ? (flat ? White : Dark) : state == 1 || primary ? ac : flat ? Muted : White);
-            if (b.Sub != null) Ink(b.Sub, on ? Dark : Muted);
-            if (b.Index != null) Ink(b.Index, on ? Dark : Muted);
-            if (b.Arrow != null) Ink(b.Arrow, on ? Dark : primary ? ac : Muted);
+            Ink(b.Label, state == 1 || primary ? ac : flat && !on ? Muted : White);
+            if (b.Sub != null) Ink(b.Sub, Muted);
+            if (b.Index != null) Ink(b.Index, Muted);
+            if (b.Arrow != null) Ink(b.Arrow, primary ? ac : Muted);
         }
 
         private void Refresh()

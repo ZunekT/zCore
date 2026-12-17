@@ -40,6 +40,7 @@ namespace zCore.Data
         public int HudAnchor { get; set; }
         /// <summary>Kolor HUD i menu ("" = mięta), rozmiar 0–2 i schowane części HUD (klucze z <see cref="Features.Hud.Parts"/>).</summary>
         public string HudColor { get; set; } = "";
+        public bool SmoothPointer { get; set; }
         public int HudSize { get; set; } = 1;
         public List<string> HudHidden { get; set; } = new();
         public List<GuildCredit> GuildCredits { get; set; } = new();

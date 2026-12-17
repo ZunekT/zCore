@@ -32,6 +32,6 @@ using System.Runtime.InteropServices;
 // by using the '*' as shown below:
 // [assembly: AssemblyVersion("1.0.*")]
 [assembly: AssemblyVersion("2.1.0.0")]
-[assembly: AssemblyFileVersion("2.1.0.7")]
-[assembly: AssemblyInformationalVersion("2.1.0-preview.7")]
+[assembly: AssemblyFileVersion("2.1.0.8")]
+[assembly: AssemblyInformationalVersion("2.1.0-preview.8")]
 [assembly: System.Runtime.CompilerServices.InternalsVisibleTo("Checks")]

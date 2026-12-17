@@ -51,6 +51,12 @@ try
         if (dx == 6) steady++;
     }
     Check(sum == 720 && steady == 118, "30 Hz input on 60 Hz server preserves travel and fills gaps");
+    Check(Move(12) == 6 && Move(5, true) == 11 && Move(0, true) == 0, "direct mode flushes pending movement once");
+    foreach (int width in new[] { 1280, 1920, 2560, 3440 })
+    {
+        float actual(float x) => width * .5f + PointerCadence.Offset(x) * width * PointerCadence.ReferencePercent / 10000f;
+        Check(actual(0) == 0 && actual(.5f) == width / 2 && actual(1) == width, $"cursor edges at {width}");
+    }
     var look = new CameraLock();
     bool snap;
     Check(look.Step(10, 0, 0, out snap) == Vector2.zero && !snap && look.AnchorYaw == 10, "camera lock anchors on first read");

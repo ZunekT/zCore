@@ -5,6 +5,10 @@ namespace zCore.Features
     // Bridge only an isolated empty frame. Never predict beyond measured input.
     internal struct PointerCadence
     {
+        // Half-viewport reference avoids magnifying pixel rounding on small elements.
+        internal const float ReferencePercent = 50;
+        internal static float Offset(float position) => (position - .5f) * (10000f / ReferencePercent);
+
         private Vector2 last;
         private int idle;
         internal Vector2 Pending { get; private set; }

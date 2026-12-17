@@ -45,7 +45,9 @@ namespace zCore.Commands
             // Z konsoli serwera nie ma "siebie", a kolorowe tagi byłyby w niej widoczne jako tekst.
             if (first == "perf")
             {
-                response = $"Pomiary zCore (ms) / Mirror limit {Mirror.NetworkServer.sendRate} Hz / DK potwierdzenie obejmuje siec i klienta\n" + string.Join("\n", Plugin.Instance.Admin.Measurements().Select(m => $"{m.Label}: {m.Text}"));
+                var connection = Player.Get(sender)?.ReferenceHub?.connectionToClient;
+                string latency = connection != null && connection.rtt > 0 ? $" / RTT {connection.rtt * 1000:F1} ms" : "";
+                response = $"Pomiary zCore (ms) / Mirror limit {Mirror.NetworkServer.sendRate} Hz{latency} / DK potwierdzenie obejmuje siec i klienta\n" + string.Join("\n", Plugin.Instance.Admin.Measurements().Select(m => $"{m.Label}: {m.Text}"));
                 return true;
             }
             Player self = Player.Get(sender);

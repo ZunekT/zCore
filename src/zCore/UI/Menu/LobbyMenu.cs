@@ -77,6 +77,12 @@ namespace zCore.Features
             plugin.Admin.Sample("Kursor", stamp);
         }
 
+        internal void SetPointerMode(Player player, bool smooth)
+        {
+            if (views.TryGetValue(player, out var view)) view.SmoothPointer = smooth;
+            if (parked.TryGetValue(player, out var cached)) cached.SmoothPointer = smooth;
+        }
+
         public bool IsOpen(Player player) => player != null && views.ContainsKey(player);
 
         /// <summary>Tylko menu lobby zabiera wejście Micro-HID; w rundzie broń gracza działa normalnie.</summary>
