@@ -22,6 +22,7 @@ namespace zCore
         public const string HackLabel = "Hackowanie";
 
         private const int ModeId = 741305, PositionId = 741306, ColorId = 741307, PartsId = 741308;
+        private const int MenuKeyId = 741309, MarkerKeyId = 741310;
         private const int ClickId = 741327, TextId = 741328;
         private const int TabletFirst = 741320, ProductId = 741330, BuyId = 741331;
         private static readonly string[] Actions = { "lewo", "prawo", "gora", "dol", "kup", "wstecz", "ulubione" };
@@ -78,14 +79,23 @@ namespace zCore
                 for (int i = 0; i < parts.Length; i++)
                     list.Add(new SSTwoButtonsSetting(PartsId + i, parts[i], "Włącz", "Wyłącz", false));
             }
-            if (config.TabletEnabled)
+            if (config.MenuEnabled && config.MenuInRoundEnabled)
+                list.Add(new SSKeybindSetting(MenuKeyId, "Menu (profil, misje, minimapa)", config.MenuSuggestedKey, true, false,
+                    "Otwiera i chowa menu w trakcie rundy. Strzałki i Enter z ustawień tabletu sterują menu."));
+            if (config.MenuEnabled && config.MenuInRoundEnabled)
+                list.Add(new SSKeybindSetting(MarkerKeyId, "Minimapa: znacznik", config.MinimapMarkerKey, true, false,
+                    "W menu najedź kursorem na pokój i naciśnij: stawia znacznik z trasą GPS, ponownie na tym samym pokoju go zdejmuje."));
+            if (config.TabletEnabled || config.MenuEnabled)
             {
-                list.Add(new SSGroupHeader(741319, "Tablet 3.0  /  .tablet"));
+                list.Add(new SSGroupHeader(741319, "Tablet 3.0  /  .tablet  •  menu lobby  /  .menu"));
                 var keys = new[] { UnityEngine.KeyCode.LeftArrow, UnityEngine.KeyCode.RightArrow, UnityEngine.KeyCode.UpArrow,
                     UnityEngine.KeyCode.DownArrow, UnityEngine.KeyCode.Return, UnityEngine.KeyCode.Backspace, UnityEngine.KeyCode.F6 };
                 string[] labels = { "Poprzednia kategoria", "Następna kategoria", "Wyżej", "Niżej", "Wybierz / potwierdź", "Wróć", "Ulubione" };
                 for (int i = 0; i < keys.Length; i++)
-                    list.Add(new SSKeybindSetting(TabletFirst + i, labels[i], keys[i], true, false, "Działa po wpisaniu .tablet"));
+                    list.Add(new SSKeybindSetting(TabletFirst + i, labels[i], keys[i], true, false, "Tablet (.tablet) i menu lobby (.menu)"));
+            }
+            if (config.TabletEnabled)
+            {
                 if (config.TabletPointerEnabled)
                     list.Add(new SSKeybindSetting(ClickId, "Tablet • Kliknij", UnityEngine.KeyCode.F7, true, false,
                         "Wskaż celownikiem przycisk na otwartym tablecie. Wybierz wolny klawisz."));
@@ -164,10 +174,14 @@ namespace zCore
             if (setting is SSButton && setting.SettingId == BuyId) Buy(player);
             if (!(setting is SSKeybindSetting key) || !key.SyncIsPressed) return;
             int index = key.SettingId - TabletFirst;
-            if (index >= 0 && index < Actions.Length)
+            if (index >= 0 && index < Actions.Length && !Plugin.Instance.Menu.Input(player, Actions[index]))
                 Plugin.Instance.Tablet.Input(player, Actions[index], out _);
 
-            if (key.SettingId == ConfirmKeyId)
+            if (key.SettingId == MenuKeyId)
+                Plugin.Instance.Menu.ToggleGame(player, out _);
+            else if (key.SettingId == MarkerKeyId)
+                Plugin.Instance.Menu.Marker(player);
+            else if (key.SettingId == ConfirmKeyId)
                 confirmKeyPressed(player);
             else if (key.SettingId == HackKeyId)
                 hackKeyPressed(player);

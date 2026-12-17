@@ -1,3 +1,4 @@
+using InventorySystem.Items;
 using System;
 using Stopwatch = System.Diagnostics.Stopwatch;
 using System.Collections.Generic;
@@ -175,6 +176,8 @@ namespace zCore
             plugin.ForgetSettings(ev.Player);
             plugin.Duels.Forget(ev.Player);
             plugin.Tablet.Forget(ev.Player);
+            plugin.Menu.Forget(ev.Player);
+            Minimap.Forget(ev.Player);
             plugin.Support.Forget(ev.Player);
             plugin.Hacking.Mines.Forget(ev.Player);
             plugin.Hacking.ForgetDoors(ev.Player?.UserId);
@@ -536,6 +539,8 @@ namespace zCore
             plugin.Streaks.ResetRound();
             plugin.RoundEvents.ResetRound();
             plugin.Hud.ResetRound();
+            plugin.Menu.CloseAll();
+            Minimap.Reset();
             Overlay.ResetRound();
             StartTicking();
         }

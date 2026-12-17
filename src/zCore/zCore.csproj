@@ -20,6 +20,7 @@
         <SL_MANAGED Condition=" '$(SL_MANAGED)' == '' ">$(MSBuildProgramFiles32)\Steam\steamapps\common\SCP Secret Laboratory Dedicated Server\SCPSL_Data\Managed</SL_MANAGED>
         <EXILED_PLUGINS Condition=" '$(EXILED_PLUGINS)' == '' ">$(APPDATA)\EXILED\Plugins</EXILED_PLUGINS>
         <LABAPI_DEPENDENCIES Condition=" '$(LABAPI_DEPENDENCIES)' == '' ">$(APPDATA)\SCP Secret Laboratory\LabAPI\dependencies\global</LABAPI_DEPENDENCIES>
+        <HARMONY_DLL Condition=" '$(HARMONY_DLL)' == '' ">$(LABAPI_DEPENDENCIES)\0Harmony.dll</HARMONY_DLL>
     </PropertyGroup>
     <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Debug|AnyCPU' ">
         <PlatformTarget>x64</PlatformTarget>
@@ -47,6 +48,23 @@
             <HintPath>$(SL_MANAGED)\Assembly-CSharp.dll</HintPath>
             <Private>False</Private>
         </Reference>
+        <!-- Od gałęzi public-beta kod gry (w tym DisplayKit) jest w Northwood.SCPSL.dll. -->
+        <Reference Include="Northwood.SCPSL">
+            <HintPath>$(SL_MANAGED)\Northwood.SCPSL.dll</HintPath>
+            <Private>False</Private>
+        </Reference>
+        <Reference Include="UnityEngine.UIElementsModule">
+            <HintPath>$(SL_MANAGED)\UnityEngine.UIElementsModule.dll</HintPath>
+            <Private>False</Private>
+        </Reference>
+        <Reference Include="UnityEngine.TextRenderingModule">
+            <HintPath>$(SL_MANAGED)\UnityEngine.TextRenderingModule.dll</HintPath>
+            <Private>False</Private>
+        </Reference>
+        <Reference Include="0Harmony">
+            <HintPath>$(HARMONY_DLL)</HintPath>
+            <Private>False</Private>
+        </Reference>
         <Reference Include="Assembly-CSharp-firstpass">
             <HintPath>$(SL_MANAGED)\Assembly-CSharp-firstpass.dll</HintPath>
             <Private>False</Private>
@@ -71,20 +89,8 @@
             <HintPath>$(SL_MANAGED)\Pooling.dll</HintPath>
             <Private>False</Private>
         </Reference>
-        <Reference Include="Northwood.SCPSL">
-            <HintPath>$(SL_MANAGED)\Northwood.SCPSL.dll</HintPath>
-            <Private>False</Private>
-        </Reference>
         <Reference Include="DigitalDust">
             <HintPath>$(SL_MANAGED)\DigitalDust.dll</HintPath>
-            <Private>False</Private>
-        </Reference>
-        <Reference Include="UnityEngine.UIElementsModule">
-            <HintPath>$(SL_MANAGED)\UnityEngine.UIElementsModule.dll</HintPath>
-            <Private>False</Private>
-        </Reference>
-        <Reference Include="UnityEngine.TextRenderingModule">
-            <HintPath>$(SL_MANAGED)\UnityEngine.TextRenderingModule.dll</HintPath>
             <Private>False</Private>
         </Reference>
         <Reference Include="UnityEngine.CoreModule">

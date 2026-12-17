@@ -1,3 +1,4 @@
+using InventorySystem.Items;
 using System.Collections.Generic;
 using System.ComponentModel;
 using Exiled.API.Enums;
@@ -48,6 +49,27 @@ namespace zCore
         public int RepeatKillPercent { get; set; } = 40;
         public int BackupDays { get; set; } = 7;
         public bool TabletEnabled { get; set; } = true;
+        /// <summary>Menu lobby na DisplayKit (wymaga serwera z DisplayKit, obecnie gałąź public-beta).</summary>
+        public bool MenuEnabled { get; set; } = true;
+        public string MenuTitle { get; set; } = "zCORE";
+        /// <summary>Menu w trakcie rundy (minimapa, profil, misje, ranking) pod klawiszem z ustawień serwera albo .menu.</summary>
+        public bool MenuInRoundEnabled { get; set; } = true;
+        public KeyCode MenuSuggestedKey { get; set; } = KeyCode.K;
+        /// <summary>Czy minimapa pokazuje przeciwników (nick i rolę). Sojusznicy są widoczni zawsze, widzowie widzą wszystkich.</summary>
+        public bool MinimapShowEnemies { get; set; } = true;
+        /// <summary>Sugerowany klawisz znacznika: w menu najedź na pokój i naciśnij, żeby postawić albo zdjąć znacznik z trasą GPS.</summary>
+        public KeyCode MinimapMarkerKey { get; set; } = KeyCode.B;
+        /// <summary>Poziom potrzebny do tierów minimapy 1–5 (prestiż odblokowuje wszystkie, widz widzi jak tier 5).</summary>
+        public List<int> MinimapTierLevels { get; set; } = new() { 1, 15, 30, 50, 75 };
+        /// <summary>Przedmioty uznawane za wartościowe (złota obwódka na mapie i filtr "tylko wartościowe" od tieru 4).</summary>
+        public List<ItemType> MinimapValuableItems { get; set; } = new()
+        {
+            ItemType.MicroHID, ItemType.Jailbird, ItemType.ParticleDisruptor, ItemType.GunSCP127, ItemType.SCP500, ItemType.SCP268,
+            ItemType.SCP207, ItemType.AntiSCP207, ItemType.SCP1576, ItemType.SCP1853, ItemType.SCP2176, ItemType.SCP244a, ItemType.SCP244b,
+            ItemType.SCP018, ItemType.SCP1344, ItemType.KeycardO5, ItemType.KeycardFacilityManager, ItemType.KeycardMTFCaptain,
+            ItemType.KeycardChaosInsurgency, ItemType.KeycardContainmentEngineer, ItemType.GunE11SR, ItemType.GunFRMG0, ItemType.GunLogicer,
+            ItemType.GunShotgun, ItemType.ArmorHeavy,
+        };
         public bool TabletPointerEnabled { get; set; } = true;
         public List<string> TabletBlockedWords { get; set; } = new();
         public float TabletDistance { get; set; } = .66f;

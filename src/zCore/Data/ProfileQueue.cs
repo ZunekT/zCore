@@ -99,6 +99,7 @@ namespace zCore.Data
             p.Weekly = Weekly.Select(CloneMission).ToList();
             p.StartItems = new(StartItems);
             p.PermanentPurchases = new(PermanentPurchases);
+            p.MinimapOptions = new(MinimapOptions);
             p.Achievements = new(Achievements);
             p.Missions = Missions.Select(CloneMission).ToList();
             p.Skills = new(Skills);

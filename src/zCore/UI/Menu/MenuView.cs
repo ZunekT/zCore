@@ -1,0 +1,996 @@
+﻿using System;
+using System.Collections.Generic;
+using System.Linq;
+using DisplayKit.Elements;
+using DisplayKit.Enums;
+using UnityEngine;
+using UnityEngine.UIElements;
+using zCore.Data;
+using Player = Exiled.API.Features.Player;
+using Round = Exiled.API.Features.Round;
+using Server = Exiled.API.Features.Server;
+using UiRotate = UnityEngine.UIElements.Rotate;
+using UiScale = UnityEngine.UIElements.Scale;
+
+namespace zCore.Features
+{
+    /// <summary>
+    /// Canvas DisplayKit jednego gracza (1920×1080). Wszystko powstaje raz, przed wysłaniem do klienta; później zmieniają się
+    /// tylko teksty, kolory, szerokości i transformacje. Każda wartość jest porównywana z poprzednią, bo DisplayKit wysyła
+    /// każde przypisanie. Tło canvasa jest w pełni kryjące: przez menu nie widać świata ani siebie z Micro-HID.
+    /// Podgląd 1:1 tego pliku: docs/menu-preview.html.
+    /// </summary>
+    internal sealed partial class MenuView
+    {
+        public const float SpanX = 50f, SpanY = 30f;
+        private const int Home = -1, Play = 0, Profile = 1, MissionTab = 2, Queue = 3, Ranking = 4, Map = 5, Settings = 6;
+        private const float LogoSize = 150f, SlashStep = 30f, SlashWidth = 17f, LogoGap = 30f;
+        private static readonly string[] TabNames = { "GRAJ", "PROFIL", "MISJE", "KOLEJKA", "RANKING", "MINIMAPA", "USTAWIENIA" };
+        private static readonly string[] TabHints = { "LOBBY  ·  GOTOWOŚĆ  ·  START", "STATYSTYKI", "DZIENNE / TYGODNIOWE", "KTO CZEKA", "NAJLEPSI", "", "TIERY  ·  MINIMAPA" };
+        private static readonly string[][] Options =
+        {
+            Array.Empty<string>(), Array.Empty<string>(), new[] { "DZIENNE", "TYGODNIOWE" }, Array.Empty<string>(),
+            new[] { "POZIOM", "ZCOINY", "ZABÓJSTWA", "SEZON" }, Array.Empty<string>(), Array.Empty<string>()
+        };
+
+        private static readonly Color Background = Hex("#060b10"), Panel = Hex("#0f1b24", .94f), PanelLine = Hex("#203240"),
+            Hover = Hex("#172a36"), Line = Hex("#1b2a35"), Track = Hex("#22323e"), Muted = Hex("#7f909e"), Soft = Hex("#cdd7de"),
+            White = Hex("#f1f5f8"), Gold = Hex("#f2b84b"), Dark = Hex("#05100f"), Clear = new(0, 0, 0, 0);
+
+        private enum Kind { Flat, Normal, Card, Primary }
+
+        private sealed class Btn
+        {
+            public Rect Area;
+            public Kind Kind;
+            public DisplayElement Box, Fill;
+            public DisplayText Label, Sub, Index, Arrow;
+            public Action Run;
+            public int State = -1;
+            public int Target = int.MinValue;
+        }
+
+        private sealed class Rows
+        {
+            public DisplayElement Box;
+            public DisplayText Title, Note;
+            public readonly List<(DisplayElement Row, DisplayText Left, DisplayText Right)> Items = new();
+        }
+
+        private sealed class Stat
+        {
+            public DisplayElement Bar;
+            public DisplayText Label, Value;
+            public DisplayElement[] Parts;
+        }
+
+        private sealed class Tween
+        {
+            public object Key;
+            public float Start, Length;
+            public Action<float> Apply;
+            public bool Cubic;
+        }
+
+        private readonly Plugin plugin;
+        private readonly LobbyMenu menu;
+        public readonly Player Player;
+        private readonly DisplayCanvas canvas;
+        private readonly Color accent;
+
+        private readonly Dictionary<object, string> texts = new();
+        private readonly Dictionary<object, Color> colors = new();
+        private readonly Dictionary<object, float> numbers = new();
+        private readonly List<Tween> tweens = new();
+
+        private readonly DisplayElement bg, logo, slashGroup, chrome, homeGroup, tabGroup, content, playGroup, cursor, chipXp, progress;
+        private readonly DisplayElement[] slashes = new DisplayElement[3];
+        private readonly float slashOffset;
+        private readonly DisplayText word, crumb, chipName, chipMeta, badge, page, homeStatus, homeSub, title, name, meta, caption, big, sub;
+        private readonly Stat[] homeCards, cards, bars;
+        private readonly (DisplayText Left, DisplayText Right)[][] stats;
+        private readonly Rows list;
+        private readonly Btn back, ready, hide;
+        private readonly List<Btn> homeButtons = new(), tabs = new(), options = new();
+        private readonly List<Btn> active = new();
+
+        private int screen = Home, option;
+        private Btn focus;
+        private bool constructed;
+        private float clock, centerYaw = float.NaN, centerPitch, cursorX = .5f, cursorY = .5f;
+        public byte Buttons;
+        /// <summary>Menu w trakcie rundy: bez ekranu głównego i intro logo, zakładki z minimapą, sterowanie klawiszami.</summary>
+        public readonly bool InRound;
+        private readonly int[] screens;
+        private readonly DisplayElement cardGroup, sideGroup;
+        private PlayerRoles.RoleTypeId role;
+
+        public MenuView(Plugin plugin, LobbyMenu menu, Player player, bool inRound = false)
+        {
+            this.plugin = plugin;
+            this.menu = menu;
+            Player = player;
+            InRound = inRound;
+            screens = inRound ? new[] { Map, Profile, MissionTab, Ranking, Settings } : new[] { Play, Profile, MissionTab, Queue, Ranking, Settings };
+            screen = inRound ? Map : Home;
+            accent = ColorUtility.TryParseHtmlString(PlayerSettings.Accent(player), out var c) ? c : new Color(.4f, .89f, .76f);
+            string brandTitle = plugin.Config.MenuTitle;
+
+            canvas = DisplayCanvas.Create();
+            canvas.SortOrder = 500;
+            canvas.Flex.Grow = 1f;
+            // W rundzie tło lekko prześwituje, żeby było widać, że coś się dzieje; w lobby jest kryjące (Micro-HID w ręce).
+            canvas.Background.Color = inRound ? new Color(Background.r, Background.g, Background.b, .9f) : Background;
+            canvas.Text.Color = White;
+            canvas.Text.Font = FontType.RobotoRegular;
+            var root = Abs(canvas, 0, 0, 100, 100);
+
+            // ---- tło: poświata, ukośne pasy jak na filmiku, winieta ----
+            bg = Abs(root, 0, 0, 100, 100);
+            Display(bg, 0);
+            for (int i = 0; i < 12; i++)
+                Fill(Abs(bg, 12 + i * 3.2f, 2 + i * 2.5f, 76 - i * 6.4f, 66 - i * 5), Tint(.011f), 0, Clear, 2000);
+            foreach (var (x, w, a) in new[] { (6f, 10f, .05f), (21f, 7f, .03f), (33f, 12f, .065f), (50f, 6f, .035f), (61f, 11f, .05f), (79f, 8f, .028f) })
+                Turn(Fill(Abs(bg, x, -30, w, 160), Tint(a)), 24);
+            foreach (var (x, a) in new[] { (29.5f, .22f), (58f, .16f) })
+            {
+                var hairline = Turn(Fill(Abs(bg, x, -30, 0, 160), Tint(a)), 24);
+                hairline.Size.Width = 2f;
+            }
+            for (int i = 0; i < 6; i++)
+            {
+                Fill(Abs(root, 0, i * 1.6f, 100, 1.6f), new Color(0, 0, 0, .3f - i * .05f));
+                Fill(Abs(root, 0, 98.4f - i * 1.6f, 100, 1.6f), new Color(0, 0, 0, .34f - i * .055f));
+                Fill(Abs(root, i * 1.2f, 0, 1.2f, 100), new Color(0, 0, 0, .3f - i * .05f));
+                Fill(Abs(root, 98.8f - i * 1.2f, 0, 1.2f, 100), new Color(0, 0, 0, .3f - i * .05f));
+            }
+
+            // ---- logo: trzy ukośniki rosną od dołu, zjeżdżają w lewo, potem wchodzi napis ----
+            float wordWidth = brandTitle.Length * LogoSize * .6f, slashesWidth = 2 * SlashStep + SlashWidth + 40;
+            float left = 960 - (slashesWidth + LogoGap + wordWidth) / 2;
+            logo = Abs(root, 0, 20, 100, 18);
+            slashGroup = Px(logo, left, 0, slashesWidth, 194);
+            slashOffset = 960 - slashesWidth / 2 - left;
+            for (int i = 0; i < 3; i++)
+            {
+                slashes[i] = Fill(Px(slashGroup, 20 + i * SlashStep, 52, SlashWidth, 112), accent);
+                slashes[i].Transform.TransformOrigin = new TransformOrigin(Length.Percent(50), Length.Percent(100));
+                Turn(slashes[i], 20);
+                ScaleY(slashes[i], 0);
+            }
+            word = Txt(Row(Px(logo, left + slashesWidth + LogoGap, 0, 1000, 194)), brandTitle, LogoSize, White, FontType.RobotoBold);
+            Display(word, 0);
+
+            // ---- stałe: nagłówek, profil, stopka ----
+            chrome = Abs(root, 0, 0, 100, 100);
+            Display(chrome, 0);
+            var path = Row(Abs(chrome, 4, 4.6f, 30, 3.4f));
+            Txt(path, "///", 20, accent, FontType.RobotoMonoBold).Spacing.MarginRight = 16f;
+            Txt(path, brandTitle, 17, Soft, FontType.RobotoMonoMedium, 1);
+            var slash = Txt(path, "/", 17, Muted, FontType.RobotoMonoRegular);
+            slash.Spacing.MarginLeft = 16f;
+            slash.Spacing.MarginRight = 16f;
+            crumb = Txt(path, "MENU GŁÓWNE", 17, Muted, FontType.RobotoMonoMedium, 1.5f);
+
+            var chip = Row(Abs(chrome, 66, 3.4f, 30, 6.2f), Justify.FlexEnd);
+            var who = chip.AddElement();
+            who.Align.AlignItems = Align.FlexEnd;
+            who.Spacing.MarginRight = 18f;
+            chipName = Txt(who, "", 22, White, FontType.RobotoBold);
+            chipMeta = Txt(who, "", 14, Muted, FontType.RobotoMonoMedium, 1);
+            var xpTrack = Fill(who.AddElement(), Track);
+            xpTrack.Size.Width = 230f;
+            xpTrack.Size.Height = 3f;
+            xpTrack.Spacing.MarginTop = 7f;
+            chipXp = Fill(xpTrack.AddElement(), accent);
+            chipXp.Size.Height = Length.Percent(100);
+            var badgeBox = Center(Fill(chip.AddElement(), Panel, 2, accent, 6));
+            badgeBox.Size.Width = 58f;
+            badgeBox.Size.Height = 58f;
+            badge = Txt(badgeBox, "", 28, accent, FontType.RobotoBold);
+            Rule(chrome, 4, 10.6f, 92);
+
+            Rule(chrome, 4, 89.6f, 92);
+            var footer = Row(Abs(chrome, 4, 91.2f, 60, 3.4f));
+            var keys = inRound
+                ? new[] { ("KAMERA", "Kursor"), ("ENTER", "Wybierz"), ("BACKSPACE", "Wstecz"), (plugin.Config.MenuSuggestedKey.ToString().ToUpperInvariant(), "Zamknij"),
+                    (plugin.Config.MinimapMarkerKey.ToString().ToUpperInvariant(), "Znacznik") }
+                : new[] { ("LPM", "Wybierz"), ("PPM", "Wstecz"), (".menu", "Schowaj menu") };
+            foreach (var (key, label) in keys)
+            {
+                Txt(footer, key, 17, accent, FontType.RobotoMonoBold).Spacing.MarginRight = 12f;
+                Txt(footer, label, 17, Muted, FontType.RobotoRegular).Spacing.MarginRight = 40f;
+            }
+            page = Txt(Row(Abs(chrome, 66, 91.2f, 30, 3.4f), Justify.FlexEnd), "", 16, Muted, FontType.RobotoMonoMedium, 1.5f);
+
+            // ---- ekran główny ----
+            homeGroup = Abs(root, 0, 0, 100, 100);
+            Display(homeGroup, 0);
+            homeStatus = Caption(Abs(homeGroup, 0, 39.6f, 100, 3.4f));
+            homeSub = Txt(Center(Abs(homeGroup, 0, 43.6f, 100, 3)), "", 16, Muted, FontType.RobotoMonoMedium, 2);
+            homeButtons.Add(Button(homeGroup, 8, 51, 20, 17, TabNames[0], TabHints[0], () => Open(Play), 56, Kind.Primary, "01"));
+            var homeTabs = new[] { Profile, MissionTab, Queue, Ranking, Settings };
+            for (int i = 0; i < homeTabs.Length; i++)
+            {
+                int tab = homeTabs[i];
+                homeButtons.Add(Button(homeGroup, 28.8f + i * 12.8f, 51, 12, 17, TabNames[tab], TabHints[tab], () => Open(tab), 26, Kind.Card, $"0{i + 2}"));
+            }
+            homeCards = new[] { ("DOŚWIADCZENIE", accent), ("ZCOINY", Gold), ("MISJE DZIENNE", accent), ("MISJE TYGODNIOWE", accent) }
+                .Select((s, i) => StatCard(Abs(homeGroup, 8 + i * 21.2f, 71, 20.4f, 11.6f), s.Item1, s.Item2, i >= 2)).ToArray();
+
+            // ---- zakładki: lewa kolumna jak raport rundy, prawa z treścią ----
+            tabGroup = Abs(root, 0, 0, 100, 100);
+            back = Button(tabGroup, 27.4f, 4.4f, 6.4f, 3.8f, inRound ? "◂ ZAMKNIJ" : "◂ MENU", null, () => Back(true), 15, Kind.Flat);
+            for (int i = 0; i < screens.Length; i++)
+            {
+                int tab = screens[i];
+                var button = Button(tabGroup, 34.2f + i * 6.8f, 4.4f, 6.4f, 3.8f, TabNames[tab], null, () => Open(tab), 15, Kind.Flat);
+                button.Target = tab;
+                tabs.Add(button);
+            }
+            content = Abs(tabGroup, 0, 0, 100, 100);
+            cardGroup = Abs(content, 0, 0, 100, 100);
+            sideGroup = Abs(content, 0, 0, 100, 100);
+            title = Txt(Abs(cardGroup, 4, 13, 46, 13), "", 112, White, FontType.RobotoBold, -1);
+            var nameRow = Row(Abs(cardGroup, 4, 27, 46, 4));
+            name = Txt(nameRow, "", 30, accent, FontType.RobotoBold);
+            name.Spacing.MarginRight = 26f;
+            meta = Txt(nameRow, "", 18, Muted, FontType.RobotoMonoRegular, 1);
+            cards = new[] { ("DOŚWIADCZENIE", accent), ("ZCOINY", Gold), (inRound ? "CZAS RUNDY" : "RUNDA ZA", White) }
+                .Select((s, i) => StatCard(Abs(cardGroup, 4 + i * 15.2f, 33, 14.4f, 10.6f), s.Item1, s.Item2, false)).ToArray();
+            stats = new[] { 4f, 27.4f }.Select(x =>
+            {
+                var col = Abs(cardGroup, x, 46.6f, 21.6f, 22);
+                return Enumerable.Range(0, 4).Select(_ =>
+                {
+                    var row = Row(col.AddElement(), Justify.SpaceBetween);
+                    row.Flex.Grow = 1f;
+                    row.Border.BottomWidth = 1f;
+                    row.Border.BottomColor = Line;
+                    return (Txt(row, "", 21, Soft, FontType.RobotoRegular), Txt(row, "", 21, White, FontType.RobotoMonoBold));
+                }).ToArray();
+            }).ToArray();
+            bars = new[] { 4f, 27.4f }.Select(x => Segments(Abs(cardGroup, x, 72, 21.6f, 7), 21, null)).ToArray();
+
+            caption = Caption(Abs(sideGroup, 53, 13.2f, 43, 3.2f));
+            big = Txt(Center(Abs(sideGroup, 53, 16.6f, 43, 7.4f)), "", 60, White, FontType.RobotoBold);
+            sub = Txt(Center(Abs(sideGroup, 53, 24.2f, 43, 3)), "", 19, Gold, FontType.RobotoBold);
+            for (int i = 0; i < 4; i++)
+            {
+                int index = i;
+                options.Add(Button(sideGroup, 53 + i * 10.95f, 30, 10.15f, 4.8f, "", null, () => SetOption(index), 15, Kind.Normal));
+            }
+            list = RowPanel(sideGroup, 53, 36.8f, 43, 50, 12);
+            playGroup = Abs(content, 0, 0, 100, 100);
+            var track = Fill(Abs(playGroup, 53, 30.4f, 43, 0), Track);
+            track.Size.Height = 4f;
+            progress = Fill(Abs(track, 0, 0, 100, 100), accent);
+            ready = Button(playGroup, 53, 78.4f, 21.1f, 8.8f, "GOTOWY", null, () => menu.ToggleReady(Player), 28, Kind.Primary);
+            hide = Button(playGroup, 74.9f, 78.4f, 21.1f, 8.8f, "UKRYJ MENU", null, () => menu.Close(Player), 22, Kind.Card);
+            BuildMap();
+            BuildSettings();
+
+            // Kursor: warstwa na cały ekran, przesuwana transformacją, więc klient nie przelicza układu przy każdym ruchu.
+            cursor = Abs(root, 0, 0, 100, 100);
+            var mark = Center(Px(cursor, -14, -17, 28, 28));
+            Txt(mark, "+", 30, White, FontType.RobotoLight).Text.TextShadow = new TextShadow { color = Color.black, offset = new Vector2(1, 1), blurRadius = 2f };
+            Display(cursor, 0);
+            cursor.Transform.Translate = new Translate(Length.Percent(50), Length.Percent(50));
+
+            ShowScreen();
+            UpdateActive();
+            Refresh();
+
+            canvas.OnPlayerCanvasConstructed += _ => Intro();
+            canvas.Spawn(player.ReferenceHub);
+        }
+
+        public void Destroy()
+        {
+            canvas.Destroy();
+            gps?.Destroy();
+        }
+
+        /// <summary>Wywoływane co klatkę serwera. Dane z profilu odświeża tylko, gdy <paramref name="slow"/>.</summary>
+        public void Frame(float delta, bool slow)
+        {
+            if (!constructed) return;
+            Tick(delta);
+            MoveCursor();
+            if (screen == Map) MapFrame();
+            if (slow) Refresh();
+        }
+
+        private void Tick(float delta)
+        {
+            clock += delta;
+            for (int i = tweens.Count - 1; i >= 0; i--)
+            {
+                var t = tweens[i];
+                if (clock < t.Start) continue;
+                float k = Mathf.Clamp01((clock - t.Start) / t.Length), inv = 1 - k;
+                t.Apply(t.Cubic ? 1 - inv * inv * inv : 1 - inv * inv);
+                if (k >= 1) tweens.Remove(t);
+            }
+        }
+
+        public void Click()
+        {
+            if (constructed) Hit()?.Run();
+        }
+
+        public void Activate()
+        {
+            if (constructed) focus?.Run();
+        }
+
+        public void Move(int direction)
+        {
+            if (!constructed || active.Count == 0) return;
+            int index = focus == null ? 0 : (active.IndexOf(focus) + direction + active.Count) % active.Count;
+            focus = active[index];
+            Paint();
+        }
+
+        /// <summary>Wstecz: z zakładki do ekranu głównego (w rundzie do pierwszej zakładki), stamtąd zamyka menu.</summary>
+        public void Back(bool close = false)
+        {
+            if (!constructed) return;
+            int top = InRound ? screens[0] : Home;
+            if (close || screen == top) menu.Close(Player);
+            else Open(top);
+        }
+
+        /// <summary>Menu w rundzie zostaje u klienta po zamknięciu, więc ponowne otwarcie to jedna zmiana, bez wysyłania całości.</summary>
+        public void Hide()
+        {
+            Show(canvas, false);
+            tweens.Clear();
+            hidden = true;
+        }
+
+        public void Reveal()
+        {
+            hidden = false;
+            if (gps != null) Show(gps, false);
+            Show(canvas, true);
+            centerYaw = float.NaN;
+            followZone = true;
+            Refresh();
+            if (constructed) FadeIn();
+        }
+
+        private void FadeIn()
+        {
+            foreach (var e in new[] { bg, chrome, tabGroup, cursor })
+            {
+                var element = e;
+                Animate(element, clock, .25f, k => Display(element, k));
+            }
+            Animate(content, clock, .3f, k => Shift(content, 0, 18 * (1 - k)), true);
+        }
+
+        // Kolejność jak na filmiku: ukośniki rosną jeden po drugim, zjeżdżają w lewo, napis ściąga rozstrzelone litery,
+        // potem tło, nagłówek, przyciski i na końcu kursor.
+        private void Intro()
+        {
+            constructed = true;
+            clock = 0;
+            if (InRound)
+            {
+                FadeIn();
+                return;
+            }
+            Slide(0);
+            Word(0);
+            for (int i = 0; i < 3; i++)
+            {
+                var s = slashes[i];
+                Animate(s, .15f + i * .13f, .26f, k => ScaleY(s, k), true);
+            }
+            Animate(slashGroup, .72f, .32f, Slide, true);
+            Animate(word, .9f, .65f, Word, true);
+            Animate(bg, 1f, .8f, k => Display(bg, k));
+            Animate(chrome, 1.3f, .5f, k => Display(chrome, k));
+            Animate(homeGroup, 1.4f, .55f, k => { Display(homeGroup, k); Shift(homeGroup, 0, 26 * (1 - k)); }, true);
+            Animate(cursor, 1.8f, .3f, k => Display(cursor, k));
+        }
+
+        private void Slide(float k) => Shift(slashGroup, slashOffset * (1 - k), 0);
+
+        private void Word(float k)
+        {
+            Display(word, k);
+            Spacing(word, 44 * (1 - k));
+        }
+
+        private void MoveCursor()
+        {
+            var eye = Player.CameraTransform;
+            if (eye == null) return;
+            // Po zmianie roli kamera jest gdzie indziej, więc środek ekranu ustawia się na nowo.
+            if (Player.Role.Type != role) { role = Player.Role.Type; centerYaw = float.NaN; }
+            Vector3 f = eye.forward;
+            float yaw = Mathf.Atan2(f.x, f.z) * Mathf.Rad2Deg, pitch = -Mathf.Asin(Mathf.Clamp(f.y, -1, 1)) * Mathf.Rad2Deg;
+            if (float.IsNaN(centerYaw)) { centerYaw = yaw; centerPitch = pitch; }
+            float x = LobbyMenu.CursorAxis(ref centerYaw, yaw, SpanX), y = LobbyMenu.CursorAxis(ref centerPitch, pitch, SpanY);
+            if (Mathf.Abs(x - cursorX) < .0006f && Mathf.Abs(y - cursorY) < .0006f) return;
+            cursorX = x;
+            cursorY = y;
+            cursor.Transform.Translate = new Translate(Length.Percent(x * 100), Length.Percent(y * 100));
+            var hit = Hit();
+            if (hit != null && hit != focus) { focus = hit; Paint(); }
+            if (screen == Map) MapHover(x * 1920, y * 1080);
+        }
+
+        private Btn Hit()
+        {
+            var point = new Vector2(cursorX * 100, cursorY * 100);
+            foreach (var b in active)
+                if (b.Area.Contains(point)) return b;
+            return null;
+        }
+
+        private void Open(int target)
+        {
+            if (target == screen) return;
+            int from = screen;
+            screen = target;
+            option = 0;
+            ShowScreen();
+            var group = screen == Home ? homeGroup : content;
+            bool sideways = from != Home && screen != Home;
+            Animate("screen", clock, .24f, k => { Display(group, k); Shift(group, sideways ? 30 * (1 - k) : 0, sideways ? 0 : 18 * (1 - k)); }, true);
+            if (screen == Home) Animate(logo, clock, .24f, k => Display(logo, k));
+            UpdateActive();
+            Refresh();
+        }
+
+        private void ShowScreen()
+        {
+            Show(homeGroup, screen == Home);
+            Show(logo, screen == Home);
+            Show(tabGroup, screen != Home);
+            Show(playGroup, screen == Play);
+            Show(cardGroup, screen != Home && screen != Map && screen != Settings);
+            Show(sideGroup, screen != Home && screen != Map && screen != Settings);
+            Show(mapGroup, screen == Map);
+            Show(settingsGroup, screen == Settings);
+            if (screen == Settings) IntroSettings();
+            Set(title, screen == Home ? "" : TabNames[screen]);
+            Set(crumb, screen == Home ? "MENU GŁÓWNE" : TabNames[screen]);
+            bool hasOptions = Options[Math.Max(0, screen)].Length > 0;
+            Place(list.Box, hasOptions ? 36.8f : screen == Play ? 34.6f : 30.4f, hasOptions ? 50 : screen == Play ? 41.6f : 56.4f);
+        }
+
+        private void SetOption(int index)
+        {
+            option = index;
+            Paint();
+            Refresh();
+        }
+
+        private void UpdateActive()
+        {
+            active.Clear();
+            if (screen == Home) active.AddRange(homeButtons);
+            else
+            {
+                active.Add(back);
+                active.AddRange(tabs);
+                for (int i = 0; i < options.Count; i++)
+                {
+                    bool used = i < Options[screen].Length;
+                    Show(options[i].Box, used);
+                    if (!used) continue;
+                    Set(options[i].Label, Options[screen][i]);
+                    active.Add(options[i]);
+                }
+                if (screen == Play) { active.Add(ready); active.Add(hide); }
+                if (screen == Map) active.AddRange(zoneButtons.Where((_, i) => ZoneOpen(i)));
+                if (screen == Settings) AddToggles();
+            }
+            focus = active.Contains(focus) ? focus : screen == Home ? homeButtons[0] : null;
+            Paint();
+        }
+
+        // Stan: 0 zwykły, 1 aktualna zakładka / opcja, 2 pod kursorem. Pod kursorem przycisk zalewa się akcentem od lewej.
+        private void Paint()
+        {
+            foreach (var b in active)
+            {
+                int state = b == focus ? 2 : b.Target == screen || (screen >= 0 && Options[screen].Length > 0 && b == options[option]) || IsShownZone(b) || IsToggleOn(b) ? 1 : 0;
+                if (b.State == state) continue;
+                b.State = state;
+                bool flat = b.Kind == Kind.Flat, primary = b.Kind == Kind.Primary, on = state == 2;
+                Tone(b.Box, on && flat ? Hover : flat ? Clear : Panel);
+                Edge(b.Box, on ? (flat ? Clear : accent) : state == 1 || primary ? accent : flat ? Clear : PanelLine);
+                Ink(b.Label, on ? (flat ? White : Dark) : state == 1 || primary ? accent : flat ? Muted : White);
+                foreach (var t in new[] { b.Sub, b.Index, b.Arrow })
+                    if (t != null) Ink(t, on ? Dark : t == b.Arrow && primary ? accent : Muted);
+                if (b.Fill != null)
+                {
+                    tweens.RemoveAll(t => t.Key == b.Fill);
+                    if (on) Animate(b.Fill, clock, .16f, k => Width(b.Fill, k * 100), true);
+                    else Width(b.Fill, 0);
+                }
+                if (b.Arrow != null)
+                {
+                    var arrow = b.Arrow;
+                    Animate(arrow, clock, .16f, k => Shift(arrow, on ? -10 * (1 - k) : 0, 0), true);
+                }
+            }
+        }
+
+        private void Refresh()
+        {
+            var profile = plugin.Profiles.Get(Player);
+            var lobby = LobbyMenu.Lobby().ToList();
+            short wait = Round.LobbyWaitingTime;
+            bool counting = wait >= 0 && !Round.IsLobbyLocked;
+            int readyCount = lobby.Count(menu.Ready.Contains);
+            float countdown = menu.Progress(wait) * 100;
+            string status = counting ? $"START ZA {wait} S" : Round.IsLobbyLocked ? "LOBBY ZABLOKOWANE" : "CZEKAMY NA GRACZY";
+            var midnight = DateTime.Today.AddDays(1) - DateTime.Now;
+
+            var elapsed = Round.ElapsedTime;
+            Set(page, (InRound ? $"RUNDA {(int)elapsed.TotalMinutes:00}:{elapsed.Seconds:00}" : $"LOBBY {lobby.Count} / {Server.MaxPlayerCount}") +
+                $"     {plugin.Config.MenuTitle}  /  {Array.IndexOf(screens, screen) + 2:00}");
+            if (profile == null)
+            {
+                if (screen == Map) RefreshMap();
+                return;
+            }
+
+            bool max = plugin.Levels.IsMaxLevel(profile);
+            long need = max ? 0 : plugin.Levels.GetRequiredXp(profile.Level);
+            float xp = max || need <= 0 ? 100 : Mathf.Clamp01((float)profile.Xp / need) * 100;
+            string level = $"{(profile.Prestige > 0 ? $"P{profile.Prestige}  ·  " : "")}LVL {profile.Level}";
+            var daily = plugin.Missions.GetToday(profile, DateTime.Now, false).ToList();
+            var weekly = plugin.Missions.GetToday(profile, DateTime.Now, true).ToList();
+
+            Set(chipName, Player.Nickname);
+            Set(chipMeta, $"{level}  ·  {profile.Coins:N0} zC");
+            Set(badge, Player.Nickname.Length > 0 ? Player.Nickname.Substring(0, 1).ToUpperInvariant() : "?");
+            Width(chipXp, xp);
+
+            if (screen == Map)
+            {
+                RefreshMap();
+                return;
+            }
+            if (screen == Settings)
+            {
+                RefreshSettings(profile);
+                return;
+            }
+            if (screen == Home)
+            {
+                Set(homeStatus, $"NASTĘPNA RUNDA  ·  {status}");
+                Set(homeSub, $"{lobby.Count} GRACZY ONLINE   ·   {readyCount} GOTOWYCH   ·   RESET MISJI {midnight.Hours}H {midnight.Minutes:00}M");
+                Set(homeCards[0].Value, $"{profile.Xp:N0} XP");
+                Width(homeCards[0].Bar, xp);
+                Set(homeCards[1].Value, $"{profile.Coins:N0} zC");
+                Segment(homeCards[2], daily.Count(m => m.Value.IsDone), daily.Count, null);
+                Segment(homeCards[3], weekly.Count(m => m.Value.IsDone), weekly.Count, null);
+                return;
+            }
+
+            string guild = plugin.Guilds.Of(profile)?.Name;
+            string spec = plugin.Config.Specializations.Find(s => s.Id == profile.Specialization)?.Name ?? "Bez specjalizacji";
+            Set(name, Player.Nickname);
+            Set(meta, $"{(profile.Prestige > 0 ? $"P{profile.Prestige}  /  " : "")}LVL {profile.Level}   ·   {guild ?? spec}");
+            Set(cards[0].Value, $"{profile.Xp:N0} XP");
+            Width(cards[0].Bar, xp);
+            Set(cards[1].Value, $"{profile.Coins:N0} zC");
+            Set(cards[2].Value, InRound ? $"{(int)elapsed.TotalMinutes}:{elapsed.Seconds:00}" : counting ? $"{wait} s" : "--");
+            Width(cards[2].Bar, InRound ? 100 : counting ? countdown : 0);
+            var rows = new[]
+            {
+                new[] { ("Zabójstwa", profile.Kills.ToString()), ("Honor", profile.Career.Reputation.ToString()),
+                    ("Kontrakty", profile.Career.Contracts.ToString()), ("Karta", profile.Career.CardNumber ?? "prywatna") },
+                new[] { (InRound ? "Gracze na serwerze" : "Gracze w lobby", $"{lobby.Count} / {Server.MaxPlayerCount}"),
+                    InRound ? ("Żywi gracze", lobby.Count(p => p.IsAlive).ToString()) : ("Gotowi do gry", readyCount.ToString()),
+                    ("XP sezonu", $"{profile.SeasonXp:N0}"), ("Bonus powrotu", profile.ReturnRounds > 0 ? $"x2  /  {profile.ReturnRounds}" : "-") },
+            };
+            for (int c = 0; c < 2; c++)
+                for (int i = 0; i < 4; i++)
+                {
+                    Set(stats[c][i].Left, rows[c][i].Item1);
+                    Set(stats[c][i].Right, rows[c][i].Item2);
+                }
+            Segment(bars[0], daily.Count(m => m.Value.IsDone), daily.Count, "Misje dzienne");
+            Segment(bars[1], weekly.Count(m => m.Value.IsDone), weekly.Count, "Misje tygodniowe");
+
+            if (screen == Play)
+            {
+                Side("NASTĘPNA RUNDA", status, $"Gotowych {readyCount} / {lobby.Count}   /   kliknij GOTOWY, gdy chcesz grać");
+                Width(progress, counting ? countdown : 0);
+                Set(ready.Label, menu.Ready.Contains(Player) ? "ANULUJ GOTOWOŚĆ" : "GOTOWY");
+                Fill(list, "LOBBY", $"{lobby.Count} / {Server.MaxPlayerCount}", lobby.Take(10).Select(p =>
+                    ($"LVL {plugin.Profiles.Get(p)?.Level ?? 1}   {p.Nickname}", menu.Ready.Contains(p) ? "GOTOWY" : "")));
+            }
+            else if (screen == Profile)
+            {
+                Side("TWÓJ PROFIL", Player.Nickname.ToUpperInvariant(),
+                    $"Poziom {profile.Level}{(profile.Prestige > 0 ? $"   /   Prestiż {profile.Prestige}" : "")}   /   {profile.Xp:N0} XP");
+                Fill(list, "STATYSTYKI", $"{guild ?? "Bez gildii"}  /  {spec}", new[]
+                {
+                    ("zCoiny", $"{profile.Coins:N0}"),
+                    ("Zabójstwa", profile.Kills.ToString()),
+                    ("Honor", profile.Career.Reputation.ToString()),
+                    ("Kontrakty", profile.Career.Contracts.ToString()),
+                    ("Karta", profile.Career.CardNumber ?? "sesja prywatna"),
+                    ("XP sezonu", $"{profile.SeasonXp:N0}"),
+                    ("Bonus powrotu", profile.ReturnRounds > 0 ? $"x2 XP, rundy: {profile.ReturnRounds}" : "-"),
+                });
+            }
+            else if (screen == MissionTab)
+            {
+                bool week = option == 1;
+                var reset = week ? Features.Missions.Monday(DateTime.Now).AddDays(7) - DateTime.Now : midnight;
+                string left = reset.TotalHours >= 24 ? $"{reset.Days}d {reset.Hours}h" : $"{reset.Hours}h {reset.Minutes:00}m";
+                Side("MISJE", week ? "MISJE TYGODNIOWE" : "MISJE DZIENNE", $"Reset za {left}   /   nagroda wpada sama");
+                Fill(list, week ? "TYGODNIOWE" : "DZIENNE", "", (week ? weekly : daily).Select(m =>
+                    (m.Key.Name, m.Value.IsDone ? "UKOŃCZONA" : $"{Math.Min(m.Value.Progress, m.Key.Goal)} / {m.Key.Goal}   {m.Key.Xp} XP")));
+            }
+            else if (screen == Queue)
+            {
+                Side("KOLEJKA", $"{lobby.Count} / {Server.MaxPlayerCount} GRACZY", $"Gotowych {readyCount}   /   w menu {lobby.Count(menu.IsOpen)}");
+                Fill(list, "KOLEJNOŚĆ", "", lobby.Select((p, i) => ($"#{i + 1}   LVL {plugin.Profiles.Get(p)?.Level ?? 1}   {p.Nickname}",
+                    menu.Ready.Contains(p) ? "GOTOWY" : menu.IsOpen(p) ? "W MENU" : "W LOBBY")));
+            }
+            else if (screen == Ranking)
+            {
+                var type = (RankingType)option;
+                var top = menu.Ranking(type);
+                int place = top.FindIndex(e => e.UserId == Player.UserId);
+                Side("RANKING", "TOP 10  ·  " + Options[Ranking][option],
+                    place >= 0 ? $"Twoje miejsce: #{place + 1} z {top.Count}" : "Nie ma Cię jeszcze w tym rankingu");
+                Fill(list, "NAJLEPSI", "odświeżane co 5 s", top.Take(10).Select((e, i) => ($"#{i + 1}   {e.Nickname}", type switch
+                {
+                    RankingType.Coins => $"{e.Coins:N0} zC",
+                    RankingType.Kills => $"{e.Kills} zab.",
+                    RankingType.Season => $"{e.SeasonXp:N0} XP",
+                    _ => e.Prestige > 0 ? $"P{e.Prestige}  LVL {e.Level}" : $"LVL {e.Level}",
+                })));
+            }
+        }
+
+        private void Side(string head, string main, string note)
+        {
+            Set(caption, head);
+            Set(big, main);
+            Set(sub, note);
+        }
+
+        private void Segment(Stat stat, int done, int total, string label)
+        {
+            if (label != null) Set(stat.Label, label);
+            Set(stat.Value, $"{done} / {total}");
+            for (int i = 0; i < stat.Parts.Length; i++)
+            {
+                Show(stat.Parts[i], i < total);
+                Tone(stat.Parts[i], i < done ? accent : Track);
+            }
+        }
+
+        private void Fill(Rows rows, string head, string note, IEnumerable<(string Left, string Right)> items)
+        {
+            Set(rows.Title, head);
+            Set(rows.Note, note);
+            int i = 0;
+            foreach (var (l, r) in items)
+            {
+                if (i >= rows.Items.Count) break;
+                var row = rows.Items[i++];
+                Show(row.Row, true);
+                Set(row.Left, l);
+                Set(row.Right, r);
+            }
+            for (; i < rows.Items.Count; i++) Show(rows.Items[i].Row, false);
+        }
+
+        // ---- budowanie ----
+
+        private DisplayText Caption(DisplayElement box, float dash = 140f)
+        {
+            Row(box, Justify.Center);
+            void Diamond()
+            {
+                var d = Fill(box.AddElement(), accent);
+                d.Size.Width = 8f;
+                d.Size.Height = 8f;
+                Turn(d, 45);
+            }
+            void Dash()
+            {
+                var l = Fill(box.AddElement(), PanelLine);
+                l.Size.Width = dash;
+                l.Size.Height = 1f;
+                l.Spacing.MarginLeft = 18f;
+                l.Spacing.MarginRight = 18f;
+            }
+            Diamond();
+            Dash();
+            var text = Txt(box, "", 16, accent, FontType.RobotoMonoBold, 4);
+            Dash();
+            Diamond();
+            return text;
+        }
+
+        private Stat StatCard(DisplayElement box, string label, Color color, bool segments)
+        {
+            Fill(box, Panel, 1, PanelLine, 5);
+            box.Spacing.PaddingLeft = 22f;
+            box.Spacing.PaddingRight = 22f;
+            box.Spacing.PaddingTop = 20f;
+            var bar = Fill(Abs(box, 0, 0, 34, 0), color == White ? Muted : color);
+            bar.Size.Height = 3f;
+            if (segments)
+            {
+                var s = Segments(box.AddElement(), 14, label);
+                s.Bar = bar;
+                return s;
+            }
+            Txt(box, label, 14, Muted, FontType.RobotoMonoMedium, 1.5f);
+            var value = Txt(box, "", 40, color, FontType.RobotoBold);
+            value.Spacing.MarginTop = 8f;
+            return new Stat { Bar = bar, Value = value };
+        }
+
+        private Stat Segments(DisplayElement col, float size, string fixedLabel)
+        {
+            var head = Row(col.AddElement(), Justify.SpaceBetween);
+            var stat = new Stat
+            {
+                Label = fixedLabel != null ? Txt(head, fixedLabel, size, Muted, FontType.RobotoMonoMedium, 1.5f) : Txt(head, "", size, White, FontType.RobotoBold),
+                Value = Txt(head, "", fixedLabel != null ? 30 : 19, accent, fixedLabel != null ? FontType.RobotoBold : FontType.RobotoMonoBold, fixedLabel != null ? 0 : 2),
+                Parts = new DisplayElement[8],
+            };
+            var strip = Row(col.AddElement());
+            strip.Size.Height = 7f;
+            strip.Spacing.MarginTop = fixedLabel != null ? 20f : 16f;
+            for (int i = 0; i < 8; i++)
+            {
+                var part = stat.Parts[i] = strip.AddElement();
+                part.Flex.Grow = 1f;
+                part.Size.Height = Length.Percent(100);
+                if (i < 7) part.Spacing.MarginRight = 6f;
+            }
+            return stat;
+        }
+
+        private Btn Button(DisplayElement parent, float x, float y, float w, float h, string label, string hint, Action run, float size, Kind kind, string index = null)
+        {
+            var b = new Btn { Area = new Rect(x, y, w, h), Box = Abs(parent, x, y, w, h), Run = run, Kind = kind };
+            bool large = kind is Kind.Card or Kind.Primary;
+            if (kind == Kind.Flat)
+            {
+                Center(b.Box);
+                b.Box.Border.Width = 0f;
+                b.Box.Border.BottomWidth = 2f;
+            }
+            else
+            {
+                b.Box.Border.Width = kind == Kind.Primary ? 2f : 1f;
+                b.Box.Border.Radius = 6f;
+                b.Fill = Fill(Abs(b.Box, 0, 0, 0, 100), accent);
+            }
+            if (large)
+            {
+                b.Box.Flex.Direction = FlexDirection.Column;
+                b.Box.Align.JustifyContent = Justify.FlexEnd;
+                b.Box.Spacing.PaddingLeft = 26f;
+                b.Box.Spacing.PaddingRight = 26f;
+                b.Box.Spacing.PaddingBottom = 24f;
+                var stripe = Fill(Abs(b.Box, 0, 0, 0, 100), kind == Kind.Primary ? accent : Track);
+                stripe.Size.Width = 5f;
+                if (index != null) b.Index = Txt(Px(b.Box, 26, 20, 60, 24), index, 15, Muted, FontType.RobotoMonoBold, 2);
+                var arrowBox = Row(Abs(b.Box, 0, 0, 100, 0), Justify.FlexEnd);
+                arrowBox.Position.Top = 14f;
+                arrowBox.Size.Height = 34f;
+                arrowBox.Spacing.PaddingRight = 22f;
+                b.Arrow = Txt(arrowBox, "→", 26, Muted, FontType.RobotoMonoBold);
+            }
+            else if (kind != Kind.Flat) Center(b.Box);
+            b.Label = Txt(b.Box, label, size, White, kind is Kind.Flat or Kind.Normal ? FontType.RobotoMonoBold : FontType.RobotoBold, kind == Kind.Flat ? 1 : 0);
+            if (hint != null)
+            {
+                b.Sub = Txt(b.Box, hint, kind == Kind.Primary ? 15 : 12, Muted, FontType.RobotoMonoMedium, 1);
+                b.Sub.Spacing.MarginTop = 6f;
+            }
+            return b;
+        }
+
+        private Rows RowPanel(DisplayElement parent, float x, float y, float w, float h, int count)
+        {
+            var rows = new Rows { Box = Fill(Abs(parent, x, y, w, h), Panel, 1, PanelLine, 6) };
+            rows.Box.Spacing.PaddingLeft = 26f;
+            rows.Box.Spacing.PaddingRight = 26f;
+            rows.Box.Spacing.PaddingTop = 20f;
+            var head = Row(rows.Box.AddElement(), Justify.SpaceBetween);
+            head.Spacing.PaddingBottom = 12f;
+            rows.Title = Txt(head, "", 15, Muted, FontType.RobotoMonoBold, 2);
+            rows.Note = Txt(head, "", 15, Muted, FontType.RobotoMonoMedium, 1);
+            for (int i = 0; i < count; i++)
+            {
+                var row = Row(rows.Box.AddElement(), Justify.SpaceBetween);
+                row.Spacing.PaddingTop = 9f;
+                row.Spacing.PaddingBottom = 9f;
+                row.Border.TopWidth = 1f;
+                row.Border.TopColor = Line;
+                rows.Items.Add((row, Txt(row, "", 20, Soft, FontType.RobotoRegular), Txt(row, "", 19, accent, FontType.RobotoMonoBold)));
+                Show(row, false);
+            }
+            return rows;
+        }
+
+        private static Color Hex(string hex, float alpha = 1f)
+        {
+            ColorUtility.TryParseHtmlString(hex, out var c);
+            c.a = alpha;
+            return c;
+        }
+
+        private Color Tint(float alpha) => new(accent.r, accent.g, accent.b, alpha);
+
+        private static DisplayElement Abs(DisplayElement parent, float x, float y, float w, float h)
+        {
+            var e = parent.AddElement();
+            e.Position.Position = Position.Absolute;
+            e.Position.Left = Length.Percent(x);
+            e.Position.Top = Length.Percent(y);
+            e.Size.Width = Length.Percent(w);
+            e.Size.Height = Length.Percent(h);
+            return e;
+        }
+
+        private static DisplayElement Px(DisplayElement parent, float x, float y, float w, float h)
+        {
+            var e = parent.AddElement();
+            e.Position.Position = Position.Absolute;
+            e.Position.Left = x;
+            e.Position.Top = y;
+            e.Size.Width = w;
+            e.Size.Height = h;
+            return e;
+        }
+
+        private static DisplayElement Fill(DisplayElement e, Color color, float border = 0, Color borderColor = default, float radius = 0)
+        {
+            e.Background.Color = color;
+            if (border > 0)
+            {
+                e.Border.Width = border;
+                e.Border.Color = borderColor;
+            }
+            if (radius > 0) e.Border.Radius = radius;
+            return e;
+        }
+
+        private static DisplayElement Row(DisplayElement e, Justify justify = Justify.FlexStart)
+        {
+            e.Flex.Direction = FlexDirection.Row;
+            e.Align.AlignItems = Align.Center;
+            e.Align.JustifyContent = justify;
+            return e;
+        }
+
+        private static DisplayElement Center(DisplayElement e)
+        {
+            e.Flex.Direction = FlexDirection.Column;
+            e.Align.AlignItems = Align.Center;
+            e.Align.JustifyContent = Justify.Center;
+            return e;
+        }
+
+        private static DisplayElement Turn(DisplayElement e, float degrees)
+        {
+            e.Transform.Rotate = new UiRotate(Angle.Degrees(degrees));
+            return e;
+        }
+
+        private static void Rule(DisplayElement parent, float x, float y, float w)
+        {
+            var rule = Fill(Abs(parent, x, y, w, 0), Line);
+            rule.Size.Height = 1f;
+        }
+
+        private static DisplayText Txt(DisplayElement parent, string text, float size, Color color, FontType font, float spacing = 0)
+        {
+            var t = parent.AddText(zCore.Display.PlainText.Clean(text));
+            t.Text.Font = font;
+            t.Text.FontSize = size;
+            t.Text.Color = color;
+            if (spacing != 0) t.Text.LetterSpacing = spacing;
+            return t;
+        }
+
+        // ---- zmiany z pamięcią poprzedniej wartości ----
+
+        private void Animate(object key, float start, float length, Action<float> apply, bool cubic = false)
+        {
+            tweens.RemoveAll(t => t.Key == key);
+            tweens.Add(new Tween { Key = key, Start = start, Length = length, Apply = apply, Cubic = cubic });
+        }
+
+        private void Set(DisplayText t, string value)
+        {
+            value = zCore.Display.PlainText.Clean(value);
+            if (texts.TryGetValue(t, out var old) && old == value) return;
+            texts[t] = value;
+            t.Content = value;
+        }
+
+        private bool Changed(object key, float value)
+        {
+            if (numbers.TryGetValue(key, out var old) && old == value) return false;
+            numbers[key] = value;
+            return true;
+        }
+
+        private void Show(DisplayElement e, bool visible)
+        {
+            if (Changed((e, "show"), visible ? 1 : 0)) e.Display.Display = visible ? DisplayStyle.Flex : DisplayStyle.None;
+        }
+
+        private void Display<T>(Element<T> e, float opacity) where T : VisualElement, new()
+        {
+            opacity = Mathf.Round(opacity * 50) / 50;
+            if (Changed(e, opacity)) e.Display.Opacity = opacity;
+        }
+
+        private void Width(DisplayElement e, float percent)
+        {
+            percent = Mathf.Round(percent * 2) / 2;
+            if (Changed((e, "w"), percent)) e.Size.Width = Length.Percent(percent);
+        }
+
+        private void Place(DisplayElement e, float top, float height)
+        {
+            if (Changed((e, "top"), top)) e.Position.Top = Length.Percent(top);
+            if (Changed((e, "h"), height)) e.Size.Height = Length.Percent(height);
+        }
+
+        private void Shift<T>(Element<T> e, float x, float y) where T : VisualElement, new()
+        {
+            x = Mathf.Round(x);
+            y = Mathf.Round(y);
+            if (Changed((e, "tx"), x) | Changed((e, "ty"), y)) e.Transform.Translate = new Translate(x, y);
+        }
+
+        private void ScaleY(DisplayElement e, float y)
+        {
+            y = Mathf.Round(y * 50) / 50;
+            if (Changed((e, "sy"), y)) e.Transform.Scale = new UiScale(new Vector3(1, y, 1));
+        }
+
+        private void Spacing(DisplayText t, float px)
+        {
+            px = Mathf.Round(px);
+            if (Changed((t, "ls"), px)) t.Text.LetterSpacing = px;
+        }
+
+        private void Tone(DisplayElement e, Color color)
+        {
+            if (colors.TryGetValue(e, out var old) && old == color) return;
+            colors[e] = color;
+            e.Background.Color = color;
+        }
+
+        private void Edge(DisplayElement e, Color color)
+        {
+            if (colors.TryGetValue((e, "edge"), out var old) && old == color) return;
+            colors[(e, "edge")] = color;
+            e.Border.Color = color;
+        }
+
+        private void Ink(DisplayText t, Color color)
+        {
+            if (colors.TryGetValue(t, out var old) && old == color) return;
+            colors[t] = color;
+            t.Text.Color = color;
+        }
+    }
+}
